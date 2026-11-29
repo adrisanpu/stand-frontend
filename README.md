@@ -303,7 +303,7 @@ Configure the Home in event settings → Home: drag/resize non-overlapping compo
 
 Backend APIs used by games (e.g. validate, score, stats) are implemented in [stand-backend](https://github.com/adrisanpu/stand-backend).
 
-Appearance logo uploads use `src/api/userMedia.ts`: request a signed URL from `POST /v1/user/media?action=upload-url`, upload the raw file to that URL with `PUT` and its `Content-Type` (not multipart form data), then register and select the logo only after the upload succeeds.
+Logo, profile photo and home background uploads request a signed form from `POST /v1/user/media?action=upload-url`, submit its fields and file with multipart `POST`, and only register or select media after a successful upload. Deploy the matching backend and frontend together.
 
 ### Game mode and participant access
 

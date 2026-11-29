@@ -1,4 +1,5 @@
 import { api } from './api'
+import { uploadPresignedFile } from './presignedUpload'
 import type { ParticipantAppearance } from '../core/theme/appearance'
 
 export type MediaKind = 'logo' | 'home-background'
@@ -41,6 +42,7 @@ type UploadUrlEntry = {
   kind: MediaKind
   key: string
   url: string
+  fields: Record<string, string>
   expiresIn: number
   meta: Omit<UserMediaItem, 'createdAt' | 'url'>
 }
@@ -48,17 +50,6 @@ type UploadUrlEntry = {
 type UploadUrlResponse = {
   ok: boolean
   uploadUrls: UploadUrlEntry[]
-}
-
-async function uploadBinaryToPresignedUrl(url: string, file: File): Promise<void> {
-  const response = await fetch(url, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type },
-    body: file,
-  })
-  if (!response.ok) {
-    throw new Error(`Upload failed (${response.status})`)
-  }
 }
 
 async function getUploadUrls(files: UploadRequest[]): Promise<UploadUrlEntry[]> {
@@ -113,7 +104,7 @@ export async function uploadLibraryImage(file: File, name?: string): Promise<Use
     },
   ])
   if (!entry) throw new Error('No upload URL received for logo')
-  await uploadBinaryToPresignedUrl(entry.url, file)
+  await uploadPresignedFile(entry.url, entry.fields, file)
   await api.post('/v1/user/media', { items: [entry.meta] })
   return entry.meta
 }
@@ -131,7 +122,7 @@ export async function uploadHomeBackground(file: File): Promise<UserMediaItem> {
   if (!file.size || file.size > limit) throw new Error(video ? 'El vídeo debe ocupar entre 1 byte y 100 MB.' : 'La imagen debe ocupar entre 1 byte y 5 MB.')
   const [entry] = await getUploadUrls([{ kind: 'home-background', fileName: file.name, contentType: file.type, sizeBytes: file.size }])
   if (!entry || entry.kind !== 'home-background') throw new Error('No upload URL received for home background')
-  await uploadBinaryToPresignedUrl(entry.url, file)
+  await uploadPresignedFile(entry.url, entry.fields, file)
   await api.post('/v1/user/media', { items: [entry.meta] })
   return entry.meta
 }
