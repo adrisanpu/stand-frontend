@@ -1,7 +1,11 @@
 import { Fragment, useEffect, useState } from 'react'
 import { getClientHistory, removeClientFromGame, searchClients, type ClientAward, type ClientHistory, type ClientSummary } from '../../api/clients'
+import { listOperatorGames, type OperatorGame } from '../../api/operatorGames'
+import { getFeaturesByPlan } from '../../auth/featureFlags'
+import { useCurrentUser } from '../../auth/useCurrentUser'
 import { getGameById } from '../../games'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
+import { buildClientWorkbook, loadClientExport } from './clientExport'
 
 function dateLabel(value: string | null, language: string) {
   if (!value || !Number.isFinite(Date.parse(value))) return null
@@ -56,7 +60,15 @@ function awardStatus(
 
 export default function ClientsAdmin() {
   const { language, t } = useOperatorLanguage()
+  const { plan } = useCurrentUser()
+  const canExport = getFeaturesByPlan(plan).exportResults
   const [clients, setClients] = useState<ClientSummary[]>([])
+  const [games, setGames] = useState<OperatorGame[]>([])
+  const [gameId, setGameId] = useState('')
+  const [gameStatus, setGameStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [gameRetry, setGameRetry] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
@@ -71,6 +83,18 @@ export default function ClientsAdmin() {
   const [removing, setRemoving] = useState(false)
   const [removeError, setRemoveError] = useState('')
   useEffect(() => {
+    let cancelled = false
+    setGameStatus('loading')
+    void Promise.all([listOperatorGames(), listOperatorGames(true)]).then(([current, archived]) => {
+      if (!cancelled) {
+        setGames([...current, ...archived].sort((a, b) => a.gameName.localeCompare(b.gameName)))
+        setGameStatus('ready')
+      }
+    }).catch(() => { if (!cancelled) setGameStatus('error') })
+    return () => { cancelled = true }
+  }, [gameRetry])
+
+  useEffect(() => {
     if (search.trim() === query) return
     const timer = window.setTimeout(() => {
       setQuery(search.trim())
@@ -83,7 +107,8 @@ export default function ClientsAdmin() {
     let cancelled = false
     setListStatus('loading')
     setSelectedId(null)
-    void searchClients(page, query).then(result => {
+    const request = gameId ? searchClients(page, query, gameId) : searchClients(page, query)
+    void request.then(result => {
       if (!cancelled) {
         setClients(result.clients)
         setTotal(result.total)
@@ -94,7 +119,7 @@ export default function ClientsAdmin() {
       if (!cancelled) setListStatus('error')
     })
     return () => { cancelled = true }
-  }, [page, query, retry])
+  }, [page, query, gameId, retry])
 
   useEffect(() => {
     if (!selectedId) {
@@ -131,13 +156,37 @@ export default function ClientsAdmin() {
     try {
       await removeClientFromGame(gameId, playerId)
       setConfirmRemove(null)
-      setClients(current => current.map(client => client.id === selectedId
-        ? { ...client, participationCount: Math.max(0, client.participationCount - 1) } : client))
       setHistoryReload(value => value + 1)
+      setRetry(value => value + 1)
     } catch {
       setRemoveError(t('No se pudo eliminar al jugador de la partida.', 'Could not remove the player from the event.'))
     } finally {
       setRemoving(false)
+    }
+  }
+
+  const exportClients = async () => {
+    if (exporting || removing || !canExport || listStatus !== 'ready' || !total || search.trim() !== query) return
+    setExporting(true)
+    setExportError('')
+    try {
+      const histories = await loadClientExport(query, gameId)
+      const bytes = await buildClientWorkbook(histories, gameId)
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }))
+      try {
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'clientes.xlsx'
+        link.click()
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    } catch {
+      setExportError(t('No se pudo exportar el Excel. Inténtalo de nuevo.', 'Could not export the Excel file. Please try again.'))
+    } finally {
+      setExporting(false)
     }
   }
 
@@ -177,14 +226,14 @@ export default function ClientsAdmin() {
                 const action = <td rowSpan={span} className="p-2 align-top">
                   {playerId === undefined ? '—' : confirmRemove === key
                     ? <span className="flex flex-wrap gap-2">
-                      <button type="button" disabled={removing} className="min-h-9 rounded-md bg-red-700 px-3 text-xs font-semibold text-white disabled:opacity-50"
+                      <button type="button" disabled={removing || exporting} className="min-h-9 rounded-md bg-red-700 px-3 text-xs font-semibold text-white disabled:opacity-50"
                         onClick={() => void removeParticipation(participation.gameId, playerId)}>
                         {removing ? t('Eliminando…', 'Removing…') : t('Confirmar eliminación', 'Confirm removal')}
                       </button>
                       <button type="button" disabled={removing} className="min-h-9 rounded-md border border-current/20 px-3 text-xs"
                         onClick={() => setConfirmRemove(null)}>{t('Cancelar', 'Cancel')}</button>
                     </span>
-                    : <button type="button" disabled={removing} className="min-h-9 whitespace-nowrap rounded-md border border-red-400/60 px-3 text-xs text-red-300 disabled:opacity-50"
+                    : <button type="button" disabled={removing || exporting} className="min-h-9 whitespace-nowrap rounded-md border border-red-400/60 px-3 text-xs text-red-300 disabled:opacity-50"
                       aria-label={t(`Eliminar de la partida `, `Remove from event `)}
                       onClick={() => { setRemoveError(''); setConfirmRemove(key) }}>
                       {t('Eliminar de la partida', 'Remove from event')}
@@ -225,27 +274,49 @@ export default function ClientsAdmin() {
   return (
     <section aria-label={t('Clientes', 'Clients')} className="mt-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <input type="search" value={search} maxLength={200}
+        <input type="search" value={search} maxLength={200} disabled={exporting}
           aria-label={t('Filtrar clientes', 'Filter clients')}
           placeholder={t('Buscar por nombre, email o teléfono', 'Search by name, email or phone')}
           onChange={event => setSearch(event.target.value)}
           className="min-w-0 flex-1 rounded-lg border border-current/20 bg-transparent px-3 py-2 sm:max-w-md" />
+        <select aria-label={t('Filtrar por partida', 'Filter by event')} value={gameId}
+          disabled={gameStatus !== 'ready' || exporting}
+          onChange={event => { setGameId(event.target.value); setPage(1) }}
+          className="rounded-lg border border-current/20 bg-transparent px-3 py-2">
+          <option value="">{t('Todas las partidas', 'All events')}</option>
+          {games.map(game => <option key={game.gameId} value={game.gameId}>
+            {game.gameName} ({game.gameId}){game.archivedAt ? ` — ${t('Archivada', 'Archived')}` : ''}
+          </option>)}
+        </select>
+        <button type="button" onClick={() => void exportClients()}
+          disabled={!canExport || exporting || removing || listStatus !== 'ready' || !total || search.trim() !== query}
+          title={!canExport ? t('Disponible en el plan Event', 'Available on the Event plan') : undefined}
+          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-40">
+          {exporting ? t('Exportando…', 'Exporting…') : t('Exportar Excel', 'Export Excel')}
+        </button>
         <nav aria-label={t('Paginación de clientes', 'Client pagination')} className="flex items-center gap-2">
           <span aria-live="polite" className="text-sm tabular-nums text-textSub">
             {total ? (page - 1) * 25 + 1 : 0}-{Math.min(page * 25, total)} {t('de', 'of')} {total}
           </span>
           <button type="button" aria-label={t('Página anterior', 'Previous page')}
-            title={t('Página anterior', 'Previous page')} disabled={listStatus !== 'ready' || page <= 1}
+            title={t('Página anterior', 'Previous page')} disabled={exporting || listStatus !== 'ready' || page <= 1}
             className="rounded-lg p-2 disabled:opacity-30" onClick={() => setPage(current => current - 1)}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="m15 6-6 6 6 6" /></svg>
           </button>
           <button type="button" aria-label={t('Página siguiente', 'Next page')}
-            title={t('Página siguiente', 'Next page')} disabled={listStatus !== 'ready' || page * 25 >= total}
+            title={t('Página siguiente', 'Next page')} disabled={exporting || listStatus !== 'ready' || page * 25 >= total}
             className="rounded-lg p-2 disabled:opacity-30" onClick={() => setPage(current => current + 1)}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 6 6 6-6 6" /></svg>
           </button>
         </nav>
       </div>
+      {gameStatus === 'error' && <div role="alert">
+        {t('No se pudieron cargar las partidas.', 'Could not load events')}{' '}
+        <button type="button" className="underline" onClick={() => setGameRetry(value => value + 1)}>
+          {t('Reintentar', 'Retry')}
+        </button>
+      </div>}
+      {exportError && <p role="alert">{exportError}</p>}
       {listStatus === 'loading' && <p role="status">{t('Cargando clientes…', 'Loading clients…')}</p>}
       {listStatus === 'error' && (
         <div role="alert" className="space-y-2">
@@ -255,7 +326,7 @@ export default function ClientsAdmin() {
         </div>
       )}
       {listStatus === 'ready' && clients.length === 0 && (
-        <p className="text-textSub">{query
+        <p className="text-textSub">{query || gameId
           ? t('No hay clientes que coincidan con el filtro.', 'No clients match the filter.')
           : t('Todavía no hay clientes con email verificado.', 'There are no clients with a verified email yet.')}</p>
       )}
