@@ -109,7 +109,7 @@ it.each(['plus', 'coverflow'])('opens the same creation and configuration modal 
   expect(screen.getByRole('tab', { name: 'Premios' })).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Sorteo' })).toBeInTheDocument()
   expect(screen.getByRole('dialog')).toBe(dialog)
-  expect(screen.getByRole('button', { name: 'Finalizar configuración' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Jugar' })).toBeDisabled()
 })
 
 it('does not present a failed lookup as an empty list and supports retry', async () => {
@@ -142,10 +142,9 @@ it('refreshes the event list when finishing setup after creation', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Crear partida' }))
   fireEvent.click(screen.getByRole('button', { name: 'Crear partida de prueba' }))
   await screen.findByRole('dialog', { name: 'NEW_EVENT' })
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Finalizar configuración' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Finalizar configuración' }))
-  expect(await screen.findByRole('link', { name: 'Entrar en la partida NEW_EVENT' })).toBeInTheDocument()
-  expect(vi.mocked(api.get).mock.calls.filter(([url]) => url === '/v1/game')).toHaveLength(2)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Jugar' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+  expect(await screen.findByText('/home?gameId=NEW')).toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(api.delete).not.toHaveBeenCalled()
 })

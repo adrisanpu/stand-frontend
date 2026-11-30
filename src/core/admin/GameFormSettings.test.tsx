@@ -374,7 +374,7 @@ it('registers library uploads without selecting a global logo and preserves lega
 it('retains and saves both tab drafts with the same revision and shared appearance', async () => {
   snapshot.formConfig.appearance = { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } }
   const { rerender } = render(<GameFormSettings gameId="EVENT" section="appearance" />)
-  await screen.findByRole('combobox', { name: 'Añadir componente' })
+  await screen.findByRole('button', { name: 'Añadir Texto' })
   expect(screen.queryByLabelText('Vista previa del formulario')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Vista previa del home')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Título del registro')).not.toBeInTheDocument()
@@ -386,6 +386,9 @@ it('retains and saves both tab drafts with the same revision and shared appearan
   expect(screen.queryByRole('button', { name: 'Recargar formulario' })).not.toBeInTheDocument()
   expect(screen.queryByRole('tab', { name: 'Home' })).not.toBeInTheDocument()
   expect(api.get).toHaveBeenCalledTimes(2)
+  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=EVENT&form=true')
+  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=EVENT&home=true')
+  expect(api.get).not.toHaveBeenCalledWith('/v1/user/media')
   expect(api.put).not.toHaveBeenCalled()
   expect(api.post).not.toHaveBeenCalled()
   rerender(<GameFormSettings gameId="EVENT" section="registration" />)

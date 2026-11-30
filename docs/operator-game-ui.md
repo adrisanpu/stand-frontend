@@ -25,21 +25,49 @@ especially for many segments or long prize names.
 
 Tras pulsar un juego en el catálogo, el bloque informativo usa **dos columnas desde `md`**: columna 1 con el **logo grande centrado** (`max-h-44`–`max-h-60` según breakpoint); columna 2 en **columna flex** con la **descripción** arriba (`descriptionLong` o `description`) y **tags** abajo (separador `border-t`, `flex-wrap`). En móvil todo se apila en un orden: logo → texto → tags. Sin `assets.logo`, mostrar iniciales del nombre en un contenedor cuadrado como en la rejilla del catálogo.
 
+En el modal de creación de administración (`createOnly`), el juego seleccionado
+se presenta en una ficha más compacta junto al nombre de partida y sus reglas
+(hasta 40 caracteres permitidos, guardados en mayúsculas). Se explica que la
+configuración se revisa después de crear. Los errores se asocian al campo y los
+juegos en desarrollo explican por qué no pueden crearse. El flujo compartido de
+crear/unirse conserva su presentación y comportamiento.
+
 ## Configurar juego
 
 ### Initial setup after creating an event
 
 Both the + action and the coverflow guide open the existing configuration modal.
 For a new event it first shows the game explanation, name and Create action.
-After creation, the same modal opens Home and requires explicit confirmation of
+After creation, the same modal opens Home and requires confirmation of
 all six panels: **Home, Registration, Game, Questionnaire, Prizes, Raffle**.
-Defaults may be confirmed without edits; changes must be saved first. Editing a
-confirmed panel clears its confirmation until it is reviewed again. Progress and
+Valid unchanged panels are confirmed automatically when opened; a changed panel
+must be saved before it can be confirmed. Editing a
+confirmed panel clears its confirmation until it is ready again. Progress and
 its revision are stored on the server; the creation URL becomes `?setup=<gameId>`
 so reloads reopen the same event rather than creating another. Closing is blocked
-until all panels are confirmed and **Finish setup** succeeds. Opening an unfinished
+until all panels are confirmed and **Play** completes setup. Opening an unfinished
 event's Home also resumes this review. A plan-locked raffle panel can be reviewed
 without upgrading or launching a raffle.
+
+During initial setup, the header shows progress and a **Play** button
+which remains disabled until all six panels are confirmed and saved. The
+navigation unlocks panels in order. A successful save confirms the current
+panel when it is ready; unchanged valid panels are confirmed automatically without
+changing the selected tab. Editing a
+confirmed panel invalidates its confirmation, and later panels are locked until
+the earlier pending panel is confirmed again. Previously confirmed panels remain
+available for editing. Tabs support arrow, Home and End keys within the unlocked
+sections. Progress is confirmed by the server, and opening the event finishes
+the review before navigating to Home.
+
+The trash button during setup asks for yes/no confirmation and warns that deletion is
+permanent. It pauses and archives the event before requesting permanent deletion,
+using the existing backend safeguards. Pending prizes or deliveries may prevent
+deletion; if any operation cannot be confirmed, the operator must return to the
+event list and check the active and archived lists before retrying. External
+operations already started can continue. Before an event is created, the close
+button still exits normally; existing events outside initial setup retain their
+normal configuration close behavior.
 
 Existing events without a setup marker are exempt. This is an operator review,
 not a new publication state or a change to public participant access.
@@ -188,18 +216,19 @@ download and save controls, retaining permissions, busy states and discard
 confirmations. Other panels' actions remain hidden; panels without these actions
 do not show placeholder buttons. Outside this dialog, editors keep local actions.
 
-Only the selected component shows its resize handle. A single orientation toggle
-and the **Add component** dropdown sit above the editing menu in the right column,
-aligned with the top of the canvas. The contextual menu has **Background** and
-**Font** sections for background media/colors and text color, accent, size and bold.
-The background dropdown loads its library automatically, without a library button.
-On narrower screens this column
-stacks below the canvas. It edits
-the canvas background by default;
-clicking empty canvas space or **Select background** returns to those settings.
+Only the selected component shows its resize handle. The editor has a component
+sidebar, a central canvas workspace and a contextual inspector; on narrow screens
+they stack in that order. The sidebar provides direct add buttons, respecting
+singleton and capacity limits.
+The orientation toggle sits above the workspace. The inspector has **Background**
+and **Font** sections with compact controls for background media/colors and text
+color, accent, size and bold. Unsaved changes are indicated beside the reload action.
+The inspector edits the canvas background by default; clicking empty canvas
+space returns to those settings.
 Canvas and component controls are never displayed as separate simultaneous
-panels. An **Image / video background** dropdown next to the canvas colors
-provides the existing library, upload and removal controls. It is available
+panels. An **Image / video background** control next to the canvas colors
+provides direct upload, replacement and removal without displaying a library.
+To reuse a previous file, upload it again. It is available
 only with the canvas background selected, not for individual components.
 **Bold** toggles the text weight for the current selection on every plan.
 Components inherit the canvas setting unless overridden; the reset arrow

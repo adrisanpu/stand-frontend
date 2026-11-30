@@ -166,7 +166,7 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
   }, [selectedGame])
 
   const handleCreate = async () => {
-    if (!selectedGame || creating.current) return
+    if (!selectedGame || selectedGame.underDevelopment || creating.current) return
     
     setError(null)
     
@@ -327,6 +327,13 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
   // Create/Join Game View - Direct action buttons
   return (
     <div className="game-gate w-full space-y-4">
+      {createOnly && <div className="space-y-1">
+        <p className="text-sm font-semibold text-textMain">{t('Juego seleccionado', 'Selected game')}</p>
+        <p className="text-sm text-textSub">{t(
+          'Pon nombre a la partida. Después revisarás su configuración antes de finalizar.',
+          'Name your event. You will review its settings before finishing.',
+        )}</p>
+      </div>}
       {!initialGame && <button
         onClick={handleBackToCatalog}
         className="flex items-center gap-2 text-sm text-textSub hover:text-textMain transition-colors"
@@ -339,13 +346,15 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
 
       {/* Selected Game Info: [logo] | [description + tags] */}
       <div className="game-gate-feature p-5 sm:p-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-stretch">
-          <div className="flex items-center justify-center min-h-[160px] md:min-h-[220px] px-2">
+        <div className={createOnly
+          ? 'grid grid-cols-1 items-center gap-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6'
+          : 'grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-stretch'}>
+          <div className={createOnly ? 'flex min-h-24 items-center justify-center px-2' : 'flex items-center justify-center min-h-[160px] md:min-h-[220px] px-2'}>
             {selectedGame.assets?.logo ? (
               <img
                 src={selectedGame.assets.logo}
                 alt={selectedGame.name}
-                className="max-h-44 sm:max-h-52 md:max-h-60 w-auto max-w-full object-contain"
+                className={createOnly ? 'max-h-28 w-auto max-w-full object-contain' : 'max-h-44 sm:max-h-52 md:max-h-60 w-auto max-w-full object-contain'}
               />
             ) : (
               <div
@@ -360,6 +369,7 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
           </div>
           <div className="flex flex-col gap-4 min-w-0 min-h-full">
             <div className="flex-1 min-h-0">
+              {createOnly && <h3 className="mb-2 text-center text-lg font-semibold sm:text-left">{selectedGame.name}</h3>}
               <p className="text-sm sm:text-base text-textSub leading-relaxed text-center md:text-left">
                 {t(selectedGameDescription, catalogEnglish[selectedGameDescription])}
               </p>
@@ -409,15 +419,18 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
 
       {/* Game ID Input with Dropdown */}
       <div className="space-y-2 relative">
-        <label htmlFor="game-id" className="text-sm text-gray-300">{t('Nombre de la partida', 'Game name')}</label>
+        <label htmlFor="game-id" className="text-sm font-medium text-textMain">{t('Nombre de la partida', 'Game name')}</label>
         <div className="relative">
           <input
             ref={inputRef}
             id="game-id"
             name="game-name-input"
             value={gameId}
+            aria-describedby={error ? 'game-name-help game-name-error' : 'game-name-help'}
+            aria-invalid={error === 'Nombre de partida inválido. Usa letras, números, _ - .' || undefined}
             onChange={(e) => {
               setGameId(e.target.value.toUpperCase())
+              setError(null)
               setShowDropdown(true)
             }}
             onKeyDown={(e) => {
@@ -475,15 +488,17 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
             </div>
           )}
         </div>
-        <p className="text-xs text-gray-400">
+        <p id="game-name-help" className="text-xs text-textSub">
           {userGames.length > 0 
             ? t(`Tienes ${userGames.length} partida${userGames.length > 1 ? 's' : ''} creada${userGames.length > 1 ? 's' : ''}. Selecciona una o escribe un nombre nuevo.`, `You have ${userGames.length} game${userGames.length > 1 ? 's' : ''}. Select one or enter a new name.`)
-            : t('Caracteres permitidos: letras, números, _ - .', 'Allowed characters: letters, numbers, _ - .')}
+            : createOnly
+              ? t('Hasta 40 caracteres: letras, números, _ - . Se guardará en mayúsculas.', 'Up to 40 characters: letters, numbers, _ - . Saved in uppercase.')
+              : t('Caracteres permitidos: letras, números, _ - .', 'Allowed characters: letters, numbers, _ - .')}
         </p>
       </div>
 
       {error && (
-        <div data-tone="danger" role="alert" className="p-3 rounded-md border text-sm">{t(error, errorEnglish[error])}</div>
+        <div id="game-name-error" data-tone="danger" role="alert" className="p-3 rounded-md border text-sm">{t(error, errorEnglish[error])}</div>
       )}
 
       {/* Player limit info for FREE plan */}
@@ -514,13 +529,16 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
             {joining ? t('Buscando...', 'Searching...') : t('Unirse', 'Join')}
           </button>}
         </div>
-        {selectedGame.underDevelopment && !createOnly && (
-          <p className="text-xs text-amber-400 text-center">{t('En desarrollo (solo unirse)', 'Under development (join only)')}</p>
+        {selectedGame.underDevelopment && (
+          <p className="text-xs text-textSub text-center">{createOnly
+            ? t('Este juego está en desarrollo y todavía no permite crear partidas.', 'This game is under development and does not allow event creation yet.')
+            : t('En desarrollo (solo unirse)', 'Under development (join only)')}</p>
         )}
         {!canCreateGame && !selectedGame.underDevelopment && (
           <p className="text-xs text-yellow-400 text-center">{t('Disponible en el plan Event', 'Available with the Event plan')}</p>
         )}
       </div>
+      {createOnly && loading && <p role="status" className="text-sm text-textSub">{t('Creando la partida…', 'Creating the event…')}</p>}
     </div>
   )
 }
