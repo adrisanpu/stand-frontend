@@ -1,6 +1,6 @@
 ---
 description: Visual design direction and quality bar for Stand frontend UI
-applyTo: "src/**/*.{tsx,css}"
+applyTo: "src/**/*.tsx,src/**/*.css"
 ---
 
 # Frontend design

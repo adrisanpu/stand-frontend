@@ -9,10 +9,10 @@ Use this playbook when adding a new game to Stand. It is optimized for:
 This document complements:
 
 - [stand-backend/docs/DEVELOPMENT_WORKFLOW.md](https://github.com/adrisanpu/stand-backend/blob/dev/docs/DEVELOPMENT_WORKFLOW.md) — branches, CI/CD, agents
-- `stand-frontend/CLAUDE.md`
+- `stand-frontend/.github/copilot-instructions.md` and `.github/instructions/`
 - `stand-frontend/docs/operator-game-ui.md`
 - `stand-backend/README.md`
-- `stand-backend/CLAUDE.md`
+- `stand-backend/.github/copilot-instructions.md` and `.github/instructions/`
 
 ## 1) Canonical naming contract (must follow)
 

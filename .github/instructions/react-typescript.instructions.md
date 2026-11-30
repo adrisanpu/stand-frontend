@@ -1,6 +1,6 @@
 ---
 description: React, TypeScript, API, authentication, and storage conventions
-applyTo: "src/**/*.tsx"
+applyTo: "src/**/*.ts,src/**/*.tsx"
 ---
 
 # React and TypeScript

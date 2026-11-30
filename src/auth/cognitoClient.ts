@@ -1,6 +1,6 @@
 /**
  * Cognito Identity Provider calls for the SPA (public app client).
- * ponytail: USER_PASSWORD_AUTH sends the password over TLS to Cognito IdP;
+ * USER_PASSWORD_AUTH sends the password over TLS to Cognito IdP;
  * switch to USER_SRP_AUTH (+ SRP helper) if a stricter client-side threat model is required.
  */
 
