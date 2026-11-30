@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { getHomeCanvas, saveHomeCanvas, type HomeCanvasResponse } from '../../api/homeCanvas'
 import HomeCanvasEditor from './HomeCanvasEditor'
 import { toBlob } from 'html-to-image'
-import { fetchUserMedia } from '../../api/userMedia'
+import { fetchUserMedia, uploadHomeBackground } from '../../api/userMedia'
 
 vi.mock('../../api/homeCanvas', () => ({ getHomeCanvas: vi.fn(), saveHomeCanvas: vi.fn() }))
 vi.mock('../../api/userMedia', () => ({ fetchUserMedia: vi.fn(), uploadHomeBackground: vi.fn() }))
@@ -26,42 +26,98 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 async function mount(advanced = true) {
   const dirty = vi.fn()
   render(<HomeCanvasEditor gameId="EVENT" gameName="Event" appearance={null} advanced={advanced} onDirtyChange={dirty} />)
-  await screen.findByRole('combobox', { name: 'Añadir componente' })
+  await screen.findByRole('button', { name: 'Añadir Texto' })
   return dirty
 }
 
-it('loads the background library automatically and groups the sidebar into background and font sections', async () => {
-  vi.mocked(fetchUserMedia).mockResolvedValue({
-    ok: true, logo: { items: [], selectedId: null, selected: null },
-    'home-background': { items: [{
-      id: 'image', kind: 'home-background', name: 'Saved image', fileName: 'image.png',
-      contentType: 'image/png', sizeBytes: 100, key: 'background/image.png', url: 'https://example.com/image.png',
-    }] },
-  })
+it('groups background and font settings without showing or loading a background library', async () => {
   await mount()
-  expect(fetchUserMedia).toHaveBeenCalledOnce()
+  expect(fetchUserMedia).not.toHaveBeenCalled()
   expect(screen.queryByRole('button', { name: 'Abrir biblioteca de fondos' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: 'Fondo guardado' })).not.toBeInTheDocument()
   expect(screen.queryByText('Lienzo del Home')).not.toBeInTheDocument()
   const sidebar = screen.getByRole('region', { name: 'Editar selección' })
   expect(screen.getByRole('group', { name: 'Fondo' })).toContainElement(screen.getByLabelText('Color de fondo del lienzo'))
   expect(screen.getByRole('group', { name: 'Fuente' })).toContainElement(screen.getByLabelText('Tamaño general del texto'))
-  expect(sidebar.parentElement).toContainElement(screen.getByRole('combobox', { name: 'Añadir componente' }))
+  expect(sidebar.parentElement).toContainElement(screen.getByRole('complementary', { name: 'Componentes del lienzo' }))
   const orientation = screen.getByRole('button', { name: 'Cambiar orientación del lienzo' })
   expect(orientation).toHaveTextContent('Horizontal')
   fireEvent.click(orientation)
   expect(orientation).toHaveTextContent('Vertical')
-  fireEvent.change(screen.getByRole('combobox', { name: 'Fondo guardado' }), { target: { value: 'background/image.png' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar lienzo' }))
-  await waitFor(() => expect(saveHomeCanvas).toHaveBeenCalled())
-  expect(vi.mocked(saveHomeCanvas).mock.calls[0][1].portrait.background).toEqual({ key: 'background/image.png', type: 'image' })
 })
 
-it('reports automatic library failures and allows reloading', async () => {
-  vi.mocked(fetchUserMedia).mockRejectedValueOnce(new Error('Library unavailable'))
-  render(<HomeCanvasEditor gameId="EVENT" gameName="Event" appearance={null} advanced />)
-  expect(await screen.findByRole('alert')).toHaveTextContent('Library unavailable')
-  fireEvent.click(screen.getByRole('button', { name: 'Recargar lienzo' }))
-  expect(await screen.findByRole('combobox', { name: 'Fondo guardado' })).toBeInTheDocument()
+it('uploads, previews, saves and removes a background without exposing the library', async () => {
+  const item = {
+    id: 'image', kind: 'home-background' as const, name: 'Image', fileName: 'image.png',
+    contentType: 'image/png', sizeBytes: 100, key: 'background/image.png', url: 'https://example.com/image.png',
+  }
+  vi.mocked(uploadHomeBackground).mockResolvedValue(item)
+  vi.mocked(fetchUserMedia).mockResolvedValue({
+    ok: true, logo: { items: [], selectedId: null, selected: null }, 'home-background': { items: [item] },
+  })
+  await mount()
+  const file = new File(['image'], 'image.png', { type: 'image/png' })
+  fireEvent.change(screen.getByLabelText('Subir imagen o vídeo'), { target: { files: [file] } })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Quitar imagen o vídeo de fondo' })).toBeEnabled())
+  expect(uploadHomeBackground).toHaveBeenCalledWith(file)
+  expect(document.querySelector('[data-home-stage] img[src="https://example.com/image.png"]')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar lienzo' }))
+  await screen.findByText('Lienzo guardado y confirmado.')
+  expect(vi.mocked(saveHomeCanvas).mock.calls[0][1].landscape.background).toEqual({ key: item.key, type: 'image' })
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar imagen o vídeo de fondo' }))
+  expect(document.querySelector('[data-home-stage] img[src="https://example.com/image.png"]')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Guardar lienzo' })).toBeEnabled()
+})
+
+it('preserves existing backgrounds without loading the library and reports upload lookup failures', async () => {
+  saved.homeCanvas.landscape.background = { key: 'existing', type: 'image' }
+  saved.homeBackgroundUrls.landscape = 'https://example.com/existing.png'
+  vi.mocked(uploadHomeBackground).mockResolvedValue({
+    id: 'new', kind: 'home-background', name: 'New', fileName: 'new.png',
+    contentType: 'image/png', sizeBytes: 3, key: 'new',
+  })
+  await mount()
+  expect(document.querySelector('[data-home-stage] img[src="https://example.com/existing.png"]')).toBeInTheDocument()
+  expect(fetchUserMedia).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('Subir imagen o vídeo'), {
+    target: { files: [new File(['new'], 'new.png', { type: 'image/png' })] },
+  })
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo obtener la imagen o vídeo subido')
+  expect(document.querySelector('[data-home-stage] img[src="https://example.com/existing.png"]')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Guardar lienzo' })).toBeDisabled()
+})
+
+it('reuploads a selected video and keeps uploaded backgrounds independent across orientations', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  const image = {
+    id: 'image', kind: 'home-background' as const, name: 'Image', fileName: 'image.png',
+    contentType: 'image/png', sizeBytes: 3, key: 'image', url: 'https://example.com/image.png',
+  }
+  const video = {
+    id: 'video', kind: 'home-background' as const, name: 'Video', fileName: 'video.mp4',
+    contentType: 'video/mp4', sizeBytes: 3, key: 'video', url: 'https://example.com/video.mp4',
+  }
+  vi.mocked(uploadHomeBackground).mockResolvedValueOnce(image).mockResolvedValue(video)
+  vi.mocked(fetchUserMedia).mockResolvedValue({
+    ok: true, logo: { items: [], selectedId: null, selected: null }, 'home-background': { items: [image, video] },
+  })
+  await mount()
+  fireEvent.change(screen.getByLabelText('Subir imagen o vídeo'), {
+    target: { files: [new File(['img'], 'image.png', { type: 'image/png' })] },
+  })
+  await waitFor(() => expect(document.querySelector('[data-home-stage] img[src="https://example.com/image.png"]')).toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }))
+  const file = new File(['vid'], 'video.mp4', { type: 'video/mp4' })
+  fireEvent.change(screen.getByLabelText('Subir imagen o vídeo'), { target: { files: [file] } })
+  await waitFor(() => expect(document.querySelector('[data-home-stage] video[src="https://example.com/video.mp4"]')).toBeInTheDocument())
+  fireEvent.change(screen.getByLabelText('Subir imagen o vídeo'), { target: { files: [file] } })
+  await waitFor(() => expect(uploadHomeBackground).toHaveBeenCalledTimes(3))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar lienzo' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }))
+  expect(document.querySelector('[data-home-stage] img[src="https://example.com/image.png"]')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar lienzo' }))
+  await screen.findByText('Lienzo guardado y confirmado.')
+  expect(vi.mocked(saveHomeCanvas).mock.calls[0][1].portrait.background).toEqual({ key: 'video', type: 'video' })
 })
 
 it.each([
@@ -82,7 +138,7 @@ it.each([
   })
   const dirty = await mount()
   if (orientation === 'portrait') fireEvent.click(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   fireEvent.change(screen.getByLabelText('Texto', { selector: 'textarea' }), { target: { value: 'Draft snapshot' } })
   const download = screen.getByRole('button', { name: 'Descargar snapshot del lienzo' })
   expect(download.previousElementSibling).toHaveAccessibleName('Recargar lienzo')
@@ -136,12 +192,12 @@ it('explains image embedding failures instead of hiding the image error event', 
 
 it('starts empty and keeps two independent drafts when changing orientation', async () => {
   const dirty = await mount()
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'qr' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir QR' }))
   expect(screen.getByRole('button', { name: 'Mover QR' })).toBeInTheDocument()
-  expect(screen.getByRole('option', { name: 'QR' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Añadir QR' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }))
   expect(screen.queryByRole('button', { name: 'Mover QR' })).not.toBeInTheDocument()
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   fireEvent.change(screen.getByLabelText('Texto', { selector: 'textarea' }), { target: { value: 'Hola evento' } })
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }))
   expect(screen.getByRole('button', { name: 'Mover QR' })).toBeInTheDocument()
@@ -155,19 +211,43 @@ it('starts empty and keeps two independent drafts when changing orientation', as
   expect(config.portrait.items[0].text).toBe('Hola evento')
   expect(dirty).toHaveBeenLastCalledWith(false)
 })
-it('puts the components menu next to orientation and the selection options in one panel above the canvas', async () => {
+it('provides a component sidebar, central canvas and contextual inspector', async () => {
   await mount()
   const toolbar = screen.getByRole('region', { name: 'Editar selección' })
-  const add = screen.getByRole('combobox', { name: 'Añadir componente' })
-  expect(add.closest('header')).toContainElement(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }))
-  expect(add.parentElement).toHaveTextContent('Componentes')
+  const sidebar = screen.getByRole('complementary', { name: 'Componentes del lienzo' })
+  expect(screen.queryByRole('combobox', { name: 'Añadir componente' })).not.toBeInTheDocument()
+  expect(sidebar).toContainElement(screen.getByRole('button', { name: 'Añadir Texto' }))
+  expect(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }).closest('header')).toHaveTextContent('Diseño del Home')
   expect(toolbar).toContainElement(screen.getByLabelText('Color de fondo del lienzo'))
   expect(toolbar).toContainElement(screen.getByLabelText('Tamaño general del texto'))
   expect(toolbar).toContainElement(screen.getByRole('button', { name: 'Negrita' }))
   expect(toolbar).toContainElement(screen.getByLabelText('Subir imagen o vídeo'))
-  expect(toolbar.compareDocumentPosition(document.querySelector('[data-home-stage]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(sidebar.compareDocumentPosition(document.querySelector('[data-home-stage]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(toolbar.compareDocumentPosition(document.querySelector('[data-home-stage]')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
   expect(screen.queryByRole('button', { name: '+ Texto' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('option', { name: 'Ranking' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Añadir Ranking' })).toBeInTheDocument()
+})
+
+it('shows unsaved changes next to reload only while the canvas is dirty', async () => {
+  await mount()
+  const save = screen.getByRole('button', { name: 'Guardar lienzo' })
+  expect(screen.queryByText('Sin guardar')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
+  expect(screen.getByRole('button', { name: 'Recargar lienzo' }).previousElementSibling).toHaveTextContent('Sin guardar')
+  fireEvent.click(save)
+  await screen.findByText('Lienzo guardado y confirmado.')
+  expect(screen.queryByText('Sin guardar')).not.toBeInTheDocument()
+})
+
+it('adds components from the sidebar and keeps singleton restrictions', async () => {
+  await mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir QR' }))
+  expect(screen.getByRole('button', { name: 'Mover QR' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Añadir QR' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
+  expect(screen.getByRole('button', { name: 'Mover Texto' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Añadir Texto' })).toBeEnabled()
+  expect(screen.getByRole('region', { name: 'Editar selección' })).toHaveTextContent('Texto')
 })
 
 it('edits independent canvas styles, inherits them in new text and saves individual overrides', async () => {
@@ -177,7 +257,7 @@ it('edits independent canvas styles, inherits them in new text and saves individ
   fireEvent.change(screen.getByLabelText('Color de texto normal del lienzo'), { target: { value: '#ffffff' } })
   fireEvent.change(screen.getByLabelText('Tamaño general del texto'), { target: { value: '96' } })
   fireEvent.blur(screen.getByLabelText('Tamaño general del texto'))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   expect(screen.getByLabelText('Tamaño del texto')).toHaveValue(96)
   expect(screen.getByLabelText('Color')).toHaveValue('#ffffff')
   expect(screen.getByLabelText('Color de acento')).toHaveValue('#abcdef')
@@ -210,7 +290,7 @@ it('uses one selection panel, defaults to canvas and selects it again on empty-s
   expect(screen.getByRole('heading', { name: 'Fondo del lienzo' })).toBeInTheDocument()
   expect(screen.getByLabelText('Subir imagen o vídeo')).toBeInTheDocument()
   expect(dirty).toHaveBeenLastCalledWith(false)
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   expect(screen.queryByLabelText('Subir imagen o vídeo')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Color de fondo del lienzo')).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Tamaño del texto'), { target: { value: '32' } })
@@ -236,7 +316,7 @@ it('toggles bold per selection, inherits canvas bold and resets individual overr
     await mount(false)
     expect(screen.getByRole('button', { name: 'Negrita' })).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(screen.getByRole('button', { name: 'Negrita' }))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
     expect(screen.getByRole('button', { name: 'Negrita' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Negrita' }))
     expect(screen.getByRole('button', { name: 'Negrita' })).toHaveAttribute('aria-pressed', 'false')
@@ -263,7 +343,7 @@ it('gates canvas colors on Event but allows size changes and reports invalid siz
   expect(screen.getByLabelText('Tamaño general del texto')).toHaveValue(48)
   fireEvent.change(screen.getByLabelText('Tamaño general del texto'), { target: { value: '64' } })
   fireEvent.blur(screen.getByLabelText('Tamaño general del texto'))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'players' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Jugadores' }))
   expect(screen.getByLabelText('Tamaño del texto')).toHaveValue(64)
   expect(screen.getByLabelText('Color de acento (Event)')).toBeDisabled()
   fireEvent.change(screen.getByLabelText('Tamaño del texto'), { target: { value: '32' } })
@@ -283,7 +363,7 @@ it('allows clearing and typing size digit by digit, commits on Enter or blur and
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
   await user.type(size, '2{Enter}')
   expect(size).toHaveValue(32)
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Añadir componente' }), 'text')
+  await user.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   const textSize = screen.getByLabelText('Tamaño del texto')
   expect(textSize).toHaveValue(32)
   await user.clear(textSize)
@@ -306,7 +386,7 @@ it('rejects empty, fractional and out-of-range sizes only on blur and allows cor
   }
   fireEvent.change(size, { target: { value: '16' } })
   fireEvent.blur(size)
-  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(screen.queryByText(/El tamaño del texto debe ser un entero/)).not.toBeInTheDocument()
   expect(size).toHaveValue(16)
   fireEvent.click(screen.getByRole('button', { name: 'Restablecer Tamaño general del texto' }))
   expect(size).toHaveValue(48)
@@ -315,15 +395,15 @@ it('rejects empty, fractional and out-of-range sizes only on blur and allows cor
 })
 it('rejects overlaps and invalid sizes while allowing keyboard movement and removal', async () => {
   await mount()
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'players' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Jugadores' }))
   const panel = screen.getByRole('button', { name: 'Mover Jugadores' }).parentElement!
   expect(panel).toHaveStyle({ left: '360px' })
   expect(screen.queryByLabelText('Posición X')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Ancho')).not.toBeInTheDocument()
   fireEvent.keyDown(screen.getByRole('button', { name: 'Mover Jugadores' }), { key: 'ArrowLeft' })
   expect(panel).toHaveStyle({ left: '360px' })
-  expect(screen.getByRole('status')).toHaveTextContent('No cabe')
+  expect(screen.getByText(/No cabe/)).toBeInTheDocument()
   fireEvent.keyDown(screen.getByRole('button', { name: 'Mover Jugadores' }), { key: 'ArrowRight' })
   expect(panel).toHaveStyle({ left: '420px' })
   fireEvent.keyDown(screen.getByRole('button', { name: 'Redimensionar Jugadores' }), { key: 'ArrowRight' })
@@ -333,8 +413,8 @@ it('rejects overlaps and invalid sizes while allowing keyboard movement and remo
 })
 it('shows styles and resize controls only for the selected component', async () => {
   await mount()
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'players' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Jugadores' }))
   expect(screen.queryByRole('button', { name: 'Redimensionar Texto' })).not.toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Jugadores', level: 4 })).toBeInTheDocument()
   expect(screen.getByLabelText('Fondo del componente')).toBeInTheDocument()
@@ -347,14 +427,14 @@ it('shows styles and resize controls only for the selected component', async () 
 })
 it('allows transparent and colored component backgrounds on Free and saves both orientations', async () => {
   await mount(false)
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'players' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Jugadores' }))
   expect(screen.getByLabelText('Fondo del componente')).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Fondo del componente'), { target: { value: 'color' } })
   expect(screen.getByLabelText('Color de fondo del componente')).toBeEnabled()
   fireEvent.change(screen.getByLabelText('Color de fondo del componente'), { target: { value: '#123456' } })
   expect(document.querySelector('.home-widget-background')).toHaveStyle({ backgroundColor: '#123456' })
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   fireEvent.change(screen.getByLabelText('Fondo del componente'), { target: { value: 'transparent' } })
   expect(document.querySelector<HTMLElement>('.home-widget-background')?.style.backgroundColor).toBe('transparent')
   fireEvent.click(screen.getByRole('button', { name: 'Guardar lienzo' }))
@@ -369,7 +449,7 @@ it('snaps pointer movement to the grid and resizes from the corner handle', asyn
   vi.stubGlobal('PointerEvent', MouseEvent)
   const capture = vi.fn()
   await mount()
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   const stage = document.querySelector('[data-home-stage]')!
   vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({ width: 960 } as DOMRect)
   const move = screen.getByRole('button', { name: 'Mover Texto' })
@@ -389,7 +469,7 @@ it('snaps pointer movement to the grid and resizes from the corner handle', asyn
 it('preserves a failed save and requires explicit reload without silently discarding', async () => {
   await mount()
   vi.mocked(saveHomeCanvas).mockRejectedValue(new Error('HomeChanged'))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'qr' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir QR' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar lienzo' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('HomeChanged')
   expect(screen.getByRole('button', { name: 'Guardar lienzo' })).toBeDisabled()
@@ -403,7 +483,7 @@ it('preserves a failed save and requires explicit reload without silently discar
 })
 it('allows Free layout/text editing but gates backgrounds and custom text colors', async () => {
   await mount(false)
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   expect(screen.getByLabelText('Texto', { selector: 'textarea' })).not.toBeDisabled()
   expect(screen.getByLabelText('Color (Event)')).toBeDisabled()
   expect(screen.queryByLabelText('Subir imagen o vídeo')).not.toBeInTheDocument()

@@ -22,6 +22,7 @@ type Props = {
   onBusyChange: (busy: boolean) => void
   onDirtyChange: (dirty: boolean) => void
   onReadyChange?: (ready: boolean) => void
+  onSaved?: () => void
 }
 
 export default function RewardConditions(props: Props) {
@@ -36,7 +37,7 @@ const validCount = (value: string) => /^\d+$/.test(value.trim()) && Number.isSaf
 const closeDuration = (value: StackPrizeSettingsResponse['autoClose']): StackAutoCloseDuration | null =>
   value ? { hours: value.hours, minutes: value.minutes } : null
 
-function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyChange, onReadyChange, basket = false }: Props & { basket?: boolean }) {
+function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyChange, onReadyChange, onSaved, basket = false }: Props & { basket?: boolean }) {
   const { t } = useOperatorLanguage()
   const { plan, loading: planLoading, error: planError } = useCurrentUser()
   const [snapshot, setSnapshot] = useState<StackPrizeSettingsResponse | null>(null)
@@ -149,6 +150,7 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
       setDirty(false)
       onDirtyChange(false)
       setSaved(true)
+      onSaved?.()
     } catch {
       setError(t('No se pudo confirmar el guardado. Recarga las condiciones antes de reintentar; puede haber cambios o la partida ya no está activa.',
         'Could not confirm saving. Reload conditions before retrying; settings may have changed or the event is no longer active.'))
@@ -264,14 +266,14 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
   </div>
 }
 
-function NativeConditions({ data, readOnly, headerAside, onBusyChange, onDirtyChange, onReadyChange }: Props) {
+function NativeConditions({ data, readOnly, headerAside, onBusyChange, onDirtyChange, onReadyChange, onSaved }: Props) {
   const { t } = useOperatorLanguage()
   const catalog = data.prizeCatalog ?? {}
   const { plan } = useCurrentUser()
   const definition = getGameById(data.game.gameType)
   if (definition) return <LegacyPrizeSettings gameId={data.game.gameId} gameDefinition={definition}
     settings={data.configuration} plan={plan} editConditions readOnly={readOnly} conditionsHeaderAside={headerAside}
-    onPersist={() => undefined} onSavingChange={onBusyChange} onDirtyChange={onDirtyChange} onReadyChange={onReadyChange} />
+    onPersist={() => onSaved?.()} onSavingChange={onBusyChange} onDirtyChange={onDirtyChange} onReadyChange={onReadyChange} />
   return <div className="space-y-2">
     <p className="text-sm text-textSub">{t(
       'Cada mecánica conserva sus condiciones actuales. El catálogo de premios se gestiona en Administración > Premios; los sorteos siguen siendo manuales.',

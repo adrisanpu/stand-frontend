@@ -13,7 +13,6 @@ import {
 import { homePreviewTheme } from './previewTheme'
 import IconButton, { iconPaths } from '../ui/IconButton'
 import SaveButton from '../ui/SaveButton'
-import MediaPicker from '../ui/MediaPicker'
 import ConfigurationActions from '../ui/ConfigurationActions'
 
 type Props = {
@@ -27,6 +26,7 @@ type Props = {
   onDirtyChange?: (dirty: boolean) => void
   onBusyChange?: (busy: boolean) => void
   onReadyChange?: (ready: boolean) => void
+  onSaved?: () => void
   onPreviewChange?: (config: HomeCanvasConfig, orientation: HomeOrientation, urls: Record<HomeOrientation, string | null>) => void
 }
 
@@ -59,20 +59,21 @@ function StyleControls<T extends HomeStyle>({ value, inherited, onChange, advanc
   ].filter(({ key }) => backgroundOnly ? key === 'backgroundColor' : key !== 'backgroundColor')
   const sizeLabel = canvas ? t('Tamaño general del texto', 'General text size') : t('Tamaño del texto', 'Text size')
   const shortLabels = { backgroundColor: t('Fondo', 'Background'), accentColor: t('Acento', 'Accent'), color: t('Texto', 'Text') }
-  return <div className="contents">
-    {colors.map(({ key, label }) => <fieldset key={key} disabled={!advanced} className="flex items-center gap-1">
-      <label className="flex items-center gap-2 text-xs">{shortLabels[key]} {!advanced && '(Event)'}
-        <input type="color" aria-label={`${label}${!advanced ? ' (Event)' : ''}`} className="h-8 w-9 cursor-pointer" value={value[key] ?? inherited[key] ?? '#FFFFFF'}
+  return <div className="flex flex-wrap items-end gap-2">
+    {colors.map(({ key, label }) => <fieldset key={key} disabled={!advanced} className="flex items-end gap-0.5">
+      <label className="flex flex-col gap-1 text-[11px] text-textSub">{shortLabels[key]} {!advanced && '(Event)'}
+        <input type="color" aria-label={`${label}${!advanced ? ' (Event)' : ''}`} title={label}
+          className="h-9 w-10 cursor-pointer rounded-md border border-current/20 bg-surface p-1" value={value[key] ?? inherited[key] ?? '#FFFFFF'}
           onChange={event => onChange({ ...value, [key]: event.target.value })} /></label>
-      <button type="button" disabled={value[key] === undefined} className="min-h-11 min-w-8 text-sm disabled:opacity-30"
+      <button type="button" disabled={value[key] === undefined} className="h-9 w-7 rounded-md text-sm hover:bg-primary/10 disabled:opacity-30"
         aria-label={`${t('Restablecer', 'Reset')} ${label}`}
         title={t('Heredar', 'Inherit')}
         onClick={() => onChange({ ...value, [key]: undefined })}>↺</button>
     </fieldset>)}
-    {!backgroundOnly && <><div className="flex items-center gap-1">
-      <label className="flex items-center gap-2 text-xs">{t('Tamaño', 'Size')}
+    {!backgroundOnly && <><div className="flex items-end gap-0.5">
+      <label className="flex flex-col gap-1 text-[11px] text-textSub">{t('Tamaño', 'Size')}
         <input type="number" aria-label={sizeLabel} min={16} max={160} step={1} value={sizeInput}
-          className="w-16 rounded border border-current/20 bg-transparent p-1"
+          className="h-9 w-16 rounded-md border border-current/20 bg-surface px-2 text-sm text-textMain"
           onChange={event => {
             setSizeInput(event.target.value)
             onInvalid('')
@@ -84,25 +85,25 @@ function StyleControls<T extends HomeStyle>({ value, inherited, onChange, advanc
               event.currentTarget.blur()
             }
           }} /></label>
-      <button type="button" disabled={value.fontSize === undefined} className="min-h-11 min-w-8 text-sm disabled:opacity-30"
+      <button type="button" disabled={value.fontSize === undefined} className="h-9 w-7 rounded-md text-sm hover:bg-primary/10 disabled:opacity-30"
         aria-label={`${t('Restablecer', 'Reset')} ${sizeLabel}`}
         title={t('Heredar', 'Inherit')}
         onClick={() => onChange({ ...value, fontSize: undefined })}>↺</button>
     </div>
-    <div className="flex items-center gap-1">
-      <button type="button" aria-pressed={value.bold ?? inherited.bold ?? false}
-        className={`min-h-11 rounded border px-3 text-xs font-bold ${(value.bold ?? inherited.bold) ? 'border-primary bg-primary/10' : 'border-current/20'}`}
+    <div className="flex items-end gap-0.5">
+      <button type="button" aria-pressed={value.bold ?? inherited.bold ?? false} aria-label={t('Negrita', 'Bold')} title={t('Negrita', 'Bold')}
+        className={`h-9 w-9 rounded-md border text-base font-bold ${(value.bold ?? inherited.bold) ? 'border-primary bg-primary/10' : 'border-current/20 hover:bg-primary/10'}`}
         onClick={() => onChange({ ...value, bold: !(value.bold ?? inherited.bold ?? false) })}>
-        {t('Negrita', 'Bold')}
+        B
       </button>
-      <button type="button" disabled={value.bold === undefined} className="min-h-11 min-w-8 text-sm disabled:opacity-30"
+      <button type="button" disabled={value.bold === undefined} className="h-9 w-7 rounded-md text-sm hover:bg-primary/10 disabled:opacity-30"
         aria-label={t('Restablecer negrita', 'Reset bold')} title={t('Heredar', 'Inherit')}
         onClick={() => onChange({ ...value, bold: undefined })}>↺</button>
     </div></>}
   </div>
 }
 
-export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc, readOnly = false, advanced, actionsActive = true, onDirtyChange, onBusyChange, onPreviewChange, onReadyChange }: Props) {
+export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc, readOnly = false, advanced, actionsActive = true, onDirtyChange, onBusyChange, onPreviewChange, onReadyChange, onSaved }: Props) {
   const { t } = useOperatorLanguage()
   const samples = useHomeSamples()
   const [confirmed, setConfirmed] = useState<HomeCanvasResponse | null>(null)
@@ -118,7 +119,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
   const [uncertain, setUncertain] = useState(false)
   const [reload, setReload] = useState(0)
   const [confirmReload, setConfirmReload] = useState(false)
-  const [media, setMedia] = useState<UserMediaItem[]>([])
+  const [uploadedMedia, setUploadedMedia] = useState<UserMediaItem[]>([])
   const drag = useRef<{ item: HomeItem; x: number; y: number; unit: number; resize: boolean } | null>(null)
   const callbacks = useRef({ onDirtyChange, onBusyChange, onPreviewChange, onReadyChange })
   callbacks.current = { onDirtyChange, onBusyChange, onPreviewChange, onReadyChange }
@@ -129,10 +130,10 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
   }, [confirmed, draft, busy, dirty, error, uncertain])
   useEffect(() => {
     if (!draft || !confirmed) return
-    const url = (key: HomeOrientation) => media.find(item => item.key === draft[key].background?.key)?.url
+    const url = (key: HomeOrientation) => uploadedMedia.find(item => item.key === draft[key].background?.key)?.url
       ?? (draft[key].background?.key === confirmed.homeCanvas[key].background?.key ? confirmed.homeBackgroundUrls[key] : null)
     callbacks.current.onPreviewChange?.(draft, orientation, { landscape: url('landscape') ?? null, portrait: url('portrait') ?? null })
-  }, [draft, orientation, confirmed, media])
+  }, [draft, orientation, confirmed, uploadedMedia])
   useEffect(() => () => {
     callbacks.current.onDirtyChange?.(false)
     callbacks.current.onBusyChange?.(false)
@@ -145,11 +146,9 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
     setError('')
     setConfirmed(null)
     setDraft(null)
-    void getHomeCanvas(gameId).then(async result => {
+    setUploadedMedia([])
+    void getHomeCanvas(gameId).then(result => {
       if (!active) return
-      const library = await fetchUserMedia()
-      if (!active) return
-      setMedia(library['home-background']?.items ?? [])
       setConfirmed(result)
       setDraft(result.homeCanvas)
       setUncertain(false)
@@ -245,10 +244,6 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
       callbacks.current.onBusyChange?.(false)
     }
   }
-  const refreshMedia = async () => {
-    const result = await fetchUserMedia()
-    setMedia(result['home-background']?.items ?? [])
-  }
   const downloadSnapshot = () => void run(async () => {
     setDownloading(true)
     const preview = previewRef.current
@@ -290,43 +285,67 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
     }
   })
   const background = composition?.background
-  const backgroundUrl = media.find(item => item.key === background?.key)?.url
+  const backgroundUrl = uploadedMedia.find(item => item.key === background?.key)?.url
     ?? (background?.key === confirmed?.homeCanvas[orientation].background?.key ? confirmed?.homeBackgroundUrls[orientation] : null)
   const reloadCanvas = () => { setConfirmReload(false); setNotice(''); setReload(value => value + 1) }
-  return <section className="min-w-0 w-full max-w-full space-y-4 rounded-xl border border-current/20 p-3 sm:p-4" aria-label={t('Editor del Home', 'Home editor')}>
-    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="order-2 min-w-0 space-y-3">
-      <header className="flex flex-wrap items-center gap-2">
+  return <section className="min-w-0 w-full max-w-full space-y-2 overflow-hidden rounded-xl border border-current/20 bg-surface p-2 sm:p-3" aria-label={t('Editor del Home', 'Home editor')}>
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-current/15 pb-2">
+      <div>
+        <h3 className="text-sm font-semibold">{t('Diseño del Home', 'Home design')}</h3>
+      </div>
         <button type="button" disabled={busy} aria-label={t('Cambiar orientación del lienzo', 'Toggle canvas orientation')}
-          className="min-h-11 rounded-lg border border-current/20 px-3 py-2"
+          className="min-h-11 rounded-lg border border-current/20 bg-surface px-3 py-2 text-sm font-medium"
           onClick={() => { drag.current = null; setOrientation(orientation === 'landscape' ? 'portrait' : 'landscape'); setSelectedId(null); setNotice('') }}>
           {orientation === 'landscape' ? t('Horizontal', 'Landscape') : t('Vertical', 'Portrait')}
         </button>
-        {composition && <div className="relative inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/20 px-3 py-2 text-sm font-medium text-textMain transition-colors hover:bg-primary/30 focus-within:outline focus-within:outline-2 focus-within:outline-primary [&:has(select:disabled)]:opacity-50">
-          <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d={iconPaths.add} />
-          </svg>
-          <span aria-hidden="true">{t('Componentes', 'Components')}</span>
-          <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
-          </svg>
-          <select aria-label={t('Añadir componente', 'Add component')} value=""
-            disabled={disabled || composition.items.length >= 40}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-            onChange={event => {
-              const type = HOME_ITEM_TYPES.find(type => type === event.target.value)
-              if (type) add(type)
-            }}>
-            <option value="" disabled>{t('Añadir componente', 'Add component')}</option>
+    </header>
+    <div className="grid min-w-0 items-start gap-2 lg:grid-cols-[10rem_minmax(0,1fr)_16rem]">
+      <aside aria-label={t('Componentes del lienzo', 'Canvas components')} className="min-w-0 rounded-lg border border-current/15 p-2">
+        <h4 className="mb-2 text-sm font-semibold">{t('Componentes', 'Components')}</h4>
+        {composition &&
+          <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
             {HOME_ITEM_TYPES.filter(type => (type !== 'ranking' || definition?.showRanking)
-              && (type !== 'raffle' || confirmed?.showRaffleOnHome !== false)).map(type => <option
-              key={type} value={type} disabled={type !== 'text' && composition.items.some(item => item.type === type)}>
-              {labels[type]}
-            </option>)}
-          </select>
-        </div>}
-      </header>
-    {draft && composition && <fieldset disabled={disabled} className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-current/15 p-3" role="region" aria-label={t('Editar selección', 'Edit selection')}>
+              && (type !== 'raffle' || confirmed?.showRaffleOnHome !== false)).map(type => <button
+              key={type} type="button" disabled={disabled || composition.items.length >= 40 || (type !== 'text' && composition.items.some(item => item.type === type))}
+              aria-label={t(`Añadir ${labels[type]}`, `Add ${labels[type]}`)}
+              className="flex min-h-10 items-center gap-2 rounded-lg border border-current/15 px-2 py-1.5 text-left text-sm hover:border-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => add(type)}>
+              <svg aria-hidden="true" className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d={iconPaths.add} />
+              </svg>
+              <span>{labels[type]}</span>
+            </button>)}
+          </div>
+        }
+      </aside>
+      {draft && composition && <div className="min-w-0 rounded-lg border border-current/15 bg-current/5 p-2 sm:p-3">
+        <div className="mb-2 flex items-center justify-between gap-2 text-xs text-textSub">
+          <span>{t('Lienzo', 'Canvas')}</span>
+          <span>{orientation === 'landscape' ? t('Horizontal', 'Landscape') : t('Vertical', 'Portrait')}</span>
+        </div>
+        <div className={`mx-auto min-w-0 w-full overflow-hidden rounded-lg border border-current/20 shadow-lg ${orientation === 'portrait' ? 'max-w-[420px]' : 'max-w-full'}`}
+          onClick={event => {
+            if (!disabled && event.target instanceof Element && !event.target.closest('[data-home-item]')) setSelectedId(null)
+          }}>
+          <div ref={previewRef} style={homePreviewTheme(definition, appearance)}>
+            <HomeCanvas composition={composition} orientation={orientation} gameId={gameId} gameName={gameName}
+              logoSrc={logoSrc || definition?.assets?.logo} backgroundUrl={backgroundUrl} preview {...samples}
+              overlay={item => <>
+                <button type="button" disabled={disabled} className="home-item-select" aria-pressed={item.id === selectedId}
+                  aria-label={`${t('Mover', 'Move')} ${labels[item.type]}`} onClick={() => setSelectedId(item.id)}
+                  onPointerDown={event => start(event, item, false)} onPointerMove={move}
+                  onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
+                  onKeyDown={event => keyboard(event, item, false)} />
+                {item.id === selectedId && <button type="button" disabled={disabled} className="home-item-resize"
+                  aria-label={`${t('Redimensionar', 'Resize')} ${labels[item.type]}`}
+                  onPointerDown={event => start(event, item, true)} onPointerMove={move}
+                  onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
+                  onKeyDown={event => keyboard(event, item, true)}>↘</button>}
+              </>} />
+          </div>
+        </div>
+      </div>}
+    {draft && composition && <fieldset disabled={disabled} className="flex min-w-0 flex-col items-start gap-2 rounded-lg border border-current/15 p-2" role="region" aria-label={t('Editar selección', 'Edit selection')}>
         <h4 className="text-sm font-semibold">{selected ? labels[selected.type] : t('Fondo del lienzo', 'Canvas background')}</h4>
         <fieldset className="flex w-full min-w-0 flex-col gap-2 border-t border-current/15 pt-2">
         <legend className="text-sm font-semibold">{t('Fondo', 'Background')}</legend>
@@ -334,23 +353,30 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
           title={advanced ? t('Imagen ≤ 5 MB · MP4/WebM ≤ 100 MB (bucle con sonido).', 'Image ≤ 5 MB · MP4/WebM ≤ 100 MB (looped with sound).')
             : t('Imagen / vídeo de fondo disponible en el plan Event.', 'Background image / video available on the Event plan.')}>
           <legend className="sr-only">{t('Imagen / vídeo de fondo', 'Background image / video')}</legend>
-          <MediaPicker selectLabel={t('Fondo guardado', 'Saved background')} uploadLabel={t('Subir imagen o vídeo', 'Upload image or video')}
-            emptyLabel={t('Sin fondo', 'No background')}
-            value={background?.key ?? ''} accept="image/png,image/jpeg,image/webp,image/svg+xml,video/mp4,video/webm"
-            options={[
-              ...(background && !media.some(item => item.key === background.key)
-                ? [{ value: background.key, label: t('Fondo actual', 'Current background') }] : []),
-              ...media.map(item => ({ value: item.key, label: item.name || item.fileName })),
-            ]}
-            onSelect={value => {
-              const item = media.find(item => item.key === value)
-              change({ background: item ? { key: item.key, type: item.contentType.startsWith('video/') ? 'video' : 'image' } : null })
-            }}
-            onUpload={file => void run(async () => {
-              const item = await uploadHomeBackground(file)
-              change({ background: { key: item.key, type: file.type.startsWith('video/') ? 'video' : 'image' } })
-              await refreshMedia()
-            })} />
+          <div className="flex items-center gap-2">
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-current/20 px-3 text-xs hover:bg-primary/10 focus-within:outline focus-within:outline-2 focus-within:outline-primary [&:has(input:disabled)]:cursor-not-allowed [&:has(input:disabled)]:opacity-50">
+              <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d={iconPaths.upload} />
+              </svg>
+              {background ? t('Cambiar imagen o vídeo', 'Change image or video') : t('Subir imagen o vídeo', 'Upload image or video')}
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,video/mp4,video/webm"
+                aria-label={t('Subir imagen o vídeo', 'Upload image or video')} className="sr-only"
+                onChange={event => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file) void run(async () => {
+                    const item = await uploadHomeBackground(file)
+                    const result = await fetchUserMedia()
+                    const uploaded = result['home-background']?.items.find(entry => entry.key === item.key)
+                    if (!uploaded?.url) throw new Error(t('No se pudo obtener la imagen o vídeo subido. Vuelve a intentarlo.', 'Could not retrieve the uploaded image or video. Please try again.'))
+                    setUploadedMedia(current => [...current.filter(entry => entry.key !== uploaded.key), uploaded])
+                    change({ background: { key: item.key, type: file.type.startsWith('video/') ? 'video' : 'image' } })
+                  })
+                }} />
+            </label>
+            {background && <IconButton icon="delete" label={t('Quitar imagen o vídeo de fondo', 'Remove background image or video')}
+              onClick={() => change({ background: null })} />}
+          </div>
         </fieldset>}
         {!selected && <StyleControls value={composition} inherited={inheritedStyle} onChange={change} advanced={advanced} canvas backgroundOnly onInvalid={setNotice} />}
         {selected && <div className="flex flex-wrap items-center gap-2">
@@ -396,35 +422,12 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
         {selected && <IconButton icon="delete" className="ml-auto" label={t('Eliminar componente', 'Remove component')}
           onClick={() => { change({ items: composition.items.filter(item => item.id !== selected.id) }); setSelectedId(null) }} />}
     </fieldset>}
-      </div>
-      {draft && composition && <div className={`order-1 mx-auto min-w-0 w-full rounded-xl border border-current/20 overflow-hidden ${orientation === 'portrait' ? 'max-w-[420px]' : 'max-w-full'}`}
-        onClick={event => {
-          if (!disabled && event.target instanceof Element && !event.target.closest('[data-home-item]')) setSelectedId(null)
-        }}>
-        <div ref={previewRef} style={homePreviewTheme(definition, appearance)}>
-          <HomeCanvas composition={composition} orientation={orientation} gameId={gameId} gameName={gameName}
-            logoSrc={logoSrc || definition?.assets?.logo} backgroundUrl={backgroundUrl} preview {...samples}
-            overlay={item => <>
-              <button type="button" disabled={disabled} className="home-item-select" aria-pressed={item.id === selectedId}
-                aria-label={`${t('Mover', 'Move')} ${labels[item.type]}`} onClick={() => setSelectedId(item.id)}
-                onPointerDown={event => start(event, item, false)} onPointerMove={move}
-                onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
-                onKeyDown={event => keyboard(event, item, false)} />
-              {item.id === selectedId && <button type="button" disabled={disabled} className="home-item-resize"
-                aria-label={`${t('Redimensionar', 'Resize')} ${labels[item.type]}`}
-                onPointerDown={event => start(event, item, true)} onPointerMove={move}
-                onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
-                onKeyDown={event => keyboard(event, item, true)}>↘</button>}
-            </>} />
-        </div>
-      </div>}
     </div>
     {notice && <p role="status" className="text-sm">{notice}</p>}
     {error && <p role="alert" className="text-sm">{error}</p>}
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-current/15 pt-3">
-      <p className="text-xs">{dirty ? t('Lienzo con cambios sin guardar', 'Canvas has unsaved changes') : t('Lienzo sin cambios pendientes', 'Canvas has no pending changes')}</p>
-      <div className="ml-auto flex gap-2">
+      <div className="flex items-center justify-end gap-2">
         <ConfigurationActions visible={actionsActive}>
+        {dirty && <span role="status" className="text-xs text-textSub">{t('Sin guardar', 'Unsaved')}</span>}
         <IconButton icon="reload" className="!h-11 !w-11" label={t('Recargar lienzo', 'Reload canvas')} disabled={busy}
           onClick={() => dirty ? setConfirmReload(true) : reloadCanvas()} />
         <IconButton icon="download" className="!h-11 !w-11"
@@ -439,6 +442,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
                 setConfirmed(result)
                 setDraft(result.homeCanvas)
                 setNotice(t('Lienzo guardado y confirmado.', 'Canvas saved and confirmed.'))
+                onSaved?.()
                 window.dispatchEvent(new CustomEvent('home-canvas-updated', { detail: { gameId } }))
               } catch (reason) {
                 setUncertain(true)
@@ -448,7 +452,6 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
           }}>{t('Guardar lienzo', 'Save canvas')}</SaveButton>
         </ConfigurationActions>
       </div>
-    </div>
     {confirmReload && <div role="alertdialog" aria-label={t('Descartar cambios del lienzo', 'Discard canvas changes')} className="space-y-2 border rounded p-3">
       <p>{t('Recargar descartará los cambios del lienzo.', 'Reloading will discard canvas changes.')}</p>
       <button type="button" className="mr-4 underline" onClick={reloadCanvas}>{t('Recargar y descartar', 'Reload and discard')}</button>

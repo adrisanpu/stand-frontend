@@ -19,7 +19,7 @@ import SaveButton from '../ui/SaveButton'
 import MediaPicker from '../ui/MediaPicker'
 import ConfigurationActions from '../ui/ConfigurationActions'
 
-export default function GameFormSettings({ gameId, gameName, readOnly = false, section, prizeCatalog, onDirtyChange, onBusyChange, onReadyChange, onSectionDirtyChange, onFrameChange }: {
+export default function GameFormSettings({ gameId, gameName, readOnly = false, section, prizeCatalog, onDirtyChange, onBusyChange, onReadyChange, onSectionDirtyChange, onFrameChange, onSaved }: {
   gameId: string
   gameName?: string
   readOnly?: boolean
@@ -29,6 +29,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
   onBusyChange?: (busy: boolean) => void
   onReadyChange?: (section: 'appearance' | 'registration' | 'questionnaire', ready: boolean) => void
   onSectionDirtyChange?: (section: 'appearance' | 'registration' | 'questionnaire', dirty: boolean) => void
+  onSaved?: (section: 'appearance' | 'registration' | 'questionnaire') => void
   /** Reports the participant look (theme, logo, banner) from the current draft so other previews can match it. */
   onFrameChange?: (frame: ParticipantPhoneFrame) => void
 }) {
@@ -156,6 +157,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
         const result = await saveGameForm(gameId, draft, confirmed.revision, confirmed.questions)
         setConfirmed(result)
         setDraft(formDraft(result))
+        if (section === 'registration' || section === 'questionnaire') onSaved?.(section)
         setStatus(section === 'questionnaire'
           ? t('Cuestionario guardado y confirmado.', 'Questionnaire saved and confirmed.')
           : section === 'appearance' || (section === 'registration' && appearanceDirty)
@@ -205,6 +207,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
       {section === 'appearance' && error && <p role="alert">{error}</p>}
       {section === 'appearance' && status && <p role="status">{status}</p>}
       <HomeCanvasEditor gameId={gameId} gameName={gameName ?? gameId} appearance={config.appearance}
+        onSaved={() => onSaved?.('appearance')}
         actionsActive={section === 'appearance'}
         logoSrc={imageUrl('logo')} advanced={features.advancedCustomization}
         readOnly={readOnly || confirmed.readOnly || uncertain} onDirtyChange={setCanvasDirty}
