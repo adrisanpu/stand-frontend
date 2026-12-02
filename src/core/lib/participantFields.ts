@@ -26,12 +26,12 @@ export function profilePhotoEnabled(fields?: ParticipantFieldsConfig) {
 export function resolveParticipantFields(fields?: ParticipantFieldsConfig, _gameType?: string) {
   return {
     email: { required: true },
-    phone: { required: true, enabled: true },
+    phone: { required: fields?.phone?.required === true, enabled: fields?.phone?.enabled ?? fields?.phone?.required ?? false },
     profilePhoto: { enabled: fields?.profilePhoto?.enabled === true },
-    address: { enabled: fields?.address?.enabled === true },
-    company: { enabled: fields?.company?.enabled === true },
-    sex: { enabled: fields?.sex?.enabled === true },
+    address: { enabled: fields?.address?.enabled === true, required: fields?.address?.required === true },
+    company: { enabled: fields?.company?.enabled === true, required: fields?.company?.required === true },
+    sex: { enabled: fields?.sex?.enabled === true, required: fields?.sex?.required === true },
     jobTitle: { enabled: fields?.jobTitle?.enabled === true },
-    birthDate: { enabled: fields?.birthDate?.enabled === true },
+    birthDate: { enabled: fields?.birthDate?.enabled === true, required: fields?.birthDate?.required === true },
   }
 }

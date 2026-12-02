@@ -1,6 +1,5 @@
 const ALIASES: Record<string, string> = {
   TIMER: 'T1MER',
-  RULETA: 'RULET4',
   EMPAREJA: 'EMPAREJA2',
   SEMAFORO: 'SEMAFORO',
   'SEMÁFORO': 'SEMAFORO',

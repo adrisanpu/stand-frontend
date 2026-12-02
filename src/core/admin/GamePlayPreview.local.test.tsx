@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../api/api'
 import { publicApi } from '../../api/publicApi'
 import { DEFAULT_STACK_CONFIG, type StackEngine } from '../../games/stack/stackLogic'
-import { DEFAULT_RULET4_CONFIG } from '../../games/rulet4/rulet4Logic'
+import { DEFAULT_RULETA_CONFIG } from '../../games/ruleta/ruletaLogic'
 import GamePlayPreview from './GamePlayPreview'
 import { previewConfigurationError } from './PlayableGamePreview'
 import { getGameForm } from '../../api/gameForms'
@@ -13,6 +13,7 @@ vi.mock('../../api/gameForms', () => ({ getGameForm: vi.fn() }))
 
 const scenes = vi.hoisted(() => ({ dispose: vi.fn(), fail: false }))
 const basketScenes = vi.hoisted(() => ({ dispose: vi.fn() }))
+const ruletaScenes = vi.hoisted(() => ({ dispose: vi.fn(), complete: null as null | (() => void) }))
 vi.mock('../../games/stack/stackScene', async () => {
   const { StackEngine: Engine } = await import('../../games/stack/stackLogic')
   return {
@@ -38,13 +39,22 @@ vi.mock('../../games/basket/basketScene', () => ({
     dispose() { basketScenes.dispose() }
   },
 }))
-vi.mock('../../games/rulet4/Rulet4Wheel', () => ({
-  default: ({ spin, onReadyChange, onComplete }: {
-    spin: { id: number } | null; onReadyChange: (ready: boolean) => void; onComplete: (id: number) => void
-  }) => <div>
-    <button onClick={() => onReadyChange(true)}>Escena lista</button>
-    <button disabled={!spin} onClick={() => onComplete(spin!.id)}>Terminar giro</button>
-  </div>,
+vi.mock('../../games/ruleta/ruletaScene', () => ({
+  createRuletaScene: (_canvas: HTMLCanvasElement, options: {
+    onStatus?: (status: 'ready' | 'lost') => void
+    onComplete?: () => void
+  }) => {
+    options.onStatus?.('ready')
+    return {
+      spin: vi.fn(() => {
+        ruletaScenes.complete = () => options.onComplete?.()
+      }),
+      showResult: vi.fn(),
+      setDragOffset: vi.fn(),
+      reset: vi.fn(),
+      dispose: ruletaScenes.dispose,
+    }
+  },
 }))
 
 describe('isolated playable previews', () => {
@@ -82,19 +92,27 @@ describe('isolated playable previews', () => {
   })
 
   it('renders the trial inside the participant phone shell with the event look', () => {
-    render(<GamePlayPreview gameType="T1MER" settings={{}} frame={{
+    const { rerender } = render(<GamePlayPreview gameType="T1MER" settings={{}} frame={{
       appearance: { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } },
       logoUrl: '/event-logo.png', bannerUrl: '/event-banner.png',
     }} />)
     const phone = screen.getByRole('group', { name: 'Vista en el móvil del participante' })
     expect(phone).toHaveAttribute('data-participant-theme', 'light')
     expect(phone).toHaveStyle('--color-primary: #123456')
-    expect(phone.querySelector('.play-shell .play-card img[src="/event-banner.png"]')).not.toBeNull()
-    expect(phone.querySelector('.play-logo')).toHaveAttribute('src', '/event-logo.png')
+    expect(phone.querySelector('.overlay-game-host--contained')).not.toBeNull()
     expect(phone).toContainElement(screen.getByRole('button', { name: 'Empezar' }))
     const reset = screen.getByRole('button', { name: 'Reiniciar prueba' })
     expect(reset.querySelector('svg')).toBeInTheDocument()
     expect(phone).not.toContainElement(reset)
+
+    // Legacy non-overlay games keep the card shell with event banner and logo
+    rerender(<GamePlayPreview gameType="STACK" settings={DEFAULT_STACK_CONFIG} frame={{
+      appearance: { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } },
+      logoUrl: '/event-logo.png', bannerUrl: '/event-banner.png',
+    }} />)
+    const legacyPhone = screen.getByRole('group', { name: 'Vista en el móvil del participante' })
+    expect(legacyPhone.querySelector('.play-shell .play-card img[src="/event-banner.png"]')).not.toBeNull()
+    expect(legacyPhone.querySelector('.play-logo')).toHaveAttribute('src', '/event-logo.png')
   })
 
   it('plays T1MER with the real target, hidden clock and local result; resets', () => {
@@ -143,14 +161,20 @@ describe('isolated playable previews', () => {
     expect(basketScenes.dispose).toHaveBeenCalledTimes(2)
   })
 
-  it('spins the actual RULET4 segments locally, reports simulation and resets', () => {
-    render(<GamePlayPreview gameType="RULET4" settings={DEFAULT_RULET4_CONFIG} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Escena lista' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Girar ruleta' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Terminar giro' }))
-    expect(screen.getByText(/Resultado simulado:/)).toHaveTextContent('No se reserva')
+  it('spins the actual RULETA segments locally via RuletaStage, reports simulation, and resets without API calls', async () => {
+    ruletaScenes.dispose.mockClear()
+    ruletaScenes.complete = null
+    const view = render(<GamePlayPreview gameType="RULETA" settings={DEFAULT_RULETA_CONFIG} />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Girar ruleta' }))
+    })
+    expect(ruletaScenes.complete).not.toBeNull()
+    act(() => { ruletaScenes.complete?.() })
+    expect(screen.getByText(/Resultado simulado:/)).toHaveTextContent('No se reserva ni entrega ningún premio.')
     reset()
-    expect(screen.getByRole('button', { name: 'Girar ruleta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Girar ruleta' })).toBeEnabled()
+    expect(ruletaScenes.dispose).toHaveBeenCalled()
+    view.unmount()
   })
 
   it('validates EMPAREJA2 with a simulated partner, not another player; resets', () => {
@@ -307,7 +331,7 @@ describe('isolated playable previews', () => {
   })
 
   it.each([
-    ['STACK', {}], ['RULET4', { panels: [] }], ['L3TRAS', { objectiveWord: 'A', validationTimeLimitSeconds: 0 }],
+    ['STACK', {}], ['RULETA', { panels: [] }], ['L3TRAS', { objectiveWord: 'A', validationTimeLimitSeconds: 0 }],
     ['IMPOSTOR', { maxPlayers: 2, words: [] }], ['EMPAREJA2', { numPairs: -1 }], ['INFOCARDS', { cards: [] }],
   ])('rejects invalid %s mechanics', (type, settings) => {
     expect(previewConfigurationError(type as string, settings as Record<string, unknown>)).toBeTruthy()

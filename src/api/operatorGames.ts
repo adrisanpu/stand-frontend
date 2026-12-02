@@ -3,10 +3,10 @@ import { normalizeGameType } from '../core/gameTypeMap'
 import { getGameById } from '../games'
 import type { PrizeCatalog } from '../core/prizes'
 
-export const SETUP_REVIEW_SECTIONS = ['appearance', 'form', 'configuration', 'questionnaire', 'conditions', 'prizes'] as const
+export const SETUP_REVIEW_SECTIONS = ['appearance', 'client', 'form', 'configuration', 'questionnaire', 'conditions', 'prizes'] as const
 export type SetupReviewSection = typeof SETUP_REVIEW_SECTIONS[number]
 export type SetupReviewProgress = {
-  version: 1
+  version: 1 | 2
   revision: string
   confirmedSections: SetupReviewSection[]
   completed: boolean
@@ -15,13 +15,24 @@ export type SetupReviewProgress = {
 function isSetupReviewProgress(value: unknown): value is SetupReviewProgress {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const progress = value as Partial<SetupReviewProgress>
-  return progress.version === 1 && typeof progress.revision === 'string' && !!progress.revision.trim()
+  const expected: readonly SetupReviewSection[] = progress.version === 1 ? SETUP_REVIEW_SECTIONS.filter(section => section !== 'client') : SETUP_REVIEW_SECTIONS
+  return (progress.version === 1 || progress.version === 2) && typeof progress.revision === 'string' && !!progress.revision.trim()
     && typeof progress.completed === 'boolean' && Array.isArray(progress.confirmedSections)
-    && progress.confirmedSections.every(section => SETUP_REVIEW_SECTIONS.includes(section))
+    && progress.confirmedSections.every(section => expected.includes(section))
     && new Set(progress.confirmedSections).size === progress.confirmedSections.length
-    && (!progress.completed || progress.confirmedSections.length === SETUP_REVIEW_SECTIONS.length)
+    && (!progress.completed || progress.confirmedSections.length === expected.length)
 }
 
+function normalizeReview(progress: SetupReviewProgress): SetupReviewProgress {
+  if (progress.version !== 1) return progress
+  const confirmed = new Set(progress.confirmedSections)
+  if (progress.completed || confirmed.has('form')) confirmed.add('client')
+  return { ...progress, confirmedSections: SETUP_REVIEW_SECTIONS.filter(section => confirmed.has(section)) }
+}
+
+function normalizeGame<T extends OperatorGame>(game: T): T {
+  return game.setupReview ? { ...game, setupReview: normalizeReview(game.setupReview) } : game
+}
 export type OperatorGame = {
   gameId: string
   gameName: string
@@ -61,7 +72,7 @@ type SetupReviewUpdate =
 
 async function saveSetupReview(gameId: string, update: SetupReviewUpdate): Promise<SetupReviewProgress> {
   const data = await api.put<{ ok?: boolean; gameId?: string; setupReview?: unknown }>('/v1/game', {
-    gameId, setupReview: update,
+    gameId, setupReview: { ...update, version: 2 },
   })
   if (data?.ok !== true || data.gameId !== gameId || !isSetupReviewProgress(data.setupReview)
     || data.setupReview.revision === update.expectedRevision
@@ -70,7 +81,7 @@ async function saveSetupReview(gameId: string, update: SetupReviewUpdate): Promi
         || (!update.confirmed && data.setupReview.completed))) {
     throw new Error('Setup review update not confirmed')
   }
-  return data.setupReview
+  return normalizeReview(data.setupReview)
 }
 
 export async function updateSetupReview(
@@ -84,23 +95,23 @@ export async function finishSetupReview(gameId: string, expectedRevision: string
 }
 
 export async function listOperatorGames(archived = false): Promise<OperatorGame[]> {
-  const data = await api.get<{ ok: boolean; games: unknown }>(archived ? '/v1/game?archived=true' : '/v1/game')
+  const data = await api.get<{ ok: boolean; games: unknown }>(archived ? '/v1/game?archived=true&reviewVersion=2' : '/v1/game?reviewVersion=2')
   if (data?.ok !== true || !Array.isArray(data.games) || !data.games.every(isOperatorGame)
     || data.games.some(game => !!game.archivedAt !== archived)
     || new Set(data.games.map(game => game.gameId)).size !== data.games.length) {
     throw new Error('Invalid operator games response')
   }
-  return data.games
+  return data.games.map(normalizeGame)
 }
 
 export async function getOperatorGame(gameId: string): Promise<OperatorGame> {
   const data = await api.get<{ ok: boolean; game: unknown }>(
-    `/v1/game?gameId=${encodeURIComponent(gameId)}`,
+    `/v1/game?gameId=${encodeURIComponent(gameId)}&reviewVersion=2`,
   )
   if (data?.ok !== true || !isOperatorGame(data.game) || data.game.gameId !== gameId) {
     throw new Error('Invalid operator game response')
   }
-  return data.game
+  return normalizeGame(data.game)
 }
 
 export type OperatorGameConfiguration = {
@@ -113,14 +124,14 @@ export type OperatorGameConfiguration = {
 }
 
 export async function getOperatorGameConfiguration(gameId: string): Promise<OperatorGameConfiguration> {
-  const data = await api.get<OperatorGameConfiguration>(`/v1/game?gameId=${encodeURIComponent(gameId)}&configuration=true`)
+  const data = await api.get<OperatorGameConfiguration>(`/v1/game?gameId=${encodeURIComponent(gameId)}&configuration=true&reviewVersion=2`)
   if (data?.ok !== true || !isOperatorGame(data.game) || data.game.gameId !== gameId
     || !data.game.lifecycleState || typeof data.game.isActive !== 'boolean'
     || typeof data.configuration !== 'object' || data.configuration === null || Array.isArray(data.configuration)
     || typeof data.rewardConditionsRevision !== 'string') {
     throw new Error('Invalid event configuration response')
   }
-  return data
+  return { ...data, game: normalizeGame(data.game) }
 }
 
 export async function saveRankingCondition(gameId: string, rankingTopX: number, expectedRevision: string): Promise<string> {

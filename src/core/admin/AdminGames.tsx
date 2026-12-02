@@ -8,7 +8,7 @@ import GameConfigurationDialog from './GameConfigurationDialog'
 import GameShowcase from './GameShowcase'
 import { AdminIcon as ActionIcon } from './AdminIcon'
 
-export default function AdminGames() {
+export default function AdminGames({ onConfigurationChange }: { onConfigurationChange?: (open: boolean) => void } = {}) {
   const { language, t } = useOperatorLanguage()
   const [params, setParams] = useSearchParams()
   const archived = params.get('archived') === '1'
@@ -28,6 +28,13 @@ export default function AdminGames() {
   const [configureId, setConfigureId] = useState<string | null>(null)
   const [chosenId, setChosenId] = useState('')
   const actionDialog = useRef<HTMLDivElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const configuring = params.get('create') === '1' || !!params.get('setup') || !!params.get('form') || !!configureId
+
+  useEffect(() => {
+    onConfigurationChange?.(configuring)
+    return () => onConfigurationChange?.(false)
+  }, [configuring, onConfigurationChange])
 
   const runAction = async (game: OperatorGame, action: 'archive' | 'delete' | 'restore' | 'toggle') => {
     if (busy.current) return
@@ -236,7 +243,8 @@ export default function AdminGames() {
     </>
   }
   return (
-    <div className="mt-6 space-y-5">
+    <div className={configuring ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'mt-6 space-y-5'}>
+      <div hidden={configuring} className="space-y-5">
       {actionError && <div role="alert" className="card space-y-2 p-4">
         <p>{actionError}</p>
         <button type="button" disabled={busyId !== null} className="rounded-xl border border-current/20 p-3 disabled:opacity-50"
@@ -261,7 +269,7 @@ export default function AdminGames() {
       <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1 sm:max-w-xl">
             <label htmlFor="event-search" className="sr-only">{t('Buscar partidas', 'Search events')}</label>
-            <input id="event-search" type="search" value={search} onChange={event => setSearch(event.target.value)}
+            <input ref={searchInput} id="event-search" type="search" value={search} onChange={event => setSearch(event.target.value)}
               placeholder={t('Buscar por nombre de partida…', 'Search by event name…')}
               className="w-full rounded-xl border border-current/20 bg-surface px-4 py-3 text-base text-textMain" />
           </div>
@@ -393,7 +401,10 @@ export default function AdminGames() {
         </div>,
         document.body,
       )}
-      {(params.get('create') === '1' || params.get('setup') || params.get('form') || configureId) && <GameConfigurationDialog
+      </div>
+      {configuring && <GameConfigurationDialog
+        embedded
+        returnFocusRef={searchInput}
         key={params.get('create') === '1' || params.get('setup') ? 'setup' : params.get('form') || configureId!}
         gameType={params.get('create') === '1' ? selectedType : undefined}
         gameId={params.get('setup') || params.get('form') || configureId || undefined}

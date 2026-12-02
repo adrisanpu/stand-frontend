@@ -21,7 +21,7 @@ const emptyPrize = (): NativePrizeDraft => ({
   name: '', limit: '', topX: '3', imageKey: null, imageUrl: null, sharedPrizeId: '',
 })
 
-export default function NativePrizeRuleEditor({ slots, drafts, available, inventory, onChange, onMove, errors, onValidityChange, headerAside }: {
+export default function NativePrizeRuleEditor({ slots, drafts, available, inventory, onChange, onMove, errors, onValidityChange, onRulesChange, headerAside }: {
   slots: OperatorPrizeSlotVisibility
   drafts: Record<PrizeSlot, NativePrizeDraft>
   available: SharedPrize[]
@@ -30,6 +30,7 @@ export default function NativePrizeRuleEditor({ slots, drafts, available, invent
   onMove: (from: PrizeSlot, to: PrizeSlot) => void
   errors: Partial<Record<PrizeSlot, boolean>>
   onValidityChange: (valid: boolean) => void
+  onRulesChange?: (rules: PrizeSlot[]) => void
   headerAside?: ReactNode
 }) {
   const { t } = useOperatorLanguage()
@@ -39,6 +40,7 @@ export default function NativePrizeRuleEditor({ slots, drafts, available, invent
   const unused = supported.filter(slot => !rules.includes(slot))
   const valid = rules.every(slot => !!drafts[slot].name.trim())
   useEffect(() => { onValidityChange(valid) }, [valid, onValidityChange])
+  useEffect(() => { onRulesChange?.(rules) }, [rules, onRulesChange])
   const condition = (slot: PrizeSlot) => ({
     validation: t('valide su participación', 'a player validates participation'),
     ranking: t('esté en el top del ranking', 'a player is in the leaderboard top'),

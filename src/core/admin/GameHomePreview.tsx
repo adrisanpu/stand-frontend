@@ -79,7 +79,9 @@ export default function GameHomePreview({ gameId, gameName, gameType, appearance
           <GamePlayPreview gameType={gameType} />
         </div> : <HomeCanvas gameId={gameId} gameName={gameName} orientation={orientation}
           composition={homeCanvas?.[orientation] ?? { background: null, items: [] }}
-          backgroundUrl={backgroundUrls?.[orientation]} logoSrc={logoUrl || game?.assets?.logo} preview fit {...samples} />}
+          backgroundUrl={backgroundUrls?.[orientation]}
+          defaultBackgroundUrl={game?.assets?.backgroundImage}
+          logoSrc={logoUrl || game?.assets?.logo} preview fit {...samples} />}
       </div>
     </div>
     <p className="text-xs text-textSub">{t('Representación del diseño con datos de ejemplo. No carga el motor del juego, guarda cambios ni ejecuta acciones de la partida.', 'Sample layout representation. Does not load the game engine, save changes or run event actions.')}</p>

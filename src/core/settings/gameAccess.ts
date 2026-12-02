@@ -12,7 +12,7 @@ export const GAME_ACCESS_CAPABILITIES: Record<string, {
   STACK: { playModes: ['mobile'], joinChannels: ['web'] },
   BASKET: { playModes: ['mobile'], joinChannels: ['web'] },
   L3TRAS: { playModes: ['mobile'], joinChannels: ['web'] },
-  RULET4: { playModes: ['mobile'], joinChannels: ['web'] },
+  RULETA: { playModes: ['mobile'], joinChannels: ['web'] },
   CUPIDO: { playModes: ['mobile'], joinChannels: ['web'] },
   SEMAFORO: { playModes: ['mobile'], joinChannels: ['web'] },
   INFOCARDS: { playModes: ['mobile'], joinChannels: ['web'] },

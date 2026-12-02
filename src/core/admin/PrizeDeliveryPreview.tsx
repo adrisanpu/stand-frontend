@@ -1,0 +1,137 @@
+import { useEffect, useId, useState } from 'react'
+import { fetchUserMedia, resolveUserSelectedLogoUrl } from '../../api/userMedia'
+import ParticipantPhonePreview, { type ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
+import PrizeEmailNotice from '../participant/PrizeEmailNotice'
+import { useOperatorLanguage } from '../shell/operatorLanguage'
+import type { PrizeNotification } from './PrizeNotificationSettings'
+import type { PrizePreviewState, PreviewPrize } from './prizePreviewTypes'
+
+function ExampleQr() {
+  const { t } = useOperatorLanguage()
+  return <div className="mx-auto flex h-36 w-36 items-center justify-center border border-dashed border-gray-400 bg-white p-3 text-center text-sm text-gray-700">
+    {t('Ejemplo de QR — no válido', 'Example QR — not valid')}
+  </div>
+}
+
+function EmailPreview({ prize, logoUrl }: { prize: PreviewPrize; logoUrl?: string | null }) {
+  return <div style={{ background: '#f4f1ed', color: '#171717', fontFamily: 'Arial, Helvetica, sans-serif', padding: '24px 12px' }}>
+    <div style={{ maxWidth: 440, margin: 'auto', background: '#fff', border: '1px solid #e8e3dd', borderRadius: 16, textAlign: 'center' }}>
+      <div style={{ padding: '28px 24px' }}>
+        {logoUrl && <img src={logoUrl} alt="Logo" style={{ display: 'block', maxWidth: '100%', width: 180, margin: '0 auto 16px' }} />}
+        <h3 style={{ fontSize: 22, margin: '18px 0 8px' }}>Tu premio te espera</h3>
+        <p style={{ fontSize: 14, margin: '0 0 20px' }}>Hola, [nombre].</p>
+        <div style={{ background: '#f7f3ed', padding: '22px 14px', borderRadius: 12 }}>
+          <p style={{ fontSize: 11, letterSpacing: 2, color: '#666', margin: '0 0 10px' }}>TU PREMIO</p>
+          {prize.imageUrl && <img src={prize.imageUrl} alt="" style={{ display: 'block', width: 180, maxWidth: '100%', margin: '0 auto 14px' }} />}
+          <p style={{ fontSize: 24, fontWeight: 'bold', margin: 0 }}>{prize.name}</p>
+        </div>
+        <p style={{ fontSize: 14, lineHeight: 1.6, margin: '18px 0 0' }}>Muestra este QR al personal del evento para recoger tu premio.</p>
+        <p style={{ fontSize: 14, lineHeight: 1.6, margin: '18px 0 0' }}>Show this QR code to event staff to collect your reward.</p>
+        <p style={{ fontSize: 14, fontWeight: 'bold', margin: '24px 0 12px' }}>Tu QR personal / Your reward QR</p>
+        <ExampleQr />
+      </div>
+      <div style={{ padding: '16px 20px', borderTop: '1px solid #eeeae5', fontSize: 11, lineHeight: 1.6, color: '#777' }}>
+        El email no refleja cambios posteriores en el estado del premio.<br />
+        This email does not reflect later reward status changes.
+      </div>
+    </div>
+  </div>
+}
+
+export default function PrizeDeliveryPreview({ state, channels, gameType, frame, frameStatus, language }: {
+  state: PrizePreviewState
+  channels: PrizeNotification | null
+  gameType: string
+  frame: ParticipantPhoneFrame
+  frameStatus: 'loading' | 'ready' | 'error'
+  language: 'es' | 'en'
+}) {
+  const { t } = useOperatorLanguage()
+  const [selected, setSelected] = useState('')
+  const [tab, setTab] = useState<'phone' | 'email'>('phone')
+  const [emailLogo, setEmailLogo] = useState<{ status: 'loading' | 'ready' | 'error'; url: string | null }>({ status: 'loading', url: null })
+  const [logoAttempt, setLogoAttempt] = useState(0)
+  const tabId = useId()
+  const prize = state.prizes.find(item => item.id === selected) ?? state.prizes[0]
+  useEffect(() => {
+    if (!channels?.email) setTab('phone')
+  }, [channels?.email])
+  useEffect(() => {
+    if (!channels?.email || tab !== 'email') return
+    let active = true
+    setEmailLogo({ status: 'loading', url: null })
+    void fetchUserMedia().then(media => {
+      if (!media?.ok || !media.logo || !Array.isArray(media.logo.items)) throw new Error('Invalid user media')
+      const selected = media.logo.items.find(item => item.id === media.logo.selectedId) ?? media.logo.selected
+      const url = resolveUserSelectedLogoUrl(media)
+      if (media.logo.selectedId && (!selected || selected.contentType !== 'image/png' || !url))
+        throw new Error('Selected email logo is unavailable or not PNG')
+      if (active) setEmailLogo({ status: 'ready', url })
+    }).catch(() => {
+      if (active) setEmailLogo({ status: 'error', url: null })
+    })
+    return () => { active = false }
+  }, [channels?.email, tab, logoAttempt])
+  return <aside aria-label={t('Vista previa de entrega', 'Delivery preview')}
+    className="flex min-w-0 flex-col gap-3 rounded-xl border border-current/15 p-4 lg:overflow-y-auto">
+    <h3 className="font-semibold">{t('Vista previa de entrega', 'Delivery preview')}</h3>
+    <p className="text-xs text-textSub">{t('Ejemplo de un premio adjudicado; no genera ni entrega premios reales.', 'Example of an awarded prize; no real prizes are generated or delivered.')}</p>
+    {state.status === 'loading' && <p role="status">{t('Cargando premios…', 'Loading prizes…')}</p>}
+    {state.status === 'error' && <p role="alert">{t('No se pudieron cargar los premios para la vista previa.', 'Could not load prizes for the preview.')}</p>}
+    {state.status === 'ready' && !state.prizes.length && <p>{t('Asigna un premio a una condición para previsualizarlo.', 'Assign a prize to a condition to preview it.')}</p>}
+    {state.status === 'ready' && prize && <>
+      <label className="space-y-1 text-sm">
+        <span className="block">{t('Premio', 'Prize')}</span>
+        <select className="w-full rounded-lg border border-current/20 bg-surface p-2 text-textMain"
+          value={prize.id} onChange={event => setSelected(event.target.value)}>
+          {state.prizes.map(item => <option key={item.id} value={item.id}>{item.name}{item.source === 'kivly' ? ' (Kivly)' : ''}</option>)}
+        </select>
+      </label>
+      {prize.source === 'kivly' ? <p role="status">{t('La vista previa de premios Kivly no está disponible.', 'Preview is not available for Kivly prizes.')}</p>
+        : !channels ? <p role="status">{t('Esperando los canales de entrega…', 'Waiting for delivery channels…')}</p>
+        : <>
+          {channels.email && <div role="tablist" aria-label={t('Canal de vista previa', 'Preview channel')} className="flex gap-2"
+            onKeyDown={event => {
+              const next = event.key === 'Home' ? 'phone' : event.key === 'End' ? 'email'
+                : event.key === 'ArrowLeft' || event.key === 'ArrowRight' ? (tab === 'phone' ? 'email' : 'phone') : null
+              if (!next) return
+              event.preventDefault()
+              setTab(next)
+              event.currentTarget.querySelector<HTMLButtonElement>(`[data-preview-tab="${next}"]`)?.focus()
+            }}>
+            {(['phone', 'email'] as const).map(item => <button key={item} type="button" role="tab" aria-selected={tab === item}
+              id={`${tabId}-${item}`} data-preview-tab={item} aria-controls={`${tabId}-panel`} tabIndex={tab === item ? 0 : -1}
+              className={`rounded-lg px-3 py-2 text-sm ${tab === item ? 'bg-primary text-white' : 'bg-surface text-textMain'}`}
+              onClick={() => setTab(item)}>{item === 'phone' ? t('Móvil', 'Phone') : t('Email', 'Email')}</button>)}
+          </div>}
+          <div id={`${tabId}-panel`} role={channels.email ? 'tabpanel' : undefined}
+            aria-labelledby={channels.email ? `${tabId}-${tab}` : undefined}>
+          {tab === 'email' && channels.email ? <>
+            {emailLogo.status === 'loading' && <p role="status">{t('Cargando logo del correo…', 'Loading email logo…')}</p>}
+            {emailLogo.status === 'error' && <div role="alert">
+              <p>{t('No se pudo cargar el logo seleccionado para el correo; debe estar disponible en PNG.', 'Could not load the selected email logo; it must be available as a PNG.')}</p>
+              <button type="button" className="underline" onClick={() => setLogoAttempt(value => value + 1)}>{t('Reintentar', 'Retry')}</button>
+            </div>}
+            {emailLogo.status === 'ready' && <EmailPreview prize={prize} logoUrl={emailLogo.url} />}
+          </> : <>
+            {frameStatus === 'loading' && <p role="status">{t('Cargando apariencia…', 'Loading appearance…')}</p>}
+            {frameStatus === 'error' && <p role="alert">{t('No se pudo cargar la apariencia de la partida. Recarga el formulario desde Client.', 'Could not load the event appearance. Reload the form from Client.')}</p>}
+            {frameStatus === 'ready' && <ParticipantPhonePreview gameType={gameType} screen="play" language={language} {...frame}
+                label={t('Vista previa del premio en móvil', 'Phone prize preview')}>
+                <section className="space-y-3">
+                  <h2 className="text-lg font-bold">{language === 'es' ? 'Tus premios' : 'Your prizes'}</h2>
+                  <article className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center ${
+                    ['STACK', 'BASKET'].includes(gameType) ? 'border-white/10 bg-black/20' : 'border-current/20'
+                  }`}>
+                    {prize.imageUrl && <img src={prize.imageUrl} alt="" className="h-16 w-16 object-contain" />}
+                    <h3 className="w-full break-words font-semibold">{prize.name}</h3>
+                    {channels.play ? <ExampleQr /> : <PrizeEmailNotice />}
+                  </article>
+                </section>
+              </ParticipantPhonePreview>}
+          </>}
+          </div>
+        </>}
+    </>}
+  </aside>
+}

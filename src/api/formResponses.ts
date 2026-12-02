@@ -1,12 +1,9 @@
 import { api } from './api'
 import type { OptionalParticipantField } from './publicApi'
 import { PARTICIPANT_PROFILE_FIELDS } from '../core/lib/participantFields'
+import type { FormQuestion, QuizAnswers } from '../core/formConfig'
 
-export type FormResponseQuestion = {
-  id: string
-  text: string
-  options: { title: string; payload: string }[]
-}
+export type FormResponseQuestion = FormQuestion
 
 export type FormResponsePlayer = Partial<Record<OptionalParticipantField, string | null>> & {
   playerId: number | string
@@ -16,7 +13,7 @@ export type FormResponsePlayer = Partial<Record<OptionalParticipantField, string
   joinedAt?: string | null
   completed: boolean
   completedAt: string | null
-  answers: Record<string, string>
+  answers: QuizAnswers
 }
 
 export type FormResponses = {
@@ -42,9 +39,10 @@ function isResponse(value: unknown): value is FormResponses {
       && (event.timestamp === null || typeof event.timestamp === 'string')))) return false
   return value.questions.every(question => isRecord(question)
     && typeof question.id === 'string' && typeof question.text === 'string'
-    && Array.isArray(question.options)
-    && question.options.every(option => isRecord(option)
-      && typeof option.title === 'string' && typeof option.payload === 'string'))
+    && (question.type === undefined || ['single', 'multiple', 'rating'].includes(String(question.type)))
+    && Array.isArray(question.options) && question.options.every(option => isRecord(option)
+      && typeof option.title === 'string' && typeof option.payload === 'string')
+    && (question.type !== 'rating' || (Number.isInteger(question.min) && Number.isInteger(question.max))))
     && value.players.every(player => isRecord(player)
       && (typeof player.playerId === 'number' || typeof player.playerId === 'string')
       && (typeof player.name === 'string' || player.name === null)
@@ -55,7 +53,9 @@ function isResponse(value: unknown): value is FormResponses {
       && typeof player.completed === 'boolean'
       && (typeof player.completedAt === 'string' || player.completedAt === null)
       && isRecord(player.answers)
-      && Object.values(player.answers).every(answer => typeof answer === 'string'))
+      && Object.values(player.answers).every(answer => typeof answer === 'string'
+        || (typeof answer === 'number' && Number.isInteger(answer))
+        || (Array.isArray(answer) && answer.every(item => typeof item === 'string'))))
 }
 
 export async function getFormResponses(gameId: string): Promise<FormResponses> {

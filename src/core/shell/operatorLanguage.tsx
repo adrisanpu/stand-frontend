@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import LanguageSelect from '../ui/LanguageSelect'
 
 type Language = 'es' | 'en'
 type Translate = (spanish: string, english?: string) => string
@@ -32,14 +33,10 @@ export function useOperatorLanguage() {
 export function OperatorLanguageSelector() {
   const { language, setLanguage, t } = useOperatorLanguage()
   return (
-    <select
-      aria-label={t('Idioma', 'Language')}
+    <LanguageSelect
+      label={t('Idioma', 'Language')}
       value={language}
-      onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'es')}
-      className="rounded-lg border border-white/20 bg-surface px-2 py-1.5 text-sm font-semibold text-textMain"
-    >
-      <option value="es">ES</option>
-      <option value="en">EN</option>
-    </select>
+      onChange={setLanguage}
+    />
   )
 }

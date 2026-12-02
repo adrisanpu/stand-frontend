@@ -1,6 +1,14 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import LanguageSelect from '../ui/LanguageSelect'
 import type { ParticipantLanguage as Language } from '../formConfig'
 const translations: Record<string, string> = {
+  'Anterior': 'Previous',
+  'Confirmar': 'Confirm',
+  'El cuestionario ha cambiado. Revisa y responde de nuevo.': 'The questionnaire has changed. Please review and answer again.',
+  'La dirección es obligatoria.': 'Address is required.',
+  'La empresa es obligatoria.': 'Company is required.',
+  'El sexo es obligatorio.': 'Sex is required.',
+  'La fecha de nacimiento es obligatoria.': 'Date of birth is required.',
   'Vista previa: no se envían emails ni se registran participantes.': 'Preview: no emails are sent and no participants are registered.',
   'Revisa la dirección (máximo 300 caracteres).': 'Check the address (up to 300 characters).',
   'Revisa la empresa (máximo 160 caracteres).': 'Check the company (up to 160 characters).',
@@ -110,6 +118,15 @@ const translations: Record<string, string> = {
   'Por completar la partida': 'For completing the game',
   'Por tu posición al terminar': 'For your position when you finished',
   'Por tu posición final': 'For your final position',
+  'Jugar': 'Play',
+  'Ranking actual': 'Current ranking',
+  'Ver escena': 'View scene',
+  'Ver resultado y premios': 'View result and prizes',
+  'Bomba desactivada': 'Bomb defused',
+  '¡BOOM! Sin premio': 'BOOM! No prize',
+  'Resultado pendiente de cierre': 'Result pending event close',
+  'Tiempo registrado': 'Time recorded',
+  'Escena 3D de desactivación T1MER': 'T1MER 3D defusal scene',
   'Por ganar el sorteo': 'For winning the raffle',
   'Recógelo mostrando este QR.': 'Collect it by showing this QR code.',
   'Premio recogido. ¡Disfrútalo!': 'Prize collected. Enjoy!',
@@ -125,6 +142,12 @@ const translations: Record<string, string> = {
   'No se pudo confirmar el giro. Reintenta para recuperar el mismo resultado.': 'Could not confirm the spin. Retry to recover the same result.',
   'Tu resultado': 'Your result',
   'Girar ruleta': 'Spin the wheel',
+  'Arrastra la ruleta o pulsa el botón para girar. Solo un intento.': 'Drag the wheel or press the button to spin. One attempt only.',
+  '¡Premio confirmado! Consulta abajo cómo recogerlo.': 'Prize confirmed! See below how to claim it.',
+  'Esta vez no ha tocado premio. ¡Gracias por participar!': 'No prize this time. Thanks for participating!',
+  'Comprobando el estado de tu premio...': 'Checking your prize status...',
+  '¡Giro completado! Gracias por participar.': 'Spin complete! Thanks for participating.',
+  'No hay premios disponibles en este momento.': 'No prizes are available right now.',
   'Girando...': 'Spinning...',
   'Acepto registrarme en el club': 'I agree to register with the club',
   'Acepto el uso de mis datos por Stand y el organizador y, si subo una foto, mostrarla en el juego.': 'I agree to Stand and the organizer using my data and, if I upload a photo, displaying it in the game.',
@@ -343,15 +366,12 @@ export function ParticipantLanguageProvider({ children, initialLanguage = 'es' }
 export function ParticipantLanguageSelector() {
   const { language, setLanguage } = useParticipantLanguage()
   return (
-    <select
-      aria-label={language === 'es' ? 'Idioma' : 'Language'}
+    <LanguageSelect
+      label={language === 'es' ? 'Idioma' : 'Language'}
       value={language}
-      onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'es')}
-      className="absolute right-3 top-3 z-50 pointer-events-auto rounded-lg border border-[rgba(var(--color-accent-rgb),0.35)] bg-[var(--color-background,#0B0A12)] px-2 py-1 text-sm text-accent"
-    >
-      <option value="es">ES</option>
-      <option value="en">EN</option>
-    </select>
+      onChange={setLanguage}
+      className="absolute right-3 top-3 z-50 pointer-events-auto text-accent"
+    />
   )
 }
 

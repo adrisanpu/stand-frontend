@@ -51,7 +51,7 @@ it('translates reward status without translating its name', async () => {
     <KivlyRewardCard gameId="ABC123" playerToken="token" />
   </ParticipantLanguageProvider>)
   await screen.findByText('Coffee')
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
   expect(screen.getByText('Wallet pass not available yet.')).toBeInTheDocument()
   expect(screen.getByText('Coffee')).toBeInTheDocument()
 })

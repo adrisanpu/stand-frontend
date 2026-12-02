@@ -65,7 +65,7 @@ it('opens account settings from the sidebar identity block', async () => {
   }
   expect(document.querySelector('img[src="https://example.com/photo.jpg"]')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('link', { name: 'Configurar cuenta' }))
-  expect(screen.getByRole('link', { name: 'Configurar cuenta' })).toHaveAttribute('aria-current', 'page')
+  await waitFor(() => expect(screen.getByRole('link', { name: 'Configurar cuenta' })).toHaveAttribute('aria-current', 'page'))
   expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Ana')
   expect(screen.getByRole('textbox', { name: 'Email' })).toHaveAttribute('readonly')
 })
@@ -85,7 +85,7 @@ it('opens the selected event independently of a stale browser selection', async 
   expect(localStorage.getItem('gameId')).toBe('OLD')
 })
 
-it.each(['plus', 'coverflow'])('opens the same creation and configuration modal from %s', async entry => {
+it.each(['plus', 'coverflow'])('opens the same integrated creation and configuration view from %s', async entry => {
   vi.mocked(api.get).mockImplementation(async url => {
     if (url.includes('configuration=true')) return {
       ok: true, game: { ...game, lifecycleState: 'active',
@@ -101,15 +101,23 @@ it.each(['plus', 'coverflow'])('opens the same creation and configuration modal 
   expect(await screen.findByText('Todavía no tienes partidas')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: entry === 'plus'
     ? 'Crear partida' : 'Ver explicación y crear partida de STACK' }))
-  const dialog = screen.getByRole('dialog')
-  expect(dialog).toHaveAccessibleName('Crear partida · STACK')
+  const editor = screen.getByRole('region', { name: 'Crear partida · STACK' })
+  expect(editor).toHaveClass('game-configuration')
+  expect(editor).toHaveClass('w-full', 'flex-1')
+  expect(editor.parentElement).toHaveClass('flex-1')
+  expect(editor.closest('main')).toHaveClass('flex-1')
+  expect(editor.closest('main')).not.toHaveClass('max-w-7xl', 'p-4', 'sm:p-8')
+  expect(screen.queryByRole('searchbox', { name: 'Buscar partidas' })).not.toBeInTheDocument()
+  expect(document.getElementById('showcase-STACK')).not.toBeVisible()
+  expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).toHaveAttribute('inert')
+  expect(document.body.style.overflow).not.toBe('hidden')
   fireEvent.click(screen.getByRole('button', { name: 'Crear partida de prueba' }))
   expect(await screen.findByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
   expect(screen.queryByText('/home?gameId=NEW')).not.toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Premios' })).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Sorteo' })).toBeInTheDocument()
-  expect(screen.getByRole('dialog')).toBe(dialog)
-  expect(screen.getByRole('button', { name: 'Finalizar configuración' })).toBeDisabled()
+  expect(screen.getByRole('region', { name: 'NEW_EVENT' })).toBe(editor)
+  expect(screen.getByRole('button', { name: 'Jugar' })).toBeDisabled()
 })
 
 it('does not present a failed lookup as an empty list and supports retry', async () => {
@@ -141,12 +149,11 @@ it('refreshes the event list when finishing setup after creation', async () => {
   await screen.findByText('Todavía no tienes partidas')
   fireEvent.click(screen.getByRole('button', { name: 'Crear partida' }))
   fireEvent.click(screen.getByRole('button', { name: 'Crear partida de prueba' }))
-  await screen.findByRole('dialog', { name: 'NEW_EVENT' })
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Finalizar configuración' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Finalizar configuración' }))
-  expect(await screen.findByRole('link', { name: 'Entrar en la partida NEW_EVENT' })).toBeInTheDocument()
-  expect(vi.mocked(api.get).mock.calls.filter(([url]) => url === '/v1/game')).toHaveLength(2)
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await screen.findByRole('region', { name: 'NEW_EVENT' })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Jugar' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+  expect(await screen.findByText('/home?gameId=NEW')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'NEW_EVENT' })).not.toBeInTheDocument()
   expect(api.delete).not.toHaveBeenCalled()
 })
 
@@ -238,7 +245,7 @@ it('uses icon-only actions with accessible names and hover titles', async () => 
   expect(screen.queryByRole('button', { name: 'Archivar' })).not.toBeInTheDocument()
 })
 
-it('opens configuration over the existing filtered list, without navigating to the home', async () => {
+it('opens configuration in place of the filtered list, without navigating to the home', async () => {
   vi.mocked(api.get).mockImplementation(async url => {
     if (url.includes('configuration=true')) return {
       ok: true, game: { ...game, gameType: 'T1MER', lifecycleState: 'active' },
@@ -252,13 +259,16 @@ it('opens configuration over the existing filtered list, without navigating to t
   const configure = screen.getByRole('button', { name: 'Configurar partida NEW_EVENT' })
   configure.focus()
   fireEvent.click(configure)
-  expect(await screen.findByRole('dialog')).toHaveAccessibleName('NEW_EVENT')
-  expect(screen.getByRole('searchbox')).toHaveValue('NEW')
+  expect(await screen.findByRole('region', { name: 'NEW_EVENT' })).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  expect(document.getElementById('showcase-T1MER')).not.toBeVisible()
+  expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).toHaveAttribute('inert')
   expect(screen.queryByText('/home?gameId=NEW')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'NEW_EVENT' })).not.toBeInTheDocument())
   await screen.findByText('NEW_EVENT')
   expect(screen.getByRole('searchbox')).toHaveValue('NEW')
+  expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).not.toHaveAttribute('inert')
 })
 
 it('switches the event table when another game reaches the centre of the showcase', async () => {
@@ -414,31 +424,56 @@ it('orders archived events with restore and delete actions only in the selected 
   expect(screen.getByRole('radio', { name: 'Seleccionar Beta' })).toBeChecked()
 })
 
-it('opens the catalog over the list and closes with Escape, restoring focus and search', async () => {
+it('opens creation in place of the list and closes with Escape, restoring focus and search', async () => {
   mount()
   await screen.findByText('NEW_EVENT')
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'new' } })
   const trigger = screen.getByRole('button', { name: 'Crear partida' })
   trigger.focus()
   fireEvent.click(trigger)
-  const dialog = screen.getByRole('dialog')
-  expect(screen.getByText('NEW_EVENT')).toBeInTheDocument()
-  expect(window.document.body.style.overflow).toBe('hidden')
-  fireEvent.keyDown(dialog, { key: 'Tab' })
-  expect(within(dialog).getByRole('button', { name: 'Cerrar configuración' })).toHaveFocus()
-  fireEvent.keyDown(dialog, { key: 'Escape' })
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(trigger).toHaveFocus()
+  const editor = screen.getByRole('region', { name: 'Crear partida · STACK' })
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  expect(window.document.body.style.overflow).not.toBe('hidden')
+  expect(editor).toHaveFocus()
+  fireEvent.keyDown(editor, { key: 'Escape' })
+  expect(screen.queryByRole('region', { name: 'Crear partida · STACK' })).not.toBeInTheDocument()
+  await waitFor(() => expect(trigger).toHaveFocus())
   expect(screen.getByRole('searchbox')).toHaveValue('new')
+  expect(screen.getByRole('searchbox').closest('main')).toHaveClass('max-w-7xl', 'p-4', 'sm:p-8')
   expect(document.body.style.overflow).not.toBe('hidden')
 })
 
-it('redirects the old catalog URL to the overlay on the event list', async () => {
+it('redirects the old catalog URL to the integrated creation view', async () => {
   mount('/admin/games/catalog')
-  expect(await screen.findByRole('dialog')).toBeInTheDocument()
-  expect(await screen.findByText('NEW_EVENT')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: /Crear partida/ })).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  expect(screen.queryByRole('region', { name: /Crear partida/ })).not.toBeInTheDocument()
+  expect(await screen.findByRole('searchbox')).toBeInTheDocument()
+})
+
+it.each(['form', 'setup'])('opens a direct %s link in the integrated editor', async parameter => {
+  vi.mocked(api.get).mockImplementation(async url => {
+    if (url.includes('configuration=true')) return {
+      ok: true, game: { ...game, gameType: 'T1MER', lifecycleState: 'active',
+        ...(parameter === 'setup' ? { setupReview: { version: 1, revision: 'r1', confirmedSections: [], completed: false } } : {}),
+      }, configuration: {}, rewardConditionsRevision: 'revision',
+    }
+    return { ok: true, games: [game] }
+  })
+  mount(`/admin/games?${parameter}=NEW`)
+  expect(await screen.findByRole('region', { name: 'NEW_EVENT' })).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).toHaveAttribute('inert')
+  if (parameter === 'form') {
+    expect(screen.getByRole('tab', { name: 'Registro' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).not.toHaveAttribute('inert')
+  } else {
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+    expect(screen.getByRole('alertdialog', { name: '¿Eliminar NEW_EVENT?' })).toBeInTheDocument()
+  }
 })
 
 it('does not replace missing legacy metadata with invented dates or zero players', async () => {
@@ -561,7 +596,7 @@ it('switches lists using an accessible archive icon and retains search', async (
   expect(screen.getByRole('searchbox')).toHaveValue('new')
   fireEvent.click(screen.getByRole('button', { name: 'Volver a partidas' }))
   expect(await screen.findByRole('button', { name: 'Pausar' })).toBeEnabled()
-  expect(api.get).toHaveBeenNthCalledWith(2, '/v1/game?archived=true')
+  expect(api.get).toHaveBeenNthCalledWith(2, '/v1/game?archived=true&reviewVersion=2')
 })
 
 it('restores an archived card without activating it', async () => {

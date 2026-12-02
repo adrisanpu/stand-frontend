@@ -25,36 +25,77 @@ especially for many segments or long prize names.
 
 Tras pulsar un juego en el catálogo, el bloque informativo usa **dos columnas desde `md`**: columna 1 con el **logo grande centrado** (`max-h-44`–`max-h-60` según breakpoint); columna 2 en **columna flex** con la **descripción** arriba (`descriptionLong` o `description`) y **tags** abajo (separador `border-t`, `flex-wrap`). En móvil todo se apila en un orden: logo → texto → tags. Sin `assets.logo`, mostrar iniciales del nombre en un contenedor cuadrado como en la rejilla del catálogo.
 
+En la vista de creación de administración (`createOnly`), el juego seleccionado
+se presenta en una ficha más compacta junto al nombre de partida y sus reglas
+(hasta 40 caracteres permitidos, guardados en mayúsculas). Se explica que la
+configuración se revisa después de crear. Los errores se asocian al campo y los
+juegos en desarrollo explican por qué no pueden crearse. El flujo compartido de
+crear/unirse conserva su presentación y comportamiento.
+
 ## Configurar juego
 
 ### Initial setup after creating an event
 
-Both the + action and the coverflow guide open the existing configuration modal.
+Both the + action and the coverflow guide open configuration in the Games page,
+replacing the catalog and event list. The administration sidebar remains visible
+but unavailable until the operator returns using **Back**. Search and catalog
+selection are preserved when returning. Configuration opened from an unfinished
+event's Home continues to use the modal presentation.
+All configuration sections and the creation view follow the operator's light or
+dark mode; participant and Home previews retain the event's own appearance.
 For a new event it first shows the game explanation, name and Create action.
-After creation, the same modal opens Home and requires explicit confirmation of
-all six panels: **Home, Registration, Game, Questionnaire, Prizes, Raffle**.
-Defaults may be confirmed without edits; changes must be saved first. Editing a
-confirmed panel clears its confirmation until it is reviewed again. Progress and
+After creation, the same view opens Home and requires confirmation of
+all seven panels: **Home, Client, Registration, Game, Questionnaire, Prizes, Raffle**.
+Valid unchanged panels are confirmed automatically when opened; a changed panel
+must be saved before it can be confirmed. Editing a
+confirmed panel clears its confirmation until it is ready again. Progress and
 its revision are stored on the server; the creation URL becomes `?setup=<gameId>`
 so reloads reopen the same event rather than creating another. Closing is blocked
-until all panels are confirmed and **Finish setup** succeeds. Opening an unfinished
+until all panels are confirmed and **Play** completes setup. Opening an unfinished
 event's Home also resumes this review. A plan-locked raffle panel can be reviewed
 without upgrading or launching a raffle.
 
+During initial setup, the header shows progress and a **Play** button
+which remains disabled until all seven panels are confirmed and saved. The
+navigation unlocks panels in order. A successful save confirms the current
+panel when it is ready; unchanged valid panels are confirmed automatically without
+changing the selected tab. Editing a
+confirmed panel invalidates its confirmation, and later panels are locked until
+the earlier pending panel is confirmed again. Previously confirmed panels remain
+available for editing. Tabs support arrow, Home and End keys within the unlocked
+sections. Progress is confirmed by the server, and opening the event finishes
+the review before navigating to Home.
+
+The Back button during setup asks for yes/no confirmation and warns that deletion is
+permanent. It pauses and archives the event before requesting permanent deletion,
+using the existing backend safeguards. Pending prizes or deliveries may prevent
+deletion; if any operation cannot be confirmed, the operator must return to the
+event list and check the active and archived lists before retrying. External
+operations already started can continue. Escape opens the same confirmation.
+In the Home modal, clicking outside also opens it. Before an event is created, Back
+exits normally; existing events outside initial setup retain their normal
+configuration close behavior. Tabs have the same appearance in both modes,
+without review marks; setup progress remains in the header, and Play uses the
+same entry icon as the event list.
+
 Existing events without a setup marker are exempt. This is an operator review,
 not a new publication state or a change to public participant access.
+The backend must be deployed before the frontend: review version 2 is requested
+explicitly by the new client, while older clients receive version 1. Old review
+records are migrated on the next conditional update. Their Client step is
+considered confirmed if Registration was confirmed; completed reviews remain complete.
 
 ### Event registration and survey
 
-**Juegos > Configurar partida > Registro / Cuestionario** provides
-two separate settings tabs and their corresponding live previews. Registration
-fields and the shared event primary/accent palette belong to the Registration tab;
+**Juegos > Configurar partida > Client / Registro / Cuestionario** provides
+separate settings and their corresponding live previews. Language, logo and the
+shared event palette belong to Client; registration fields belong to Registration;
 questions and timing belong to the Questionnaire tab. **Home**, the first tab,
 contains the Home canvas editor, without a separate preview. Saving the palette
 stores it in the event form configuration and applies it to Home, registration,
 questionnaire and gameplay at `/play`; resetting colors restores the game defaults.
 Existing saved logo/banner/theme overrides remain in use for events not yet configured.
-**Game**, the third tab, contains mechanics and an isolated playable preview. It uses loaded,
+**Game** contains mechanics and an isolated playable preview. It uses loaded,
 unsaved mechanic drafts and local simulated opponents where appropriate, without
 registration, participant sessions, real scores, prize allocation or multiplayer
 rooms. All available games are supported; CUPIDO remains unavailable. SEMAFORO
@@ -69,10 +110,13 @@ update locally; no polling, game actions, iframe or additional dependencies are
 used. The editor itself shows the design; there is no duplicate Home or mobile
 preview in Home. It never mounts participant sessions, 3D engines or timers.
 The QR is generated locally. Preview CSS variables are scoped to its
-canvas and never change the operator theme. Registration and Questionnaire
-keep their own previews. Registration and questionnaire retain a single draft
-across tab changes; saving either applies pending edits from both sections.
-Registration has a fixed layout; its title and description are not editable here.
+canvas and never change the operator theme. Client, Registration and Questionnaire
+keep their own previews and drafts across tab changes. Saving one section persists
+only that section, while retaining unsaved changes in the others. Restoring reads
+the latest server version and reports conflicts with other locally edited sections.
+Registration keeps compact settings and preview columns, stacked on narrow screens.
+Its unsaved indicator appears beside the reload action. The registration form has
+a fixed layout; its title and description are not editable here.
 It can configure requested optional fields (address, company, sex, birth date). Email, full name and phone
 appear as checked, locked fields in the settings; legal consent cannot be
 disabled either. Sex is an optional male/female selector stored as `sex`
@@ -80,14 +124,26 @@ disabled either. Sex is an optional male/female selector stored as `sex`
 Historical job titles remain available in administrative responses and exports.
 Its preview renders the actual Play
 `JoinForm`, with a local email-to-details transition and no verification messages,
-participant creation, uploads or session writes. The event palette is edited in Home and shared with this panel's preview.
-Questionnaire retains its existing controls.
-Both tabs offer the same shared registration/questionnaire logo: choose from the
-account's image library, upload an image up to 5 MB or select **No logo**.
-Selection updates both previews immediately; save either tab to persist the
-event's `logoKey`. Uploading adds a library image but never changes the account's
+participant creation, uploads or session writes. The event palette is edited in
+Client and shared with the other previews.
+Questionnaire uses a compact editor for single choice, multiple choice and an
+integer rating slider (configurable from -100 to 100, default 0–10). SEMAFORO
+only accepts single choice because its pair game uses these answers. All
+questions are required; technical limits are 50 questions and 50 choices each.
+Selectable question cards display one question editor at a time and select newly
+added questions automatically.
+The phone preview shows the participant flow: one question at a time with back
+navigation. Single choices advance immediately; multiple choices and
+ratings require confirmation. Completing the last question submits automatically.
+Client offers a shared registration/questionnaire logo: upload an image up
+to 5 MB, replace it or remove it without displaying the account library.
+Uploading updates both previews immediately; save Client to persist the
+event's `logoKey`. Uploading stores an account image but never changes the account's
 selected logo. This customization retains the Event plan restriction. Changing
-the shared logo invalidates both panels during initial setup.
+the shared logo invalidates Client during initial setup.
+Language selectors use labeled ES/EN dropdowns. Registration fields use cards
+with their type and separate switches for inclusion and required status. Name and
+email remain mandatory; the profile photo is always optional.
 Neither the preview nor the public registration form displays a step counter or
 progress bar; the email/details/verification flow itself is unchanged.
 Registration and Questionnaire show their QR and participant link above the
@@ -135,6 +191,17 @@ the existing Kivly rewards. All are available in the rule selector without first
 adding them to the event. Saving associates only the selected prizes, preserving
 existing associations and awards. At the top of the Prizes panel, a QR and link
 open this event's prize validator at `/redeem/:gameId` in a new tab.
+The panel displays conditions and delivery channels alongside a live preview of
+an assigned prize. On narrow screens the preview follows the settings. It uses
+the current draft and lets the operator select an assigned prize. STAND prizes
+show an example of the participant phone and, when email delivery is enabled,
+an email tab; email-only delivery shows the participant's email notice on the
+phone. Kivly prizes show an explicit unavailable-preview message. Examples
+never award prizes, send email, generate usable QR codes or contain real links.
+The email uses the account-selected logo and the phone uses the event's appearance.
+Channels and conditions share a manual save. Writes are sequential, not atomic:
+if a write cannot be confirmed, the panel reports the known result and requires
+checking or reloading the affected state before retrying.
 Blank sub-stocks have no numeric reservation
 and cannot award prizes until a quantity is set. STACK saves associations before rules using the refreshed
 revision. Every game uses the same STACK-style conditions table: add a rule,
@@ -167,11 +234,14 @@ The existing plan gate still applies.
 
 ### Editable Home canvas
 
-Next to **Reload canvas**, a download icon exports a PNG snapshot of the current
+Below the editing controls, a download icon exports a PNG snapshot of the current
 orientation, including unsaved edits, at 1920x1080 or 1080x1920. It excludes the
 editing grid, selection/resize handles and empty-canvas hint. Exporting does not
 save or reload the draft; failures are reported in the editor. Video backgrounds
 use their current frame rather than exporting a video.
+The canvas fits the available workspace in either orientation. The mouse wheel
+zooms around the pointer, and dragging the background pans an enlarged canvas;
+**Fit canvas** resets the view. Zoom and pan are not saved and do not affect PNG dimensions.
 Snapshot resource requests reload in anonymous CORS mode to avoid cached
 display-only responses. Signed URL query parameters remain intact, and image
 embedding failures explicitly ask the operator to refresh their links.
@@ -183,23 +253,24 @@ transparent, including when a component background was previously configured.
 Position and panel size use dragging, corner resizing or
 arrow keys only; the editor has no coordinate or dimension textboxes.
 The configuration navigation stays pinned at the top while panels scroll.
-Its right-hand action area shows the active panel's existing reload, export/
-download and save controls, retaining permissions, busy states and discard
+Its right-hand action area shows the active panel's reload and save controls,
+retaining permissions, busy states and discard
 confirmations. Other panels' actions remain hidden; panels without these actions
 do not show placeholder buttons. Outside this dialog, editors keep local actions.
 
-Only the selected component shows its resize handle. A single orientation toggle
-and the **Add component** dropdown sit above the editing menu in the right column,
-aligned with the top of the canvas. The contextual menu has **Background** and
-**Font** sections for background media/colors and text color, accent, size and bold.
-The background dropdown loads its library automatically, without a library button.
-On narrower screens this column
-stacks below the canvas. It edits
-the canvas background by default;
-clicking empty canvas space or **Select background** returns to those settings.
+Only the selected component shows its resize handle. The editor has a component
+sidebar, a central canvas workspace and a contextual inspector; on narrow screens
+they stack in that order. The sidebar provides direct add buttons, respecting
+singleton and capacity limits.
+The orientation toggle sits above the components list. The inspector has **Background**
+and **Font** sections with compact controls for background media/colors and text
+color, accent, size and bold. Unsaved changes are indicated beside the reload action.
+The inspector edits the canvas background by default; clicking empty canvas
+space returns to those settings.
 Canvas and component controls are never displayed as separate simultaneous
-panels. An **Image / video background** dropdown next to the canvas colors
-provides the existing library, upload and removal controls. It is available
+panels. An **Image / video background** control next to the canvas colors
+provides direct upload, replacement and removal without displaying a library.
+To reuse a previous file, upload it again. It is available
 only with the canvas background selected, not for individual components.
 **Bold** toggles the text weight for the current selection on every plan.
 Components inherit the canvas setting unless overridden; the reset arrow
@@ -663,6 +734,8 @@ Typical: `rounded-xl`, `bg-[rgba(255,255,255,0.05)]`, `border border-white/10`, 
 ### Pair games with fixed avatar slots (empareja2)
 
 Two fixed-size cells above the code inputs; on success, same cells show `characterImageUrl` and optional `@handle`.
+The operator's difficulty, pair editor and catalog use light/dark theme colors.
+The add-pair action appears above the catalog and uses the primary action styling.
 
 ### Files that often change
 

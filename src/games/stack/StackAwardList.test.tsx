@@ -21,7 +21,7 @@ it('explains omitted prizes compactly using backend inventory reasons in both la
   expect(reason.textContent?.match(/Se ha agotado/g)).toHaveLength(1)
   expect(screen.queryByText('Todavía no tienes premios asignados.')).not.toBeInTheDocument()
   expect(screen.queryByRole('img')).not.toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Idioma'), { target: { value: 'en' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
   expect(screen.getByRole('status')).toHaveTextContent('Prize stock has not been initialized.')
   expect(screen.getByRole('status')).toHaveTextContent('Shared prize stock is exhausted.')
   expect(screen.getByRole('status')).toHaveTextContent('The event prize cap has been reached.')
@@ -72,8 +72,8 @@ it.each(['queued', 'sending', 'reconciliation_required'] as const)('shows email 
     }],
   }} /></ParticipantLanguageProvider>)
   expect(screen.getByText('Premio pendiente de confirmación; correo aún no encolado')).toBeInTheDocument()
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Idioma'), { target: { value: 'en' } })
+  expect(screen.queryByRole('button', { name: /reintentar/i })).not.toBeInTheDocument()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
   expect(screen.getByText('Reward awaiting confirmation; email not yet queued')).toBeInTheDocument()
 })
 it('distinguishes SES acceptance from confirmed inbox delivery in both languages', () => {
@@ -83,7 +83,7 @@ it('distinguishes SES acceptance from confirmed inbox delivery in both languages
     }],
   }} /></ParticipantLanguageProvider>)
   expect(screen.getByText(/aceptado por SES; entrega en bandeja no confirmada/)).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Idioma'), { target: { value: 'en' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
   expect(screen.getByText(/accepted by SES; inbox delivery is not confirmed/)).toBeInTheDocument()
 })
 it('opens the official wallet page without requiring a reward', () => {
@@ -105,7 +105,7 @@ it('explains an unavailable wallet instead of silently hiding an expected club c
 })
 it('translates the wallet and award states to English', () => {
   render(<ParticipantLanguageProvider><ParticipantLanguageSelector /><StackWallet url={data.walletUrl} /><StackAwardList data={data} /></ParticipantLanguageProvider>)
-  fireEvent.change(screen.getByLabelText('Idioma'), { target: { value: 'en' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
   expect(screen.getByRole('link', { name: 'Add to my club wallet' })).toBeInTheDocument()
   expect(screen.getByText('Your prizes')).toBeInTheDocument()
 })

@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isStackConfig, type StackConfig, type StackSnapshot } from '../../games/stack/stackLogic'
 import { createStackScene, type StackSceneController } from '../../games/stack/stackScene'
-import { isRulet4Config, rulet4Segments, type Rulet4Settings } from '../../games/rulet4/rulet4Logic'
-import Rulet4Wheel, { type WheelSpin } from '../../games/rulet4/Rulet4Wheel'
-import { formatTimer, timerDifference } from '../../games/t1mer/timerLogic'
-import TimerDisplay from '../../games/t1mer/TimerDisplay'
+import { isRuletaConfig, type RuletaResult, type RuletaSettings } from '../../games/ruleta/ruletaLogic'
+import { RuletaStage } from '../../games/ruleta/RuletaStage'
+import { createLocalRuletaPreviewAdapter } from '../../games/ruleta/ruletaAdapter'
+import { GAME_MODULE_CONTRACT_VERSION, type PrizeOutcome } from '../gameRuntime/contract'
+import T1merBombStage from '../../games/t1mer/T1merBombStage'
+import { timerDifference } from '../../games/t1mer/timerLogic'
+import type { T1merAttemptResult } from '../../games/t1mer/t1merEngine'
 import { L3trasPlayView } from '../../games/l3tras/ParticipantPlay'
 import { PairPlayView } from '../../games/semaforo/ParticipantPlay'
 import { InfocardsPlayView } from '../../games/infocards/ParticipantPlay'
@@ -27,7 +30,7 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
   switch (gameType) {
     case 'T1MER': case 'SEMAFORO': case 'BASKET': return null
     case 'STACK': return isStackConfig(settings) ? null : t('Revisa la configuración de STACK antes de probar.', 'Check the STACK settings before playing.')
-    case 'RULET4': return isRulet4Config(settings) ? null : t('Revisa los paneles y pesos de RULET4 antes de probar.', 'Check the RULET4 panels and weights before playing.')
+    case 'RULETA': return isRuletaConfig(settings) ? null : t('Revisa los paneles y pesos de RULETA antes de probar.', 'Check the RULETA panels and weights before playing.')
     case 'L3TRAS':
       return typeof settings.objectiveWord === 'string' && /^[A-Z]{1,40}$/.test(settings.objectiveWord)
         && (settings.validationTimeLimitSeconds === undefined || integer(settings.validationTimeLimitSeconds, 15, 3600))
@@ -52,34 +55,65 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
 
 function TimerPreview() {
   const { t } = useOperatorLanguage()
-  const [phase, setPhase] = useState<'idle' | 'running' | 'finished'>('idle')
-  const [elapsed, setElapsed] = useState(0)
-  const start = useRef(0)
-  useEffect(() => {
-    if (phase !== 'running') return
-    const timer = window.setInterval(() => {
-      const time = (Date.now() - start.current) / 1000
-      setElapsed(time)
-      if (time >= 5) window.clearInterval(timer)
-    }, 10)
-    return () => window.clearInterval(timer)
-  }, [phase])
-  return <div className="space-y-4 text-center">
-    <p>{t('Detén el cronómetro lo más cerca posible de 10 segundos. Se oculta a los 5 s.', 'Stop the timer as close to 10 seconds as possible. It hides at 5 s.')}</p>
-    <TimerDisplay
-      value={phase === 'running' && elapsed >= 5 ? '??:??.?' : formatTimer(elapsed)}
-      countingHidden={phase === 'running' && elapsed >= 5}
-    />
-    {phase === 'idle' && <button className={buttonClass} onClick={() => {
-      start.current = Date.now()
-      setPhase('running')
-    }}>{t('Empezar', 'Start')}</button>}
-    {phase === 'running' && <button className={buttonClass} onClick={() => {
-      setElapsed((Date.now() - start.current) / 1000)
-      setPhase('finished')
-    }}>{t('Detener', 'Stop')}</button>}
-    {phase === 'finished' && <p role="status">{t('Resultado simulado:', 'Simulated result:')} {elapsed.toFixed(3)} s · {t('Diferencia:', 'Difference:')} {timerDifference(elapsed).toFixed(3)} s</p>}
-  </div>
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'finished'>('ready')
+  const [result, setResult] = useState<Omit<T1merAttemptResult, 'rank'> | null>(null)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <T1merBombStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={phase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#EF4444',
+            accent: '#3B82F6',
+            background: '#0B0A12',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#EAEAF2',
+            textSub: '#9AA0A6',
+            mode: 'dark',
+          }}
+          player={{ displayName: 'Alex', validationCode: 1234 }}
+          config={{ startLabel: t('Empezar', 'Start'), stopLabel: t('Detener', 'Stop') }}
+          result={result}
+          prizeOutcome={simulatedOutcome}
+          onStart={() => setPhase('playing')}
+          onComplete={(attempt) => {
+            setResult(attempt)
+            setPhase('finished')
+          }}
+        />
+      </div>
+      {phase === 'finished' && result && (
+        <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
+          <p role="status" className="text-xs text-white/85">
+            {t('Resultado simulado:', 'Simulated result:')} {result.time.toFixed(3)} s · {t('Diferencia:', 'Difference:')} {timerDifference(result.time).toFixed(3)} s
+          </p>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+            {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setSimulatedOutcome(outcome)}
+                className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+              >
+                {outcome === 'won'
+                  ? t('Premio', 'Won')
+                  : outcome === 'lost'
+                  ? t('Sin premio', 'Lost')
+                  : outcome === 'pending'
+                  ? t('Pendiente', 'Pending')
+                  : t('Neutral', 'Neutral')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
 function StackPreview({ config }: { config: StackConfig }) {
@@ -127,20 +161,144 @@ function StackPreview({ config }: { config: StackConfig }) {
   </div>
 }
 
-function RoulettePreview({ config }: { config: Rulet4Settings }) {
-  const { t } = useOperatorLanguage()
-  const segments = useMemo(() => rulet4Segments(config), [config])
-  const [ready, setReady] = useState(false)
-  const [spin, setSpin] = useState<WheelSpin | null>(null)
-  const [completed, setCompleted] = useState(false)
-  return <div className="space-y-4 text-center">
-    <div className="h-72"><Rulet4Wheel segments={segments} spin={spin} completed={completed} dimmed={false}
-      onReadyChange={setReady} onComplete={() => setCompleted(true)} /></div>
-    <p className="text-sm">{config.panels.map(panel => `${panel.label} (${panel.count})`).join(' · ')}</p>
-    {!completed && <button className={buttonClass} disabled={!ready || !!spin}
-      onClick={() => setSpin({ id: 1, index: Math.floor(Math.random() * segments.length) })}>{spin ? t('Girando…', 'Spinning…') : t('Girar ruleta', 'Spin wheel')}</button>}
-    {completed && spin && <p role="status">{t('Resultado simulado:', 'Simulated result:')} {segments[spin.index].label}. {t('No se reserva ni entrega ningún premio.', 'No prize is reserved or delivered.')}</p>}
-  </div>
+function RoulettePreview({ config }: { config: RuletaSettings }) {
+  const { language, t } = useOperatorLanguage()
+  const configKey = useMemo(() => JSON.stringify(config), [config])
+  const adapter = useMemo(
+    () => createLocalRuletaPreviewAdapter(JSON.parse(configKey) as RuletaSettings),
+    [configKey],
+  )
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'finished'>('ready')
+  const [result, setResult] = useState<RuletaResult | null>(null)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+  const [pendingOutcome, setPendingOutcome] = useState<PrizeOutcome>('not_applicable')
+  const [submissionError, setSubmissionError] = useState<string | null>(null)
+  const [remaining, setRemaining] = useState<Record<string, number>>(() => adapter.getRemaining())
+
+  useEffect(() => {
+    setPhase('ready')
+    setResult(null)
+    setSimulatedOutcome('not_applicable')
+    setPendingOutcome('not_applicable')
+    setSubmissionError(null)
+    setRemaining(adapter.getRemaining())
+  }, [adapter])
+
+  const triggerPreviewSpin = () => {
+    const outcome = adapter.spin(language === 'en' ? 'en' : 'es')
+    setRemaining(outcome.remainingByPrizeId)
+    if (!outcome.ok) {
+      setSubmissionError(outcome.message)
+      setPhase('ready')
+      return
+    }
+    setSubmissionError(null)
+    setResult(outcome.result)
+    setPendingOutcome(outcome.prizeOutcome)
+    setPhase('playing')
+  }
+
+  const hasLinkedPrizes = Object.keys(remaining).length > 0
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <RuletaStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={phase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#FACC15',
+            accent: '#FBBF24',
+            background: '#0B2218',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#EAEAF2',
+            textSub: '#9AA0A6',
+            mode: 'dark',
+            gameName: 'RULETA',
+          }}
+          player={{ displayName: 'Alex', validationCode: 1234 }}
+          config={{ ruleta: config }}
+          result={result}
+          prizeOutcome={simulatedOutcome}
+          submissionError={submissionError}
+          onStart={triggerPreviewSpin}
+          onRetrySubmit={submissionError ? triggerPreviewSpin : undefined}
+          onComplete={(completed) => {
+            setResult(completed)
+            setSimulatedOutcome(pendingOutcome)
+            setPhase('finished')
+          }}
+        />
+      </div>
+      <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
+        <p className="text-xs text-white/75">
+          {config.panels.map((panel) => `${panel.label} (${panel.count})`).join(' · ')}
+        </p>
+        {hasLinkedPrizes && (
+          <p className="text-xs text-amber-200/90">
+            {t('Stock simulado restante:', 'Simulated remaining stock:')}{' '}
+            {Object.entries(remaining).map(([pid, qty]) => `${pid}: ${qty}`).join(' · ')}
+          </p>
+        )}
+        {phase === 'finished' && result && (
+          <>
+            <p role="status" className="text-xs text-white/90">
+              {t('Resultado simulado:', 'Simulated result:')} {result.panel.label}.{' '}
+              {t('No se reserva ni entrega ningún premio.', 'No prize is reserved or delivered.')}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setResult(null)
+                  setSubmissionError(null)
+                  setPhase('ready')
+                }}
+                className="rounded-full border border-amber-300/60 bg-amber-400/20 px-3 py-1 font-semibold text-amber-100"
+              >
+                {t('Girar de nuevo', 'Spin again')}
+              </button>
+              {hasLinkedPrizes && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    adapter.reset()
+                    setRemaining(adapter.getRemaining())
+                    setResult(null)
+                    setSubmissionError(null)
+                    setPhase('ready')
+                  }}
+                  className="rounded-full border border-white/25 px-3 py-1 text-white/85"
+                >
+                  {t('Reiniciar stock simulado', 'Reset simulated stock')}
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+              {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+                <button
+                  key={outcome}
+                  type="button"
+                  onClick={() => setSimulatedOutcome(outcome)}
+                  className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+                >
+                  {outcome === 'won'
+                    ? t('Premio', 'Won')
+                    : outcome === 'lost'
+                    ? t('Sin premio', 'Lost')
+                    : outcome === 'pending'
+                    ? t('Pendiente', 'Pending')
+                    : t('Neutral', 'Neutral')}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function MobilePreview({ gameType, settings }: { gameType: 'L3TRAS' | 'SEMAFORO' | 'INFOCARDS'; settings: PreviewSettings }) {
@@ -261,7 +419,7 @@ export default function PlayableGamePreview({ gameType, settings, gameId, conten
   switch (gameType) {
     case 'T1MER': return <TimerPreview />
     case 'STACK': return <StackPreview config={settings as StackConfig} />
-    case 'RULET4': return <RoulettePreview config={settings as Rulet4Settings} />
+    case 'RULETA': return <RoulettePreview config={settings as RuletaSettings} />
     case 'L3TRAS': case 'INFOCARDS': return <MobilePreview gameType={gameType} settings={settings} />
     case 'SEMAFORO': return <SemaforoPreview settings={settings} gameId={gameId} content={content} />
     case 'EMPAREJA2': return <PairPreview settings={settings} />

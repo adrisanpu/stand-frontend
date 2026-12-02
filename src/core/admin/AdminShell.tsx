@@ -29,6 +29,7 @@ function AdminContent() {
   const location = useLocation()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [configuringGame, setConfiguringGame] = useState(false)
   const { user, loading, error, updateProfile } = useCurrentUser()
   const integrations = location.pathname === '/admin/integrations'
   const prizes = location.pathname === '/admin/prizes'
@@ -51,11 +52,12 @@ function AdminContent() {
     `block rounded-xl px-4 py-3 font-medium ${isActive ? 'bg-primary/20 text-textMain' : 'text-textSub hover:bg-surface hover:text-textMain'}`
 
   return (
-    <div lang={language} className="admin-shell md:grid md:grid-cols-[220px_minmax(0,1fr)]">
+    <div lang={language} className={`admin-shell md:grid md:grid-cols-[220px_minmax(0,1fr)] ${configuringGame ? 'flex h-dvh flex-col overflow-hidden' : ''}`}>
       <a href="#admin-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3">
         {t('Ir al contenido', 'Skip to content')}
       </a>
-      <aside className="admin-sidebar border-b border-current/10 p-4 md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:border-b-0 md:border-r">
+      <aside {...(configuringGame ? { inert: '' } : {})} aria-disabled={configuringGame || undefined}
+        className={`admin-sidebar border-b border-current/10 p-4 md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:border-b-0 md:border-r ${configuringGame ? 'opacity-50' : ''}`}>
         <div className="flex items-center justify-between gap-3">
           <Link to="/admin/games" aria-label={t('STAND — Administración', 'STAND — Administration')}>
             <img src={logo} alt="STAND" className="admin-brand-mark h-10 w-32 object-contain" />
@@ -100,7 +102,7 @@ function AdminContent() {
           {error && <p role="alert" className="mb-2 text-xs text-red-400">{t('No se pudo cargar la cuenta.', 'Could not load your account.')}</p>}
         </div>
       </aside>
-      <div className="min-w-0">
+      <div className={`flex min-w-0 flex-col ${configuringGame ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-dvh'}`}>
         <header className="admin-topbar flex flex-col items-start justify-between gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:px-8">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold">{pageTitle}</h1>
@@ -131,13 +133,15 @@ function AdminContent() {
             </button>
           </div>
         </header>
-        <main id="admin-content" tabIndex={-1} className="admin-content mx-auto max-w-7xl p-4 sm:p-8">
+        <main id="admin-content" tabIndex={-1} className={configuringGame
+          ? 'admin-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+          : 'admin-content mx-auto w-full max-w-7xl p-4 sm:p-8'}>
           <Routes>
             <Route path="account" element={loading
               ? <p role="status" className="mt-6">{t('Cargando cuenta…', 'Loading account…')}</p>
               : user ? <AccountSettings user={user} onSaved={updateProfile} />
                 : <p role="alert" className="mt-6">{t('No se pudo cargar la cuenta. Recarga la página para reintentar.', 'Could not load your account. Reload the page to retry.')}</p>} />
-            <Route path="games" element={<AdminGames />} />
+            <Route path="games" element={<AdminGames onConfigurationChange={setConfiguringGame} />} />
             <Route path="games/catalog" element={<Navigate to="/admin/games?create=1" replace />} />
             <Route path="prizes" element={<PrizeAdministration />} />
             <Route path="clients" element={<ClientsAdmin />} />

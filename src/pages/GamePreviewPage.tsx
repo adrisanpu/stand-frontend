@@ -7,11 +7,11 @@ import { getGameById } from '../games'
 import { DEFAULT_STACK_CONFIG } from '../games/stack/stackLogic'
 
 const DEMOS: Record<string, Record<string, unknown> | undefined> = {
-  RULET4: {
+  RULETA: {
     panels: [
-      { id: 'sun', label: 'Experiencia extra', color: '#F59E0B', count: 2 },
-      { id: 'star', label: 'Sigue jugando', color: '#7C3AED', count: 3 },
-      { id: 'spark', label: '¡Buen intento!', color: '#0EA5E9', count: 1 },
+      { id: 'red', label: 'Experiencia extra', color: '#B91C1C', count: 3 },
+      { id: 'black', label: 'Sigue jugando', color: '#111827', count: 3 },
+      { id: 'green', label: 'Premio especial', color: '#15803D', count: 1 },
     ],
   },
   T1MER: {},

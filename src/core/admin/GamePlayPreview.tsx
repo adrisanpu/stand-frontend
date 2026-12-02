@@ -1,6 +1,7 @@
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { useEffect, useRef, useState } from 'react'
 import { normalizeGameType } from '../gameTypeMap'
+import { hasOverlayGameModule } from '../gameRuntime/registry'
 import PlayableGamePreview, { previewConfigurationError, type PreviewContent } from './PlayableGamePreview'
 import ParticipantPhonePreview, { type ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
 import IconButton from '../ui/IconButton'
@@ -57,7 +58,12 @@ export default function GamePlayPreview({ gameType, settings, gameId, content, f
       }} />
     </div>}
     {error ? <p role="alert">{error}</p> : hidden ? <p role="status">{t('Prueba detenida al salir de esta pestaña. Se reiniciará al volver.', 'Preview stopped when leaving this tab. It will restart on return.')}</p>
-      : <ParticipantPhonePreview gameType={type} screen="play" language={language} {...frame}
+      : <ParticipantPhonePreview
+        gameType={type}
+        screen="play"
+        mode={hasOverlayGameModule(type) ? 'stage' : 'overlay'}
+        language={language}
+        {...frame}
         label={t('Vista en el móvil del participante', 'Participant phone view')}>
         <PlayableGamePreview key={`${type}:${gameId ?? ''}:${signature}:${reset}`} gameType={type} settings={mechanics.current.settings ?? {}}
           gameId={gameId} content={content} />
@@ -105,11 +111,20 @@ function StaticGamePlayPreview({ gameType }: { gameType: string }) {
         <button disabled className={actionClass}>{t('Siguiente', 'Next')}</button>
       </div>
     case 'T1MER':
-      return <div className="space-y-6 text-center">
-        <p className="text-sm text-textSub">{t('Jugando como', 'Playing as')} Alex</p>
-        <TimerDisplay value="00:00.0" />
-        <p className="text-sm text-textSub">{t('Detén el cronómetro lo más cerca posible de 10 segundos.', 'Stop the timer as close to 10 seconds as possible.')}</p>
-        <button type="button" disabled className={actionClass}>{t('EMPEZAR', 'START')}</button>
+      return <div
+        className="relative flex min-h-[380px] flex-col items-center justify-between overflow-hidden rounded-2xl bg-[#070a0e] bg-cover bg-center p-6 text-center text-white"
+        style={{ backgroundImage: 'linear-gradient(180deg, rgba(7,10,14,0.35), rgba(7,10,14,0.72)), url("/games/t1mer/t1mer-backdrop.webp")' }}
+      >
+        <span className="rounded-full border border-white/15 bg-black/50 px-3 py-1 text-xs font-semibold tracking-wider text-white/85">
+          {t('Objetivo: 10.000 s', 'Target: 10.000 s')}
+        </span>
+        <div className="my-4 w-full max-w-[260px] rounded-xl border-2 border-zinc-500/70 bg-zinc-950/90 px-4 py-5 shadow-2xl">
+          <TimerDisplay value="00:00.0" />
+        </div>
+        <div className="w-full space-y-3">
+          <p className="text-xs text-white/75">{t('Detén el cronómetro lo más cerca posible de 10 segundos.', 'Stop the timer as close to 10 seconds as possible.')}</p>
+          <button type="button" disabled className="w-full rounded-full bg-red-600/90 py-3 font-bold text-white disabled:opacity-100">{t('EMPEZAR', 'START')}</button>
+        </div>
       </div>
     case 'STACK':
       return <div className="space-y-4">
@@ -122,17 +137,23 @@ function StaticGamePlayPreview({ gameType }: { gameType: string }) {
         <p className="text-center text-sm text-textSub">{t('Toca para apilar', 'Tap to stack')}</p>
         <button type="button" disabled className={actionClass}>{t('COLOCAR', 'PLACE')}</button>
       </div>
-    case 'RULET4':
-      return <div className="space-y-5 text-center">
-        <h2 className="text-xl font-bold">RULET4</h2>
-        <div className="relative mx-auto h-56 w-56 rounded-full border-8 border-primary" role="img"
+    case 'RULETA':
+      return <div
+        className="relative flex min-h-[380px] flex-col items-center justify-between overflow-hidden rounded-2xl bg-[#0b2218] bg-cover bg-center p-6 text-center text-white"
+        style={{ backgroundImage: 'linear-gradient(180deg, rgba(8,18,13,0.35), rgba(8,12,10,0.75)), url("/games/ruleta/ruleta-backdrop.webp")' }}
+      >
+        <h2 className="text-xl font-bold tracking-wider">RULETA</h2>
+        <div
+          className="relative mx-auto h-52 w-52 rounded-full border-8 border-[#5a1e16] shadow-2xl"
+          role="img"
           aria-label={t('Ejemplo de ruleta', 'Sample wheel')}
-          style={{ background: 'conic-gradient(var(--color-primary) 0deg 90deg, var(--color-accent) 90deg 180deg, var(--color-primary) 180deg 270deg, var(--color-accent) 270deg)' }}>
+          style={{ background: 'conic-gradient(#B91C1C 0deg 140deg, #111827 140deg 280deg, #15803D 280deg 360deg)' }}
+        >
           <span className="absolute inset-0 flex items-center justify-center">
-            <span className="rounded-full bg-[var(--color-background)] p-5 text-2xl">▼</span>
+            <span className="h-10 w-10 rounded-full border-2 border-[#e5bc68] bg-[#dfe5ee] shadow-md" />
           </span>
         </div>
-        <button type="button" disabled className={actionClass}>{t('GIRAR', 'SPIN')}</button>
+        <button type="button" disabled className="w-full rounded-full bg-amber-400/90 py-3 font-bold text-slate-950 disabled:opacity-100">{t('GIRAR RULETA', 'SPIN THE WHEEL')}</button>
       </div>
     case 'EMPAREJA2':
       return <div className="space-y-5 text-center">

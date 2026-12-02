@@ -3,7 +3,7 @@ import { GAME_ACCESS_CAPABILITIES, resolveGameAccess } from './gameAccess'
 import { getJoinUrl } from '../lib/joinUrl'
 
 const fixedAccess = { playMode: 'mobile', joinChannel: 'web' } as const
-const supportedGames = ['EMPAREJA2', 'T1MER', 'STACK', 'BASKET', 'L3TRAS', 'RULET4', 'CUPIDO', 'SEMAFORO', 'INFOCARDS', 'IMPOSTOR']
+const supportedGames = ['EMPAREJA2', 'T1MER', 'STACK', 'BASKET', 'L3TRAS', 'RULETA', 'CUPIDO', 'SEMAFORO', 'INFOCARDS', 'IMPOSTOR']
 
 describe('game access compatibility', () => {
   it.each(supportedGames)('%s only supports mobile gameplay and Web participant access', (type) => {

@@ -45,7 +45,7 @@ async function mount() {
   const dirty = vi.fn()
   const busy = vi.fn()
   render(<GameFormSettings gameId="EVENT" onDirtyChange={dirty} onBusyChange={busy} />)
-  await screen.findByLabelText('Logo guardado')
+  await screen.findByLabelText('Subir logo')
   return { dirty, busy }
 }
 
@@ -63,71 +63,73 @@ it('loads the selected event and saves keys and expected revision, not signed UR
   expect(screen.getByTestId('qr')).toHaveTextContent('/play/EVENT')
 })
 
-it('saves the default language from registration settings and previews it', async () => {
+it('saves the default language from client settings and previews it', async () => {
   const onSectionDirtyChange = vi.fn()
-  render(<GameFormSettings gameId="EVENT" section="registration" onSectionDirtyChange={onSectionDirtyChange} />)
+  render(<GameFormSettings gameId="EVENT" section="client" onSectionDirtyChange={onSectionDirtyChange} />)
   const language = await screen.findByRole('combobox', { name: 'Idioma por defecto' })
   expect(language).toHaveValue('es')
   fireEvent.change(language, { target: { value: 'en' } })
   expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
-  expect(onSectionDirtyChange).toHaveBeenCalledWith('registration', true)
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
-  await screen.findByText('Formulario guardado y confirmado.')
+  expect(onSectionDirtyChange).toHaveBeenCalledWith('client', true)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
+  await screen.findByText('Colores de la partida guardados y confirmados.')
   expect(snapshot.formConfig.defaultLanguage).toBe('en')
 })
 
-it('saves a primary and accent palette for the event from registration settings', async () => {
-  const onFrameChange = vi.fn()
-  render(<GameFormSettings gameId="EVENT" section="registration" onFrameChange={onFrameChange} />)
-  await screen.findByLabelText('Logo guardado')
-
-  fireEvent.change(screen.getByLabelText('Color primario de la partida'), { target: { value: '#123456' } })
-  fireEvent.change(screen.getByLabelText('Color de acento de la partida'), { target: { value: '#654321' } })
-  expect(onFrameChange).toHaveBeenLastCalledWith(expect.objectContaining({
-    appearance: { themeMode: 'dark', colors: { primary: '#123456', accent: '#654321' } },
-  }))
-
-  expect(screen.queryByRole('button', { name: 'Guardar colores' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
-  await screen.findByText('Colores de la partida guardados y confirmados.')
-  expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'EVENT', form: expect.objectContaining({
-    expectedRevision: 'r1',
-    formConfig: expect.objectContaining({
-      appearance: { themeMode: 'dark', colors: { primary: '#123456', accent: '#654321' } },
-    }),
-  }) })
-})
-
-it('saves the shared logo in registration and inherits it in questionnaire preview without duplicate controls', async () => {
-  const sectionDirty = vi.fn()
-  const { rerender } = render(<GameFormSettings gameId="EVENT" section="registration" onSectionDirtyChange={sectionDirty} />)
-  await screen.findByLabelText('Logo guardado')
-  fireEvent.click(screen.getByRole('button', { name: 'Abrir biblioteca de logos' }))
-  await screen.findByRole('option', { name: 'Saved image' })
-  fireEvent.change(screen.getByLabelText('Logo guardado'), { target: { value: 'users/owner/logos/image.png' } })
-  const preview = screen.getByRole('region', { name: 'Vista previa' })
-  expect(preview.querySelector('img')).toHaveAttribute('src', 'https://image.test/signed.png')
-  expect(sectionDirty).toHaveBeenCalledWith('registration', true)
-  expect(sectionDirty).toHaveBeenCalledWith('questionnaire', true)
-  expect(api.put).not.toHaveBeenCalled()
+it('shows registration changes beside reload and clears the indicator after saving', async () => {
+  render(<GameFormSettings gameId="EVENT" section="registration" />)
+  await screen.findByRole('checkbox', { name: 'Dirección (opcional)' })
+  expect(screen.queryByText('Sin guardar')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
+  const reload = screen.getByRole('button', { name: 'Recargar formulario' })
+  expect(reload.previousElementSibling).toHaveTextContent('Sin guardar')
   fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
   await screen.findByText('Formulario guardado y confirmado.')
-  expect(api.put).toHaveBeenCalledTimes(1)
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
-    form: expect.objectContaining({ formConfig: expect.objectContaining({ logoKey: 'users/owner/logos/image.png' }) }),
-  }))
-  expect(JSON.stringify(vi.mocked(api.put).mock.calls)).not.toContain('signed.png')
+  expect(screen.queryByText('Sin guardar')).not.toBeInTheDocument()
+})
 
+it('omits event color pickers from client settings', async () => {
+  render(<GameFormSettings gameId="EVENT" section="client" />)
+  await screen.findByLabelText('Subir logo')
+  expect(screen.queryByText('Colores de la partida')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Color de acento de la partida')).not.toBeInTheDocument()
+})
+
+it('shows the selected question in the questionnaire preview', async () => {
+  snapshot.formConfig.quizMoment = 'after_registration'
+  snapshot.questions = [
+    { id: 'q1', text: 'Primera pregunta', options: [{ title: 'A1', payload: 'EVENT_q1_a' }, { title: 'B1', payload: 'EVENT_q1_b' }] },
+    { id: 'q2', text: 'Segunda pregunta', options: [{ title: 'A2', payload: 'EVENT_q2_a' }, { title: 'B2', payload: 'EVENT_q2_b' }] },
+  ]
+  render(<GameFormSettings gameId="EVENT" section="questionnaire" />)
+  const preview = await screen.findByRole('region', { name: 'Vista previa' })
+  expect(preview).toHaveTextContent('Primera pregunta')
+  fireEvent.click(screen.getByRole('button', { name: /2\.\s*Segunda pregunta/i }))
+  expect(preview).toHaveTextContent('Segunda pregunta')
+  expect(preview).not.toHaveTextContent('Primera pregunta')
+})
+
+it('retains the saved shared logo and allows removing it without a library', async () => {
+  snapshot.formConfig.logoKey = 'users/owner/logos/image.png'
+  snapshot.logoUrl = 'https://image.test/signed.png'
+  const sectionDirty = vi.fn()
+  const { rerender } = render(<GameFormSettings gameId="EVENT" section="client" onSectionDirtyChange={sectionDirty} />)
+  await screen.findByLabelText('Subir logo')
+  expect(screen.queryByRole('button', { name: 'Abrir biblioteca de logos' })).not.toBeInTheDocument()
+  expect(api.get).not.toHaveBeenCalledWith('/v1/user/media')
+  const preview = screen.getByRole('region', { name: 'Vista previa' })
+  expect(preview.querySelector('img')).toHaveAttribute('src', 'https://image.test/signed.png')
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar logo' }))
+  expect(sectionDirty).toHaveBeenCalledWith('client', true)
+  expect(api.put).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
+  await screen.findByText('Colores de la partida guardados y confirmados.')
+  expect(snapshot.formConfig.logoKey).toBeNull()
   rerender(<GameFormSettings gameId="EVENT" section="questionnaire" onSectionDirtyChange={sectionDirty} />)
-  expect(screen.queryByLabelText('Logo guardado')).not.toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Vista previa' }).querySelector('img')).toHaveAttribute('src', 'https://image.test/signed.png')
-  expect(screen.getByRole('button', { name: 'Guardar cuestionario' })).toBeDisabled()
-
-  rerender(<GameFormSettings gameId="EVENT" section="registration" onSectionDirtyChange={sectionDirty} />)
-  fireEvent.change(screen.getByLabelText('Logo guardado'), { target: { value: '' } })
+  expect(screen.queryByLabelText('Subir logo')).not.toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Vista previa' }).querySelector('img[src="https://image.test/signed.png"]')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
-  await waitFor(() => expect(snapshot.formConfig.logoKey).toBeNull())
+  expect(screen.getByRole('button', { name: 'Guardar cuestionario' })).toBeDisabled()
 })
 
 it('uploads a form logo without selecting the account logo and previews it locally before saving', async () => {
@@ -139,7 +141,7 @@ it('uploads a form logo without selecting the account logo and previews it local
     ? { ok: true, uploadUrls: [{ id: 'image', url: 'https://upload.test', fields: { key: meta.key }, meta }] } : { ok: true })
   await mount()
   fireEvent.change(screen.getByLabelText('Subir logo'), { target: { files: [file] } })
-  await waitFor(() => expect(screen.getByLabelText('Logo guardado')).toHaveValue(meta.key))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Quitar logo' })).toBeEnabled())
   expect(screen.getByRole('tabpanel', { name: 'Registro' }).querySelector('img')).toHaveAttribute('src', 'https://image.test/signed.png')
   expect(api.post).toHaveBeenCalledWith('/v1/user/media', { items: [meta] })
   expect(api.put).not.toHaveBeenCalled()
@@ -157,16 +159,23 @@ it('keeps the existing form logo on library or upload failures', async () => {
   const originalGet = vi.mocked(api.get).getMockImplementation()!
   vi.mocked(api.get).mockImplementation(path => path === '/v1/user/media'
     ? Promise.reject(new Error('Library unavailable')) : originalGet(path))
-  fireEvent.click(screen.getByRole('button', { name: 'Abrir biblioteca de logos' }))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
+  const meta = { id: 'new', key: 'users/owner/logos/new.png', kind: 'logo' as const,
+    name: 'Logo', fileName: 'logo.png', sizeBytes: 5, contentType: 'image/png' }
+  vi.mocked(api.post).mockImplementation(async path => path.includes('upload-url')
+    ? { ok: true, uploadUrls: [{ id: 'new', url: 'https://upload.test', fields: { key: meta.key }, meta }] } : { ok: true })
+  fireEvent.change(screen.getByLabelText('Subir logo'), {
+    target: { files: [new File(['image'], 'logo.png', { type: 'image/png' })] },
+  })
   expect(await screen.findByRole('alert')).toHaveTextContent('Library unavailable')
-  expect(screen.getByLabelText('Logo guardado')).toHaveValue(snapshot.formConfig.logoKey)
+  expect(screen.getByRole('button', { name: 'Quitar logo' })).toBeInTheDocument()
   expect(screen.getByRole('tabpanel', { name: 'Registro' }).querySelector('img')).toHaveAttribute('src', snapshot.logoUrl)
   fireEvent.change(screen.getByLabelText('Subir logo'), {
     target: { files: [new File([''], 'empty.png', { type: 'image/png' })] },
   })
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('entre 1 byte y 5 MB'))
   expect(api.put).not.toHaveBeenCalled()
-  expect(screen.getByLabelText('Logo guardado')).toHaveValue(snapshot.formConfig.logoKey)
+  expect(screen.getByRole('button', { name: 'Quitar logo' })).toBeInTheDocument()
 })
 
 it('previews the same two-step registration and optional fields that are saved for Play', async () => {
@@ -177,13 +186,16 @@ it('previews the same two-step registration and optional fields that are saved f
   expect(preview.queryByLabelText('Nombre completo *')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Empresa (opcional)' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Sexo (opcional)' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Teléfono' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Teléfono obligatorio' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Empresa obligatorio' }))
   expect(screen.getByRole('checkbox', { name: 'Fecha de nacimiento (opcional)' })).toBeInTheDocument()
   expect(screen.queryByRole('checkbox', { name: 'Cargo (opcional)' })).not.toBeInTheDocument()
   fireEvent.change(preview.getByLabelText('Email *'), { target: { value: 'a@example.com' } })
   fireEvent.click(preview.getByRole('button', { name: 'Continuar' }))
   expect(preview.getByLabelText('Nombre completo *')).toBeRequired()
   expect(preview.getByLabelText('Teléfono *')).toBeRequired()
-  expect(preview.getByLabelText('Empresa (opcional)')).not.toBeRequired()
+  expect(preview.getByLabelText('Empresa *')).toBeRequired()
   expect(preview.getByRole('combobox', { name: 'Sexo (opcional)' })).toHaveValue('')
   expect(preview.getByRole('option', { name: 'Masculino' })).toHaveValue('male')
   expect(preview.getByRole('option', { name: 'Femenino' })).toHaveValue('female')
@@ -191,8 +203,67 @@ it('previews the same two-step registration and optional fields that are saved f
   fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
   await screen.findByText('Formulario guardado y confirmado.')
   expect(snapshot.participantFields).toMatchObject({
-    email: { required: true }, phone: { enabled: true, required: true }, company: { enabled: true }, sex: { enabled: true },
+    email: { required: true }, phone: { enabled: true, required: true }, company: { enabled: true, required: true }, sex: { enabled: true, required: false },
   })
+  expect(snapshot.participantFields.jobTitle).toEqual({ enabled: false })
+})
+
+it('presents field cards with types, mandatory badges and independently labelled controls', async () => {
+  await mount()
+  const fields = screen.getByRole('group', { name: 'Campos de registro' })
+  expect(within(fields).queryByRole('table')).not.toBeInTheDocument()
+  const email = within(fields).getByRole('checkbox', { name: 'Email (obligatorio)' })
+  expect(email).toBeChecked()
+  expect(email).toBeDisabled()
+  expect(email.parentElement?.parentElement).toHaveTextContent('Tipo: Email')
+  expect(email.parentElement?.parentElement).toHaveTextContent('Obligatorio')
+  const address = within(fields).getByRole('checkbox', { name: 'Dirección (opcional)' })
+  expect(address.parentElement?.parentElement).toHaveTextContent('Tipo: Texto')
+  expect(within(fields).getByRole('checkbox', { name: 'Dirección obligatorio' })).toBeDisabled()
+  fireEvent.click(address)
+  expect(within(fields).getByRole('checkbox', { name: 'Dirección obligatorio' })).toBeEnabled()
+  const photo = within(fields).getByRole('checkbox', { name: 'Foto de perfil (opcional)' })
+  expect(photo.parentElement?.parentElement).toHaveTextContent('Tipo: Imagen')
+  expect(within(fields).queryByRole('checkbox', { name: 'Foto de perfil obligatorio' })).not.toBeInTheDocument()
+})
+
+it('does not confirm a save when the server does not preserve required fields', async () => {
+  const draft = formDraft(snapshot)
+  draft.participantFields.address = { enabled: true, required: true }
+  vi.mocked(api.put).mockResolvedValueOnce(structuredClone(snapshot))
+  await expect(saveGameForm('EVENT', draft, 'r1')).rejects.toThrow('Participant fields were not confirmed')
+})
+
+it('clears the required flag when an optional field is disabled', async () => {
+  await mount()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }).closest('label')!)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección obligatorio' }).closest('label')!)
+  expect(screen.getByRole('checkbox', { name: 'Dirección obligatorio' })).toBeChecked()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección' }).closest('label')!)
+  expect(screen.getByRole('checkbox', { name: 'Dirección obligatorio' })).not.toBeChecked()
+  expect(screen.getByRole('checkbox', { name: 'Dirección obligatorio' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Guardar formulario' })).toBeDisabled()
+})
+
+it('locks the mandatory phone for a club integration', async () => {
+  snapshot.loyalty = { clubName: 'Club', termsUrl: 'https://club.test/terms', privacyUrl: 'https://club.test/privacy', consentVersion: '1' }
+  snapshot.participantFields.phone = { enabled: true, required: true }
+  await mount()
+  expect(screen.getByRole('checkbox', { name: 'Teléfono' })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: 'Teléfono' })).toBeDisabled()
+  expect(screen.getByRole('checkbox', { name: 'Teléfono obligatorio' })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: 'Teléfono obligatorio' })).toBeDisabled()
+  expect(screen.getByText('El teléfono es obligatorio para la integración con el club.')).toBeInTheDocument()
+})
+
+it('locks the mandatory phone when prize email is enabled', async () => {
+  snapshot.phoneRequiredBy = 'prizeEmail'
+  snapshot.participantFields.phone = { enabled: true, required: true }
+  await mount()
+  expect(screen.getByRole('checkbox', { name: 'Teléfono' })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: 'Teléfono' })).toBeDisabled()
+  expect(screen.getByRole('checkbox', { name: 'Teléfono obligatorio' })).toBeDisabled()
+  expect(screen.getByText('El teléfono es obligatorio para enviar los premios por email.')).toBeInTheDocument()
 })
 
 it('saves the optional profile photo setting, disabled by default', async () => {
@@ -216,7 +287,7 @@ it.each(['registration', 'questionnaire'] as const)('places the %s QR above a co
   const qr = screen.getByTestId('qr')
   expect(aside).toContainElement(qr)
   expect(preview.compareDocumentPosition(qr) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-  expect(aside).toHaveClass('lg:max-h-[calc(92dvh-13rem)]', 'lg:self-start', 'lg:overflow-hidden')
+  expect(aside).toHaveClass('lg:max-h-[calc(92dvh-13rem)]', section === 'registration' ? 'lg:h-full' : 'lg:self-start', 'lg:overflow-hidden')
   expect(aside).not.toHaveClass('lg:h-[calc(92dvh-13rem)]')
   expect(preview).toHaveClass('flex-1', 'overflow-y-auto')
 })
@@ -234,7 +305,7 @@ it('keeps unsaved changes on failure and requires explicit reload before retry',
   fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
   expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
   fireEvent.click(screen.getByRole('button', { name: 'Recargar formulario' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Recargar y descartar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sí, restaurar' }))
   await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).not.toBeChecked())
 })
 
@@ -275,14 +346,16 @@ it('allows a free account to disable an existing questionnaire but not reactivat
   expect(screen.getByLabelText('Momento del cuestionario')).toBeDisabled()
 })
 
-it('enforces plan, read-only and mandatory phone constraints', async () => {
+it('enforces plan and read-only constraints', async () => {
   snapshot.gameType = 'STACK'
   await mount()
-  for (const name of ['Email', 'Nombre completo', 'Teléfono']) {
+  for (const name of ['Email', 'Nombre completo']) {
     const field = screen.getByRole('checkbox', { name: `${name} (obligatorio)` })
     expect(field).toBeChecked()
     expect(field).toBeDisabled()
   }
+  expect(screen.getByRole('checkbox', { name: 'Teléfono' })).not.toBeChecked()
+  expect(screen.getByRole('checkbox', { name: 'Teléfono obligatorio' })).toBeDisabled()
   expect(screen.queryByText(/Primer paso:/)).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Solicitar teléfono')).not.toBeInTheDocument()
   expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).not.toBeChecked()
@@ -292,7 +365,7 @@ it('enforces plan, read-only and mandatory phone constraints', async () => {
   expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).not.toBeDisabled()
   expect(screen.getByLabelText('Momento del cuestionario')).toBeDisabled()
   expect(screen.getByLabelText('Subir logo')).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Exportar respuestas' })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Exportar respuestas' })).not.toBeInTheDocument()
   cleanup()
   user.plan = 'event'
   snapshot.readOnly = true
@@ -330,12 +403,27 @@ it('adds manual questions and saves canonical question IDs explicitly', async ()
   expect(api.post).not.toHaveBeenCalled()
 })
 
+it('edits one question at a time and preserves drafts when switching or deleting', async () => {
+  await mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
+  fireEvent.change(screen.getByLabelText('Texto de la pregunta 1'), { target: { value: 'First question' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
+  expect(screen.queryByLabelText('Texto de la pregunta 1')).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Texto de la pregunta 2'), { target: { value: 'Second question' } })
+  fireEvent.click(screen.getByRole('button', { name: '1. First question' }))
+  expect(screen.getByLabelText('Texto de la pregunta 1')).toHaveValue('First question')
+  expect(screen.queryByLabelText('Texto de la pregunta 2')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar pregunta 1' }))
+  expect(screen.getByLabelText('Texto de la pregunta 1')).toHaveValue('Second question')
+  expect(screen.getByRole('button', { name: '1. Second question' })).toHaveAttribute('aria-pressed', 'true')
+})
+
 it('rejects invalid questions and malformed/unconfirmed API responses', async () => {
   expect(validateFormDraft(formDraft(snapshot))).toBeNull()
   snapshot.formConfig.quizMoment = 'prize'
   expect(validateFormDraft(formDraft(snapshot))).toContain('Añade una pregunta')
-  snapshot.questions = Array.from({ length: 6 }, (_, index) => ({ id: `q${index}`, text: 'Question', options: [] }))
-  expect(validateFormDraft(formDraft(snapshot))).toContain('5 preguntas')
+  snapshot.questions = Array.from({ length: 51 }, (_, index) => ({ id: `q${index}`, text: 'Question', options: [] }))
+  expect(validateFormDraft(formDraft(snapshot))).toContain('50 preguntas')
   vi.mocked(api.get).mockResolvedValue({ ok: true, gameId: 'EVENT' })
   await expect(getGameForm('EVENT')).rejects.toThrow('Invalid game form response')
   snapshot.questions = []
@@ -344,17 +432,37 @@ it('rejects invalid questions and malformed/unconfirmed API responses', async ()
   await expect(saveGameForm('EVENT', formDraft(snapshot), 'r1')).rejects.toThrow('Invalid game form response')
 })
 
-it('retains unchanged legacy options for presentation saves but rejects new oversized questions', async () => {
+it('retains unchanged legacy options for presentation saves', async () => {
   snapshot.locked = true
   snapshot.questions = [{ id: 'legacy-id', text: 'Legacy', options: ['A', 'B', 'C', 'D'].map(title => ({ title, payload: title })) }]
   const previous = structuredClone(snapshot.questions)
-  expect(validateFormDraft(formDraft(snapshot))).toContain('1 y 3')
+  expect(validateFormDraft(formDraft(snapshot))).toBeNull()
   expect(validateFormDraft(formDraft(snapshot), previous)).toBeNull()
   await mount()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
   await screen.findByText('Formulario guardado y confirmado.')
   expect(snapshot.questions).toEqual(previous)
+})
+
+it('configures a rating and restricts SEMAFORO to single choice', async () => {
+  await mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
+  fireEvent.change(screen.getByLabelText('Texto de la pregunta 1'), { target: { value: 'Rate us' } })
+  fireEvent.change(screen.getByLabelText('Tipo de respuesta'), { target: { value: 'rating' } })
+  expect(screen.getByLabelText('Mínimo')).toHaveValue(0)
+  expect(screen.getByLabelText('Máximo')).toHaveValue(10)
+  fireEvent.change(screen.getByLabelText('Mínimo'), { target: { value: '-5' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
+  await screen.findByText('Formulario guardado y confirmado.')
+  expect(snapshot.questions[0]).toMatchObject({ type: 'rating', min: -5, max: 10, options: [] })
+  cleanup()
+  snapshot.gameType = 'SEMAFORO'
+  snapshot.questions = [{ id: 'q1', text: 'Status', options: [{ title: 'Yes', payload: 'yes' }] }]
+  await mount()
+  const select = screen.getByLabelText('Tipo de respuesta')
+  expect(within(select).queryByRole('option', { name: 'Selección múltiple' })).not.toBeInTheDocument()
+  expect(within(select).queryByRole('option', { name: 'Puntuación' })).not.toBeInTheDocument()
 })
 
 it('registers library uploads without selecting a global logo and preserves legacy upload selection', async () => {
@@ -374,7 +482,7 @@ it('registers library uploads without selecting a global logo and preserves lega
 it('retains and saves both tab drafts with the same revision and shared appearance', async () => {
   snapshot.formConfig.appearance = { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } }
   const { rerender } = render(<GameFormSettings gameId="EVENT" section="appearance" />)
-  await screen.findByRole('combobox', { name: 'Añadir componente' })
+  await screen.findByRole('button', { name: 'Añadir Texto' })
   expect(screen.queryByLabelText('Vista previa del formulario')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Vista previa del home')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Título del registro')).not.toBeInTheDocument()
@@ -385,10 +493,10 @@ it('retains and saves both tab drafts with the same revision and shared appearan
   expect(screen.queryByRole('button', { name: 'Guardar aspecto' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Recargar formulario' })).not.toBeInTheDocument()
   expect(screen.queryByRole('tab', { name: 'Home' })).not.toBeInTheDocument()
-  expect(api.get).toHaveBeenCalledTimes(3)
+  expect(api.get).toHaveBeenCalledTimes(2)
   expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=EVENT&form=true')
   expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=EVENT&home=true')
-  expect(api.get).toHaveBeenCalledWith('/v1/user/media')
+  expect(api.get).not.toHaveBeenCalledWith('/v1/user/media')
   expect(api.put).not.toHaveBeenCalled()
   expect(api.post).not.toHaveBeenCalled()
   rerender(<GameFormSettings gameId="EVENT" section="registration" />)
@@ -406,8 +514,11 @@ it('retains and saves both tab drafts with the same revision and shared appearan
   expect(phone).toHaveAttribute('data-participant-theme', 'light')
   expect(phone.querySelector('.play-shell .play-card')).not.toBeNull()
   expect(document.documentElement.style.getPropertyValue('--color-primary')).not.toBe('#123456')
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar cuestionario' }))
-  await screen.findByText('Cuestionario guardado y confirmado.')
+  expect(screen.getByRole('button', { name: 'Guardar cuestionario' })).toBeDisabled()
+  expect(api.put).not.toHaveBeenCalled()
+  rerender(<GameFormSettings gameId="EVENT" section="registration" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
+  await screen.findByText('Formulario guardado y confirmado.')
   expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'EVENT', form: expect.objectContaining({
     expectedRevision: 'r1',
     participantFields: expect.objectContaining({ address: expect.objectContaining({ enabled: true }) }),
@@ -418,4 +529,39 @@ it('retains and saves both tab drafts with the same revision and shared appearan
   expect(screen.queryByLabelText('Título del registro')).not.toBeInTheDocument()
   expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
   expect(screen.getByRole('button', { name: 'Guardar formulario' })).toBeDisabled()
+})
+
+it('saves only client while retaining pending registration and questionnaire drafts', async () => {
+  const { rerender } = render(<GameFormSettings gameId="EVENT" section="client" />)
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Idioma por defecto' }), { target: { value: 'en' } })
+  rerender(<GameFormSettings gameId="EVENT" section="registration" />)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
+  rerender(<GameFormSettings gameId="EVENT" section="questionnaire" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
+  fireEvent.change(screen.getByLabelText('Texto de la pregunta 1'), { target: { value: 'Draft question' } })
+  rerender(<GameFormSettings gameId="EVENT" section="client" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
+  await screen.findByText('Colores de la partida guardados y confirmados.')
+  expect(snapshot.formConfig.defaultLanguage).toBe('en')
+  expect(snapshot.participantFields.address?.enabled).not.toBe(true)
+  expect(snapshot.questions).toEqual([])
+  rerender(<GameFormSettings gameId="EVENT" section="registration" />)
+  expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
+  rerender(<GameFormSettings gameId="EVENT" section="questionnaire" />)
+  expect(screen.getByLabelText('Texto de la pregunta 1')).toHaveValue('Draft question')
+})
+
+it('preserves both drafts if another session changed a different edited section during restore', async () => {
+  const { rerender } = render(<GameFormSettings gameId="EVENT" section="client" />)
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Idioma por defecto' }), { target: { value: 'en' } })
+  rerender(<GameFormSettings gameId="EVENT" section="registration" />)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
+  snapshot.formConfig.appearance = { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } }
+  snapshot.revision = 'remote'
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar formulario' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sí, restaurar' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Otra sesión modificó una sección con cambios pendientes')
+  expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
+  rerender(<GameFormSettings gameId="EVENT" section="client" />)
+  expect(screen.getByRole('combobox', { name: 'Idioma por defecto' })).toHaveValue('en')
 })

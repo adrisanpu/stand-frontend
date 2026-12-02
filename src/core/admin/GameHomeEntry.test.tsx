@@ -35,7 +35,7 @@ it('verifies owner access and identity before mounting the selected home', async
   mount()
   expect(screen.queryByText('Home: NEW')).not.toBeInTheDocument()
   expect(await screen.findByText('Home: NEW')).toBeInTheDocument()
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=NEW')
+  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=NEW&reviewVersion=2')
   fireEvent.click(screen.getByRole('button', { name: 'Volver' }))
   expect(screen.getByText('Mis partidas')).toBeInTheDocument()
 })

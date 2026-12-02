@@ -212,8 +212,7 @@ describe('STACK participant gameplay', () => {
     await waitFor(() => expect(controller.start).toHaveBeenCalledTimes(1))
     update(options, { state: 'PLAYING', score: 4 })
 
-    const languageSelector = screen.getByRole('combobox')
-    fireEvent.change(languageSelector, { target: { value: 'en' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
     expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'PLACE' })).toBeEnabled()
     expect(screen.getByText('4', { selector: 'span' })).toBeInTheDocument()
@@ -221,7 +220,7 @@ describe('STACK participant gameplay', () => {
     expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
 
-    fireEvent.change(languageSelector, { target: { value: 'es' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'es' } })
     expect(screen.getByRole('button', { name: 'Pausar' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'COLOCAR' })).toBeEnabled()
     expect(screen.getByText('4', { selector: 'span' })).toBeInTheDocument()

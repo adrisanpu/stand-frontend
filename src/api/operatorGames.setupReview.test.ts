@@ -28,7 +28,17 @@ it('keeps legacy events exempt instead of inventing progress', async () => {
 })
 
 it.each([
-  null, {}, { ...progress, version: 2 }, { ...progress, revision: '' },
+  [['appearance'], false, ['appearance']],
+  [['appearance', 'form'], false, ['appearance', 'client', 'form']],
+  [['appearance', 'configuration', 'form', 'questionnaire', 'conditions', 'prizes'], true, [...SETUP_REVIEW_SECTIONS]],
+])('maps legacy review sections without losing progress', async (confirmedSections, completed, expected) => {
+  vi.mocked(api.get).mockResolvedValue({ ok: true, game: { ...game,
+    setupReview: { ...progress, confirmedSections, completed } } })
+  expect((await getOperatorGame('NEW')).setupReview).toMatchObject({ confirmedSections: expected, completed })
+})
+
+it.each([
+  null, {}, { ...progress, version: 3 }, { ...progress, revision: '' },
   { ...progress, confirmedSections: ['unknown'] },
   { ...progress, confirmedSections: ['form', 'form'] },
   { ...progress, completed: true }, { ...progress, completed: 1 },
@@ -42,7 +52,7 @@ it('requires a server-confirmed section and new revision before confirming a sav
   vi.mocked(api.put).mockResolvedValue({ ok: true, gameId: 'NEW', setupReview: progress })
   await expect(updateSetupReview('NEW', 'appearance', true, 'r1')).resolves.toEqual(progress)
   expect(api.put).toHaveBeenCalledWith('/v1/game', {
-    gameId: 'NEW', setupReview: { section: 'appearance', confirmed: true, expectedRevision: 'r1' },
+    gameId: 'NEW', setupReview: { section: 'appearance', confirmed: true, expectedRevision: 'r1', version: 2 },
   })
 })
 
@@ -64,18 +74,18 @@ it('persists reset separately and requires completed to clear', async () => {
   vi.mocked(api.put).mockResolvedValue({ ok: true, gameId: 'NEW', setupReview: reset })
   await expect(updateSetupReview('NEW', 'appearance', false, 'r1')).resolves.toEqual(reset)
   expect(api.put).toHaveBeenLastCalledWith('/v1/game', {
-    gameId: 'NEW', setupReview: { section: 'appearance', confirmed: false, expectedRevision: 'r1' },
+    gameId: 'NEW', setupReview: { section: 'appearance', confirmed: false, expectedRevision: 'r1', version: 2 },
   })
 })
 
-it('finishes only on explicit server confirmation with all six sections', async () => {
+it('finishes only on explicit server confirmation with all seven sections', async () => {
   vi.mocked(api.put).mockResolvedValue({ ok: true, gameId: 'NEW', setupReview: progress })
   await expect(finishSetupReview('NEW', 'r1')).rejects.toThrow('not confirmed')
-  const completed = { ...progress, confirmedSections: [...SETUP_REVIEW_SECTIONS], completed: true }
+  const completed = { ...progress, version: 2, confirmedSections: [...SETUP_REVIEW_SECTIONS], completed: true }
   vi.mocked(api.put).mockResolvedValue({ ok: true, gameId: 'NEW', setupReview: completed })
   await expect(finishSetupReview('NEW', 'r1')).resolves.toEqual(completed)
   expect(api.put).toHaveBeenLastCalledWith('/v1/game', {
-    gameId: 'NEW', setupReview: { finish: true, expectedRevision: 'r1' },
+    gameId: 'NEW', setupReview: { finish: true, expectedRevision: 'r1', version: 2 },
   })
 })
 
