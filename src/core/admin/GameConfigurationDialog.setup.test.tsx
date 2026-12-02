@@ -6,6 +6,7 @@ import { api } from '../../api/api'
 import { SETUP_REVIEW_SECTIONS, type SetupReviewProgress } from '../../api/operatorGames'
 import { OperatorLanguageProvider } from '../shell/operatorLanguage'
 import GameConfigurationDialog from './GameConfigurationDialog'
+import { adminIconPaths } from './AdminIcon'
 
 vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 const user = vi.hoisted(() => ({ plan: 'event' }))
@@ -17,13 +18,14 @@ vi.mock('../shell/GameGate', () => ({
 }))
 vi.mock('./GameFormSettings', () => ({
   default: function MockGameFormSettings({ onReadyChange, onSectionDirtyChange, onSaved, section }: {
-    onReadyChange: (section: 'appearance' | 'registration' | 'questionnaire', ready: boolean) => void
-    onSectionDirtyChange: (section: 'appearance' | 'registration' | 'questionnaire', dirty: boolean) => void
-    onSaved: (section: 'appearance' | 'registration' | 'questionnaire') => void
-    section: 'appearance' | 'registration' | 'questionnaire'
+    onReadyChange: (section: 'appearance' | 'client' | 'registration' | 'questionnaire', ready: boolean) => void
+    onSectionDirtyChange: (section: 'appearance' | 'client' | 'registration' | 'questionnaire', dirty: boolean) => void
+    onSaved: (section: 'appearance' | 'client' | 'registration' | 'questionnaire') => void
+    section: 'appearance' | 'client' | 'registration' | 'questionnaire'
   }) {
     useEffect(() => {
       onReadyChange('appearance', panelState.initiallyReady)
+      onReadyChange('client', true)
       onReadyChange('registration', true)
       onReadyChange('questionnaire', true)
     }, [onReadyChange])
@@ -56,7 +58,7 @@ beforeEach(() => {
   user.plan = 'event'
   panelState.initiallyReady = true
   failWrite = false
-  progress = { version: 1, revision: 'r1', confirmedSections: [], completed: false }
+  progress = { version: 2, revision: 'r1', confirmedSections: [], completed: false }
   vi.mocked(api.get).mockImplementation(async () => ({
     ok: true, game: { gameId: 'NEW', gameName: 'Event', gameType: 'T1MER', isActive: true,
       lifecycleState: 'active', ...(progress ? { setupReview: progress } : {}) }, configuration: {}, rewardConditionsRevision: 'prizes-1',
@@ -82,25 +84,42 @@ function Destination() {
   const location = useLocation()
   return <p>{location.pathname + location.search}</p>
 }
-function mount(create = false, requireSetup = false) {
+function mount(create = false, requireSetup = false, embedded = false) {
   const close = vi.fn()
   const result = render(<MemoryRouter initialEntries={['/setup']}><Routes>
-    <Route path="/setup" element={<GameConfigurationDialog gameId={create ? undefined : 'NEW'} gameType="T1MER" requireSetup={requireSetup} onClose={close} />} />
+    <Route path="/setup" element={<GameConfigurationDialog gameId={create ? undefined : 'NEW'} gameType="T1MER" requireSetup={requireSetup} embedded={embedded} onClose={close} />} />
     <Route path="/home" element={<Destination />} />
     <Route path="/admin/games" element={<Destination />} />
   </Routes></MemoryRouter>)
   return { close, ...result }
 }
+it('confirms deletion before leaving an incomplete embedded setup', async () => {
+  const { close } = mount(false, true, true)
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
+  expect(screen.getByRole('region', { name: 'Event' })).not.toHaveAttribute('aria-modal')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Atrás' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  expect(screen.getByRole('alertdialog', { name: '¿Eliminar Event?' })).toBeInTheDocument()
+  expect(screen.getByRole('alertdialog', { name: '¿Eliminar Event?' })).toHaveClass('game-configuration')
+  expect(screen.getByRole('button', { name: 'No' })).toHaveFocus()
+  expect(close).not.toHaveBeenCalled()
+  expect(api.delete).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'No' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Atrás' })).toHaveFocus())
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
 it('unlocks valid panels in order without changing tabs and only then allows playing', async () => {
   const { close } = mount(true)
   fireEvent.click(screen.getByRole('button', { name: 'Create test event' }))
   await screen.findByRole('tab', { name: 'Home' })
   expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('id'))).toEqual([
-    'event-tab-appearance', 'event-tab-form', 'event-tab-configuration',
+    'event-tab-appearance', 'event-tab-client', 'event-tab-form', 'event-tab-configuration',
     'event-tab-questionnaire', 'event-tab-conditions', 'event-tab-prizes',
   ])
   expect(screen.getByRole('button', { name: 'Jugar' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Eliminar partida' }).closest('header')).toContainElement(screen.getByRole('button', { name: 'Jugar' }))
+  expect(screen.getByRole('button', { name: 'Cerrar configuración' }).closest('header')).toContainElement(screen.getByRole('button', { name: 'Jugar' }))
+  expect(screen.getByRole('button', { name: 'Jugar' }).querySelector('path')).toHaveAttribute('d', adminIconPaths.open)
   expect(screen.queryByText('Revisión inicial')).not.toBeInTheDocument()
   expect(screen.queryByText('Revisión inicial obligatoria')).not.toBeInTheDocument()
   expect(screen.queryByText(/Panel actual:/)).not.toBeInTheDocument()
@@ -108,16 +127,19 @@ it('unlocks valid panels in order without changing tabs and only then allows pla
   expect(screen.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(close).not.toHaveBeenCalled()
+  expect(screen.getByRole('alertdialog', { name: '¿Eliminar Event?' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'No' }))
   const unload = new Event('beforeunload', { cancelable: true })
   window.dispatchEvent(unload)
   expect(unload.defaultPrevented).toBe(true)
   expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
-  const reviewOrder = ['Home', 'Registro', 'Juego', 'Cuestionario', 'Premios', 'Sorteo']
+  const reviewOrder = ['Home', 'Client', 'Registro', 'Juego', 'Cuestionario', 'Premios', 'Sorteo']
   for (let index = 0; index < reviewOrder.length; index++) {
     expect(screen.getByRole('tab', { name: reviewOrder[index] })).toHaveAttribute('aria-selected', 'true')
     await waitFor(() => expect(progress?.confirmedSections).toHaveLength(index + 1))
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', String(index + 1))
-    expect(screen.getByRole('tab', { name: reviewOrder[index] })).toHaveAccessibleDescription('Confirmado')
+    expect(screen.getByRole('tab', { name: reviewOrder[index] })).toHaveTextContent(reviewOrder[index])
+    expect(screen.getByRole('tab', { name: reviewOrder[index] }).textContent).toBe(reviewOrder[index])
     if (reviewOrder[index + 1]) {
       expect(screen.getByRole('tab', { name: reviewOrder[index + 1] })).toBeEnabled()
       fireEvent.click(screen.getByRole('tab', { name: reviewOrder[index + 1] }))
@@ -128,48 +150,48 @@ it('unlocks valid panels in order without changing tabs and only then allows pla
   fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
   await waitFor(() => expect(close).toHaveBeenCalledWith(true))
   expect(screen.getByText('/home?gameId=NEW')).toBeInTheDocument()
-  expect(api.put).toHaveBeenCalledTimes(7)
+  expect(api.put).toHaveBeenCalledTimes(8)
   expect(progress?.completed).toBe(true)
 })
 
-it('allows keyboard navigation while showing confirmed and pending review states', async () => {
-  progress!.confirmedSections = ['appearance']
+it('allows keyboard navigation without review marks', async () => {
+  progress!.confirmedSections = ['appearance', 'client']
   mount()
   const registration = await screen.findByRole('tab', { name: 'Registro' })
-  await waitFor(() => expect(registration).toHaveAccessibleDescription('Confirmado'))
+  await waitFor(() => expect(progress?.confirmedSections).toContain('form'))
   expect(registration).toHaveAttribute('aria-selected', 'true')
-  expect(screen.getByRole('tab', { name: 'Home' })).toHaveAccessibleDescription('Confirmado')
+  expect(screen.getByRole('tab', { name: 'Home' }).textContent).toBe('Home')
   registration.focus()
   fireEvent.keyDown(registration, { key: 'ArrowRight' })
   expect(screen.getByRole('tab', { name: 'Juego' })).toHaveFocus()
 })
 
-it('localizes the review progress and panel states', async () => {
+it('localizes the review progress', async () => {
   progress!.confirmedSections = ['appearance']
   render(<MemoryRouter><OperatorLanguageProvider initialLanguage="en">
     <GameConfigurationDialog gameId="NEW" requireSetup onClose={vi.fn()} />
   </OperatorLanguageProvider></MemoryRouter>)
   await screen.findByRole('tab', { name: 'Registration' })
-  expect(screen.getByRole('tab', { name: 'Home' })).toHaveAccessibleDescription('Confirmed')
+  expect(screen.getByRole('tab', { name: 'Home' }).textContent).toBe('Home')
   expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled()
 })
 
 it('resumes the first pending panel and preserves review progress across remounts', async () => {
-  progress!.confirmedSections = ['appearance', 'configuration']
+  progress!.confirmedSections = ['appearance', 'client', 'configuration']
   const first = mount()
   await waitFor(() => expect(screen.getByRole('tab', { name: 'Registro' })).toHaveAttribute('aria-selected', 'true'))
-  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance', 'form', 'configuration']))
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance', 'client', 'form', 'configuration']))
   first.unmount()
   mount()
   await waitFor(() => expect(screen.getByRole('tab', { name: 'Cuestionario' })).toHaveAttribute('aria-selected', 'true'))
-  expect(progress?.confirmedSections).toEqual(expect.arrayContaining(['appearance', 'form', 'configuration']))
+  expect(progress?.confirmedSections).toEqual(expect.arrayContaining(['appearance', 'client', 'form', 'configuration']))
 })
 
 it('blocks closing a resumed setup while the server progress is still loading', () => {
   vi.mocked(api.get).mockImplementation(() => new Promise(() => {}))
   const { close } = mount(false, true)
-  expect(screen.getByRole('button', { name: 'Eliminar partida' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(close).not.toHaveBeenCalled()
 })
@@ -182,7 +204,7 @@ it('asks for confirmation before pausing, archiving and deleting the event', asy
   vi.mocked(api.delete)
     .mockResolvedValueOnce({ gameId: 'NEW', message: 'Game archived successfully' })
     .mockResolvedValueOnce({ gameId: 'NEW', message: 'Game permanently deleted successfully' })
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar partida' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
   const warning = screen.getByRole('alertdialog', { name: '¿Eliminar Event?' })
   expect(warning).toHaveAttribute('aria-modal', 'true')
   expect(warning).toHaveAccessibleDescription(/La partida se pausará/)
@@ -202,7 +224,7 @@ it('cancels deletion without changing the event', async () => {
   mount()
   await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
   vi.mocked(api.put).mockClear()
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar partida' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
   fireEvent.click(screen.getByRole('button', { name: 'No' }))
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Home' }).closest('[data-setup-background]')).not.toHaveAttribute('inert')
@@ -211,13 +233,25 @@ it('cancels deletion without changing the event', async () => {
   expect(screen.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
 })
 
+it('opens deletion confirmation from the backdrop and cancels with Escape', async () => {
+  const { close } = mount()
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
+  const dialog = screen.getByRole('dialog')
+  fireEvent.click(dialog.parentElement!)
+  expect(screen.getByRole('alertdialog', { name: '¿Eliminar Event?' })).toBeInTheDocument()
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(close).not.toHaveBeenCalled()
+  expect(api.delete).not.toHaveBeenCalled()
+})
+
 it('reports an uncertain deletion without pretending the event was deleted', async () => {
   const { close } = mount()
   await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
   vi.mocked(api.put).mockResolvedValueOnce({ game: { gameId: 'NEW', isActive: false, lifecycleState: 'closing' } })
   vi.mocked(api.delete).mockResolvedValueOnce({ gameId: 'NEW', message: 'Game archived successfully' })
     .mockRejectedValueOnce(new Error('Pending delivery'))
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar partida' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
   fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se confirmó el borrado')
   expect(close).not.toHaveBeenCalled()
@@ -227,18 +261,18 @@ it('reports an uncertain deletion without pretending the event was deleted', asy
 })
 
 it('invalidates an already confirmed panel on edit and confirms it after saving', async () => {
-  progress!.confirmedSections = ['appearance']
+  progress!.confirmedSections = ['appearance', 'client']
   mount()
   await waitFor(() => expect(progress?.confirmedSections).toContain('form'))
   fireEvent.click(screen.getByRole('tab', { name: /Home/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Edit panel' }))
   await waitFor(() => expect(progress?.confirmedSections).not.toContain('appearance'))
-  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
-  expect(screen.getByRole('tab', { name: 'Home' })).toHaveAccessibleDescription('Pendiente de confirmar')
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
+  expect(screen.getByRole('tab', { name: 'Home' }).textContent).toBe('Home')
   expect(screen.getByRole('tab', { name: 'Registro' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Save panel' }))
-  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance', 'form']))
-  expect(screen.getByRole('tab', { name: 'Registro' })).toBeEnabled()
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance', 'client', 'form']))
+  expect(screen.getByRole('tab', { name: 'Client' })).toBeEnabled()
 })
 
 it('blocks review on load failures and recovers failed writes by reloading server progress', async () => {
@@ -259,7 +293,7 @@ it('does not unlock the next panel until its current panel loads successfully', 
   expect(progress?.confirmedSections).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Finish panel load' }))
   await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
-  expect(screen.getByRole('tab', { name: 'Registro' })).toBeEnabled()
+  expect(screen.getByRole('tab', { name: 'Client' })).toBeEnabled()
 })
 
 it('allows confirming plan-limited panels without buying a plan or running a raffle', async () => {
@@ -267,7 +301,7 @@ it('allows confirming plan-limited panels without buying a plan or running a raf
   progress!.confirmedSections = SETUP_REVIEW_SECTIONS.filter(id => id !== 'prizes')
   mount()
   expect(await screen.findByText('Disponible en el plan Event 24h.')).toBeInTheDocument()
-  await waitFor(() => expect(progress?.confirmedSections).toHaveLength(6))
+  await waitFor(() => expect(progress?.confirmedSections).toHaveLength(7))
 })
 
 it('leaves legacy events exempt, opens in Home and allows closing normally', async () => {

@@ -95,10 +95,11 @@ export async function listClients(cursor?: string): Promise<{ clients: ClientSum
   return { clients: data.clients, nextCursor: data.nextCursor }
 }
 
-export async function searchClients(page: number, search: string): Promise<{
+export async function searchClients(page: number, search: string, gameId = ''): Promise<{
   clients: ClientSummary[]; page: number; total: number
 }> {
   const query = new URLSearchParams({ page: String(page), search })
+  if (gameId) query.set('gameId', gameId)
   const data = await api.get<{
     ok: boolean; clients: unknown; page: number; total: number; pageSize: number
   }>(`/v1/clients?${query.toString()}`)
@@ -114,14 +115,16 @@ export async function searchClients(page: number, search: string): Promise<{
   return { clients: data.clients, page: data.page, total: data.total }
 }
 
-export async function getClientHistory(clientId: string): Promise<ClientHistory> {
+export async function getClientHistory(clientId: string, gameId = ''): Promise<ClientHistory> {
   if (!/^[0-9a-f]{64}$/.test(clientId)) throw new Error('Invalid client id')
+  const query = gameId ? `?${new URLSearchParams({ gameId }).toString()}` : ''
   const data = await api.get<{ ok: boolean; client: unknown; participations: unknown }>(
-    `/v1/clients/${encodeURIComponent(clientId)}`,
+    `/v1/clients/${encodeURIComponent(clientId)}${query}`,
   )
   if (data?.ok !== true || !isClientSummary(data.client)
     || data.client.id !== clientId || !Array.isArray(data.participations)
-    || !data.participations.every(isClientParticipation)) {
+    || !data.participations.every(isClientParticipation)
+    || (gameId && data.participations.some(participation => participation.gameId !== gameId))) {
     throw new Error('Invalid client history response')
   }
   return { client: data.client, participations: data.participations }

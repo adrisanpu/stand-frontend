@@ -34,9 +34,19 @@ grouping their event participations. It requests 25 clients at a time, with
 previous/next arrows and an exact `1-25 of total` range above the list.
 The debounced filter searches names, emails and phones across the owner's
 entire client directory, ignoring case and name accents. Filtering resets to
-the first page; stale requests cannot replace newer search results.
-Participation and prize history is requested only when opening a person and
-expands directly below their row. Clicking the row again closes it; opening
+the first page; stale requests cannot replace newer search results. The event
+selector includes current and archived events and can be combined with search;
+it defaults to all events. Excel export is available on Event and higher plans
+and includes all matching clients across pages, with one sheet per event and one
+row per participation. Multiple prizes share a cell; selecting an event limits
+the workbook to that event. Columns contain client name, email, phone,
+participation date, prize name, source, condition, award date, delivery
+channel and prize state. Multiple prizes are aligned on separate lines across
+the prize columns. Selecting an event also limits history reads to that event;
+histories are fetched with bounded concurrency. A failed read prevents a partial
+download.
+Participation and prize history is requested when opening a person or exporting
+and expands directly below their row. Clicking the row again closes it; opening
 another person closes the previous detail.
 Expanded rows omit repeated contact details, show a small game logo for each
 participation and a prize thumbnail when available, and use the shared red
@@ -293,7 +303,7 @@ Configure the Home in event settings → Home: drag/resize non-overlapping compo
 
 Backend APIs used by games (e.g. validate, score, stats) are implemented in [stand-backend](https://github.com/adrisanpu/stand-backend).
 
-Appearance logo uploads use `src/api/userMedia.ts`: request a signed URL from `POST /v1/user/media?action=upload-url`, upload the raw file to that URL with `PUT` and its `Content-Type` (not multipart form data), then register and select the logo only after the upload succeeds.
+Logo, profile photo and home background uploads request a signed form from `POST /v1/user/media?action=upload-url`, submit its fields and file with multipart `POST`, and only register or select media after a successful upload. Deploy the matching backend and frontend together.
 
 ### Game mode and participant access
 

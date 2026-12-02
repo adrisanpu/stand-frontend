@@ -1,0 +1,147 @@
+# Guía de Arquitectura de Juegos Independientes (Stand CRM + Blender/Web)
+
+Esta guía define el contrato, la separación de responsabilidades y el flujo de producción de activos 2D/3D (Blender + Web ligera) para crear juegos visualmente avanzados que se integren sin fricción con el CRM de **Stand**.
+
+---
+
+## 1. Filosofía: CRM desacoplado del escenario del juego
+
+En Stand, **todos los juegos comparten la misma capa de plataforma y CRM**:
+
+| Capa | Responsable | Qué contiene |
+|---|---|---|
+| **Plataforma / CRM** (`src/core/participant/`, `src/core/gameRuntime/`) | Equipo de plataforma | Registro, verificación de email, consentimientos/Kivly, cuestionarios (`ParticipantQuiz`), código de validación del jugador, ranking/premios previos (`OverlayPreplayCard`), envío seguro de puntuación, premios nativos (`NativePrizeClaims`), notificación de premio y recuperación de sesión. |
+| **Adaptador de plataforma** (`src/games/<juego>/<juego>Adapter.ts`) | Integración | Traduce el resultado puro del motor de juego a llamadas de `publicApi`, gestiona `playerToken`, reintentos y recuperación de estado del servidor. |
+| **Escenario visual del juego** (`src/games/<juego>/*Stage.tsx` + escena 3D/2D) | Diseñador / Dev del juego | Fondo, modelo 3D/renders de Blender, animaciones, iluminación, HUD y mecánica visual. **Nunca importa `publicApi`, `playerToken` ni componentes de registro/premios.** |
+
+### Flujo de experiencia del participante (`OverlayGameHost`)
+
+1. **Fondo vivo desde el primer segundo**: el escenario del juego se monta a pantalla completa (`100dvh`) detrás de las capas comunes desde el inicio.
+2. **Capas comunes translúcidas**: registro, cuestionario y tarjeta previa de juego (código de validación, top 3 del ranking, premios disponibles y botón **Jugar**) flotan sobre un panel semitransparente (`backdrop-filter: blur(...)`) que deja ver la escena.
+3. **Transición a juego**: al pulsar **Jugar**, la capa superior desaparece con animación (instantánea si `prefers-reduced-motion: reduce`) y el jugador entra directamente al escenario para pulsar **EMPEZAR**.
+4. **Resultado y premios**: al completar el intento, el adaptador registra la puntuación en el backend y se muestra la hoja de resultado/premios, que el jugador puede **minimizar** para ver la animación final del escenario y **reabrir** en cualquier momento.
+
+---
+
+## 2. Contrato de módulo de juego (`v1.0`)
+
+Todos los juegos desacoplados implementan `StandaloneGameModule` definido en `src/core/gameRuntime/contract.ts`:
+
+```ts
+export const GAME_MODULE_CONTRACT_VERSION = '1.0' as const
+
+export type PrizeOutcome = 'pending' | 'won' | 'lost' | 'not_applicable'
+
+export type GameStagePhase =
+  | 'overlay_locked'
+  | 'ready'
+  | 'playing'
+  | 'submitting'
+  | 'finished'
+
+export interface GameStageProps<TConfig = Record<string, unknown>, TResult = unknown> {
+  contractVersion: '1.0'
+  phase: GameStagePhase
+  paused: boolean
+  reducedMotion: boolean
+  theme: GameStageTheme
+  player: GamePlayerSummary | null
+  config: TConfig
+  result: TResult | null
+  prizeOutcome: PrizeOutcome
+  submissionError?: string | null
+  onReady?: () => void
+  onStart?: () => void
+  onComplete?: (result: TResult) => void
+  onRetrySubmit?: () => void
+  onStageError?: (error: Error) => void
+}
+```
+
+### Reglas estrictas de aislamiento
+
+- Un componente `Stage` **NO** debe importar `publicApi`, `playerSession`, `JoinForm`, `ParticipantQuiz` ni `NativePrizeClaims`.
+- Un `Stage` recibe únicamente `player` con `{ displayName, profilePicUrl, validationCode }` (nunca `playerToken`, email ni teléfono).
+- Mientras `paused === true` o `phase === 'overlay_locked'`, la escena puede mostrar animación ambiental suave, pero **no debe iniciar la partida ni aceptar clics de juego**.
+- Todo módulo debe registrarse en `src/core/gameRuntime/registry.ts` (ver `src/games/t1mer/module.ts`, `src/games/ruleta/module.ts` y `src/games/index.ts`).
+
+### Módulos registrados actualmente
+
+- **`T1MER`** (`src/games/t1mer/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: true`.
+- **`RULETA`** (`src/games/ruleta/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: false` (sin ranking; premios por casilla verificados por backend).
+
+---
+
+## 3. Desenlace verificable de premios (`prizeOutcome`)
+
+Un juego **nunca** debe adivinar si el jugador ganó o perdió mirando únicamente su puntuación local. El backend emite `prizeOutcome` de forma verificable en `GET /player`:
+
+- **`won`**: el backend ha emitido al menos un premio nativo para el jugador. (En `T1MER`: bomba desactivada, luz verde, LEDs en verde).
+- **`lost`**: el evento está cerrado (`isActive = false`, `lifecycleState = 'inactive'`), la liquidación de premios de ese ciclo ha concluido (`nativeSettledCycle == closeCycle`) y no hay sorteos pendientes sin archivar. (En `T1MER`: explosión estilizada segura, luz de impacto).
+- **`pending`**: el evento sigue activo, está cerrándose o hay premios/sorteos aún por resolver. (En `T1MER`: estado de espera controlado, nunca se muestra explosión).
+- **`not_applicable`**: el juego no tiene premios configurados. (En `T1MER`: resultado neutro con el tiempo registrado).
+
+Mientras el jugador permanece en la pantalla de resultado, `NativePrizeClaims` actualiza el estado periódicamente y notifica cambios de `prizeOutcome` al escenario en tiempo real.
+
+---
+
+## 4. Flujo de trabajo Blender + Web ligera
+
+### Estructura de archivos por juego
+
+```text
+stand-frontend/
+├── assets/
+│   └── blender/
+│       └── <juego>/
+│           ├── build_<juego>_assets.py   # Script reproducible (opcional pero recomendado)
+│           ├── <juego>-device.blend      # Fuente editable en Blender (versionada)
+│           └── <juego>-backdrop.blend    # Escenario/fondo editable en Blender
+└── public/
+    └── games/
+        └── <juego>/
+            ├── <juego>-device.glb        # Modelo 3D optimizado para WebGL (Three.js)
+            └── <juego>-backdrop.webp     # Render 2D ligero del entorno
+```
+
+### Premisas para el diseñador 3D (barra libre visual, ejecución ligera)
+
+1. **Híbrido recomendado (Render + Hero 3D)**:
+   - Renderiza el entorno complejo (sala, arquitectura, luces volumétricas, sombras suaves) como fondo **WebP** estático o en capas (`1080×1920` o `720×1280` vertical móvil).
+   - Exporta solo el objeto protagonista interactivo en **glTF 2.0 binario (`.glb`)** para animarlo en tiempo real con Three.js y superponerle pantallas dinámicas (`CanvasTexture`).
+2. **Nomenclatura de nodos interactivos**:
+   - Nombra las mallas que el código necesita controlar (por ejemplo `TimerScreen` en `t1mer-device.glb` para proyectar el contador LED dinámico).
+   - Mantén el pivote centrado y escala real en metros (`Apply Scale / Rotation`).
+3. **Presupuesto de rendimiento móvil**:
+   - **GLB total por juego**: objetivo `< 1 MB`, máximo estricto `5 MB`.
+   - **Fondo WebP**: objetivo `< 200 KB`, máximo estricto `1 MB`.
+   - **Geometría**: `< 25k` triángulos para el objeto protagonista; `1–3` materiales PBR ligeros; evitar refracciones costosas o sombras dinámicas en tiempo real si se pueden hornear (*bake*).
+   - **Referencia medida en el piloto `T1MER`**:
+     - `public/games/t1mer/t1mer-device.glb`: **174.8 KB**
+     - `public/games/t1mer/t1mer-backdrop.webp`: **23.6 KB**
+     - Total activos: **198.4 KB** (muy por debajo del límite móvil).
+4. **Personalización por cliente (skins / branding)**:
+   - Lee `theme.primary`, `theme.accent` y `theme.background` para teñir luces, acentos del HUD o etiquetas del modelo sin tener que recompilar el CRM.
+   - Si un cliente necesita un modelo/fondo exclusivo, basta con pasar una ruta de variante en `config` o en el tema del evento.
+5. **Fallback y limpieza obligatorios**:
+   - Por defecto, si WebGL no está disponible (navegador antiguo, contexto perdido o entorno de test), el `Stage` debe degradar limpiamente a un fallback 2D/CSS completamente jugable.
+   - **Excepción documentada en `RULETA`**: por decisión de producto explícita, `RULETA` no ofrece fallback 2D cuando WebGL 2 falla o se pierde el contexto; muestra un mensaje claro con botón **Reintentar 3D** y preserva siempre cualquier resultado ya confirmado por el servidor (completando el flujo de premios sin atrapar al participante).
+   - Al desmontarse el componente, liberar `renderer`, geometrías, materiales y texturas (`dispose()`).
+
+---
+
+## 5. Previsualizaciones aisladas en Admin
+
+Las vistas previas del panel de administración (`src/core/admin/PlayableGamePreview.tsx`) reutilizan exactamente el mismo `Stage` del juego con un adaptador local simulado:
+- **Cero llamadas a `publicApi`** y cero emisión de premios reales.
+- En `T1MER`, la previsualización permite probar el cronómetro completo y alternar entre los 4 estados de `prizeOutcome` (`pending`, `won`, `lost`, `not_applicable`) para revisar las animaciones.
+- En `RULETA`, la previsualización reutiliza `RuletaStage` con `createLocalRuletaPreviewAdapter`, simula giros repetidos, stock restante por premio enlazado, estado sin premios (`NoPrizesAvailable`), reinicio de stock y los 4 estados de `prizeOutcome`.
+
+---
+
+## 6. Accesibilidad y licencias
+
+- **Movimiento reducido**: respeta siempre `reducedMotion` (`prefers-reduced-motion: reduce`), sustituyendo animaciones bruscas o sacudidas por transiciones suaves o instantáneas.
+- **Semántica y lectura**: mantén controles accesibles (`button`, `role="timer"`, contraste suficiente en el HUD) aunque el objeto principal se renderice en WebGL.
+- **Licencias de activos**: todos los modelos `.blend`, texturas y sonidos deben ser originales o de licencia libre comercial verificada (CC0 / MIT / creación propia), o bien contar con autorización expresa y documentada del titular. No incluir marcas registradas ni material con derechos de autor sin licencia documentada.
+  - **`public/games/ruleta/ruleta-backdrop.webp`** (1080×1920, 88.8 KB): fondo editorial de tapete verde derivado de fotografía de referencia aportada y autorizada expresamente por el titular del proyecto; la ruleta 3D (`src/games/ruleta/ruletaScene.ts`) es geometría procedural original en Three.js.

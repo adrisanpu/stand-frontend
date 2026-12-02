@@ -170,11 +170,11 @@ export default function L3trasGameConfig({ gameId, settings, settingsLoaded, onC
               <button
                 type="button"
                 aria-label={t('Información sobre palabra objetivo', 'Information about the target word')}
-                className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-white/25 text-[10px] font-semibold text-gray-300/90"
+                className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-current/25 text-[10px] font-semibold text-textSub"
               >
                 i
               </button>
-              <span className="pointer-events-none absolute left-1/2 top-0 z-20 hidden w-64 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg border border-white/15 bg-[rgba(17,24,39,0.98)] p-2 text-xs text-gray-200 shadow-lg group-hover:block">
+              <span className="pointer-events-none absolute left-1/2 top-0 z-20 hidden w-64 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg border border-current/15 bg-surface p-2 text-xs text-textMain shadow-lg group-hover:block group-focus-within:block">
                 {t('Solo letras A-Z; se guardan en mayúsculas.', 'Letters A-Z only; saved in uppercase.')}
               </span>
             </span>
@@ -198,11 +198,11 @@ export default function L3trasGameConfig({ gameId, settings, settingsLoaded, onC
               <button
                 type="button"
                 aria-label={t('Información sobre tiempo de validación', 'Information about the validation time')}
-                className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-white/25 text-[10px] font-semibold text-gray-300/90"
+                className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-current/25 text-[10px] font-semibold text-textSub"
               >
                 i
               </button>
-              <span className="pointer-events-none absolute left-1/2 top-0 z-20 hidden w-72 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg border border-white/15 bg-[rgba(17,24,39,0.98)] p-2 text-xs text-gray-200 shadow-lg group-hover:block">
+              <span className="pointer-events-none absolute left-1/2 top-0 z-20 hidden w-72 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg border border-current/15 bg-surface p-2 text-xs text-textMain shadow-lg group-hover:block group-focus-within:block">
                 {t(`Cuenta desde el primer código válido. Por defecto 60 s; entre ${MIN_VALIDATION_TIME_LIMIT_SECONDS} y ${MAX_VALIDATION_TIME_LIMIT_SECONDS} s. Si se agota, el grupo vuelve a empezar.`, `Starts with the first valid code. Default is 60 s; between ${MIN_VALIDATION_TIME_LIMIT_SECONDS} and ${MAX_VALIDATION_TIME_LIMIT_SECONDS} s. If time runs out, the group starts over.`)}
               </span>
             </span>

@@ -172,7 +172,8 @@ function AppContent({ initialGame, onReturnToAdmin }: AppShellProps) {
     <div lang={language} className="relative bg-club text-textMain font-sans h-dvh w-full flex flex-col overflow-hidden">
       <main className="flex-1 min-h-0 min-w-0">
         {ready && gameId && gameName ? <HomeCanvas composition={current.homeCanvas[orientation]} orientation={orientation}
-          gameId={gameId} gameName={gameName} logoSrc={logo} backgroundUrl={current.homeBackgroundUrls[orientation]} fit stretch
+          gameId={gameId} gameName={gameName} logoSrc={logo} backgroundUrl={current.homeBackgroundUrls[orientation]}
+          defaultBackgroundUrl={gameDefinition?.assets?.backgroundImage} fit stretch
           players={<Players gameName={gameName} gameId={gameId} gameType={gameType ?? undefined}
             compact countersOnly={gameDefinition?.id === 'EMPAREJA2'} />}
           ranking={showRanking ? <Ranking gameId={gameId} gameType={gameType ?? undefined} compact

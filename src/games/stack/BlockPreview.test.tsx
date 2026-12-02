@@ -9,7 +9,7 @@ const { renderer } = vi.hoisted(() => ({
 vi.mock('three', async (original) => ({ ...await original<typeof import('three')>(), WebGLRenderer: vi.fn(() => renderer) }))
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as WebGL2RenderingContext)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as never)
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 it('renders one static block per selected skin and disposes resources when changing', async () => {
@@ -34,7 +34,7 @@ it('shows explicit failure and a retry instead of a wrong-skin fallback', async 
   vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null)
   render(<BlockPreview skin="pizza" />)
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo mostrar la vista previa 3D.')
-  vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({} as WebGL2RenderingContext)
+  vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({} as never)
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
   await waitFor(() => expect(renderer.render).toHaveBeenCalledTimes(1))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()

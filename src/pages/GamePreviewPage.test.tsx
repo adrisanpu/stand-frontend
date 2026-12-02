@@ -27,7 +27,7 @@ it('resolves BASKET through the real canonical game registry', () => {
   })
 })
 
-it.each(['RULET4', 'T1MER', 'STACK', 'BASKET', 'L3TRAS', 'INFOCARDS', 'EMPAREJA2', 'CUPIDO', 'SEMAFORO'])(
+it.each(['RULETA', 'T1MER', 'STACK', 'BASKET', 'L3TRAS', 'INFOCARDS', 'EMPAREJA2', 'CUPIDO', 'SEMAFORO'])(
   'makes the %s preview available on a public route',
   (gameType) => {
     render(

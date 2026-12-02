@@ -35,6 +35,7 @@ beforeEach(() => {
   vi.mocked(api.get).mockImplementation(async url => structuredClone(
     url === '/v1/prizes/catalog' ? { ok: true, catalog: [], revision: 1 }
       : url === '/v1/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 }
+      : url === '/v1/user/media' ? { ok: true, logo: { items: [], selectedId: null, selected: null } }
       : url.startsWith('/v1/game/stack/prizes') ? prizes
       : url.endsWith('&home=true') ? {
         ok: true, gameId: 'SELECTED', gameType: 'STACK', readOnly: false, homeRevision: 'home-r1',
@@ -56,11 +57,25 @@ beforeEach(() => {
   })
 })
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals() })
-function mount() {
+function mount(embedded = false) {
   const onClose = vi.fn()
-  render(<MemoryRouter><GameConfigurationDialog gameId="SELECTED" initialSection="configuration" onClose={onClose} /></MemoryRouter>)
+  render(<MemoryRouter><GameConfigurationDialog gameId="SELECTED" initialSection="configuration" embedded={embedded} onClose={onClose} /></MemoryRouter>)
   return onClose
 }
+
+it('asks before discarding unsaved changes when returning from the embedded editor', async () => {
+  const close = mount(true)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Dirección (opcional)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  expect(screen.getByRole('alertdialog', { name: 'Descartar cambios' })).toBeInTheDocument()
+  expect(close).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+  expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar y cerrar' }))
+  expect(close).toHaveBeenCalledOnce()
+})
 
 it('keeps the settings navigation sticky and shows only the current panel actions at its right', async () => {
   mount()
@@ -74,10 +89,11 @@ it('keeps the settings navigation sticky and shows only the current panel action
   expect(screen.queryByRole('button', { name: 'Guardar lienzo' })).not.toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('tab', { name: 'Home' })).toBeEnabled())
   fireEvent.click(screen.getByRole('tab', { name: 'Home' }))
-  for (const name of ['Recargar lienzo', 'Descargar snapshot del lienzo', 'Guardar lienzo']) {
+  for (const name of ['Recargar lienzo', 'Guardar lienzo']) {
     expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument()
     expect(within(screen.getByRole('tabpanel', { name: 'Home' })).queryByRole('button', { name })).not.toBeInTheDocument()
   }
+  expect(within(screen.getByRole('tabpanel', { name: 'Home' })).getByRole('button', { name: 'Descargar snapshot del lienzo' })).toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'Guardar lienzo' })).toBeDisabled()
   expect(within(toolbar).queryByText('Sin guardar')).not.toBeInTheDocument()
   fireEvent.click(await screen.findByRole('button', { name: 'Mover Logo / nombre' }))
@@ -90,19 +106,23 @@ it('keeps the settings navigation sticky and shows only the current panel action
   fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
   expect(within(toolbar).getByRole('button', { name: 'Recargar formulario' })).toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'Guardar formulario' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
+  expect(within(toolbar).getByRole('button', { name: 'Recargar formulario' }).previousElementSibling).toHaveTextContent('Sin guardar')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
+  expect(within(toolbar).queryByText('Sin guardar')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Guardar lienzo' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Cuestionario' }))
-  expect(within(toolbar).getByRole('button', { name: 'Exportar respuestas' })).toBeInTheDocument()
+  expect(within(toolbar).queryByRole('button', { name: 'Exportar respuestas' })).not.toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'Guardar cuestionario' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
-  expect(await within(toolbar).findByRole('button', { name: 'Guardar condiciones' })).toBeInTheDocument()
+  expect(await within(toolbar).findByRole('button', { name: 'Guardar premios' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Exportar respuestas' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Home' }))
   expect(within(toolbar).getByRole('button', { name: 'Guardar lienzo' })).toBeEnabled()
-  expect(screen.queryByRole('button', { name: 'Guardar condiciones' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Guardar premios' })).not.toBeInTheDocument()
 })
 
-it.each(['STACK', 'BASKET', 'T1MER', 'EMPAREJA2', 'RULET4', 'L3TRAS', 'IMPOSTOR', 'SEMAFORO', 'INFOCARDS'])(
+it.each(['STACK', 'BASKET', 'T1MER', 'EMPAREJA2', 'RULETA', 'L3TRAS', 'IMPOSTOR', 'SEMAFORO', 'INFOCARDS'])(
   'uses shared responsive configuration and preview columns for %s', async gameType => {
     snapshot.game.gameType = gameType
     snapshot.game.type = {}
@@ -145,15 +165,16 @@ it('keeps form drafts across sections and guards closing until discard is explic
   expect(screen.queryByRole('button', { name: 'Guardar aspecto' })).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Vista previa del formulario')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
-  fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
+  fireEvent.click(await screen.findByRole('tab', { name: 'Client' }))
   expect(screen.getByLabelText('Color primario de la partida')).toBeInTheDocument()
   expect(screen.getByLabelText('Color de acento de la partida')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
   expect(screen.queryByLabelText('Título del registro')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Descripción del registro')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
   expect(screen.queryByLabelText('Título del cuestionario')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Momento del cuestionario')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Color primario de la partida')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Cuestionario' }))
   expect(screen.getByRole('tabpanel', { name: 'Cuestionario' })).toBeVisible()
   expect(screen.queryByLabelText('Título del registro')).not.toBeInTheDocument()
@@ -204,7 +225,7 @@ it.each(['STACK', 'T1MER'])('shows the add-rule guidance beside the event valida
   expect(qr).toHaveAttribute('data-qr-value', url)
   const addRule = await screen.findByRole('button', { name: 'Añadir regla' })
   if (gameType === 'T1MER') {
-    const save = within(screen.getByRole('group', { name: 'Acciones de configuración' })).getByRole('button', { name: 'Guardar' })
+    const save = within(screen.getByRole('group', { name: 'Acciones de configuración' })).getByRole('button', { name: 'Guardar premios' })
     expect(save).toHaveTextContent('')
     expect(save.querySelector('svg')).toBeInTheDocument()
   }
@@ -276,19 +297,117 @@ it('saves only mechanics, verifies persistence and leaves conditions and registr
   } } })
 })
 
+it('previews assigned prizes and unsaved delivery channels without awarding or saving', async () => {
+  prizes.program.catalog.push(
+    { id: 'cake', source: 'stand', name: 'Tarta', imageUrl: 'https://example.test/cake.png', stockTotal: 5 },
+    { id: 'club', source: 'kivly', name: 'Club', rewardId: 'club', locationId: 'loc', stockTotal: null },
+    { id: 'unused', source: 'stand', name: 'No asignado', stockTotal: 1 },
+  )
+  prizes.program.rules[0].groups[0].allocations.push(
+    { prizeId: 'cake', quantity: 1 }, { prizeId: 'club', quantity: 1 })
+  mount()
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  const preview = await screen.findByRole('complementary', { name: 'Vista previa de entrega' })
+  const selector = await within(preview).findByLabelText('Premio')
+  expect(within(selector).queryByRole('option', { name: 'No asignado' })).not.toBeInTheDocument()
+  expect(within(preview).getByRole('heading', { name: 'Pizza' })).toBeInTheDocument()
+  fireEvent.change(selector, { target: { value: 'stand:cake' } })
+  expect(preview.querySelector('img[src="https://example.test/cake.png"]')).toBeInTheDocument()
+  fireEvent.change(selector, { target: { value: 'kivly:club' } })
+  expect(within(preview).getByText(/vista previa de premios Kivly no está disponible/)).toBeInTheDocument()
+  fireEvent.change(selector, { target: { value: 'stand:cake' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /pantalla del juego/ }))
+  expect(within(preview).getByText(/Te enviamos el QR de tu premio por email/)).toBeInTheDocument()
+  fireEvent.click(within(preview).getByRole('tab', { name: 'Email' }))
+  expect(await within(preview).findByText('Tu premio te espera')).toBeInTheDocument()
+  expect(within(preview).getByText(/Ejemplo de QR/)).toBeInTheDocument()
+  expect(api.put).not.toHaveBeenCalled()
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('saves conditions before channels and reconciles an unconfirmed channel write without resaving conditions', async () => {
+  const originalPut = vi.mocked(api.put).getMockImplementation()!
+  let channelAttempts = 0
+  vi.mocked(api.put).mockImplementation(async (url, body) => {
+    if (url === '/v1/game' && typeof body === 'object' && body !== null && 'prizeNotification' in body) {
+      channelAttempts += 1
+      if (channelAttempts === 1) throw new Error('network')
+      return { ok: true, game: { gameId: 'SELECTED', prizeNotification: body.prizeNotification } }
+    }
+    return originalPut(url, body)
+  })
+  mount()
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
+  expect(await screen.findByText(/Las condiciones se guardaron, pero no se pudo confirmar/)).toBeInTheDocument()
+  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v1/game/stack/prizes', '/v1/game'])
+  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Comprobar canales' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeEnabled())
+  expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
+  expect(await screen.findByText('Premios guardados.')).toBeInTheDocument()
+  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v1/game/stack/prizes', '/v1/game', '/v1/game'])
+})
+
+it('does not send changed channels when conditions cannot be confirmed', async () => {
+  vi.mocked(api.put).mockRejectedValue(new Error('network'))
+  mount()
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
+  expect(await screen.findByText(/Los canales no se han enviado/)).toBeInTheDocument()
+  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v1/game/stack/prizes'])
+  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
+  expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
+})
+
+it('uses the account-selected logo in the email example', async () => {
+  const originalGet = vi.mocked(api.get).getMockImplementation()!
+  const logo = { id: 'selected', kind: 'logo', contentType: 'image/png', url: 'https://example.test/account-logo.png' }
+  vi.mocked(api.get).mockImplementation(async url => url === '/v1/user/media'
+    ? { ok: true, logo: { selectedId: 'selected', selected: logo, items: [logo] } }
+    : originalGet(url))
+  mount()
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  const preview = screen.getByRole('complementary', { name: 'Vista previa de entrega' })
+  fireEvent.click(within(preview).getByRole('tab', { name: 'Email' }))
+  expect(await within(preview).findByRole('img', { name: 'Logo' })).toHaveAttribute('src', logo.url)
+})
+
+it('warns before discarding channel changes', async () => {
+  const close = mount(true)
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  expect(screen.getByRole('alertdialog', { name: 'Descartar cambios' })).toBeInTheDocument()
+  expect(close).not.toHaveBeenCalled()
+  expect(api.put).not.toHaveBeenCalled()
+})
+
 it('saves rules only with the server revision and refreshes the revision for subsequent edits', async () => {
   mount()
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await screen.findByText(/Condiciones guardadas/)
   expect(api.put).toHaveBeenCalledWith('/v1/game/stack/prizes', {
     gameId: 'SELECTED', action: 'rules', expectedRevision: 'original-revision',
     rules: [expect.objectContaining({ id: expect.any(String), groups: [{ allocations: [{ prizeId: 'pizza', quantity: 2 }] }] })],
   })
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '3' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2))
   expect(vi.mocked(api.put).mock.calls[1][1]).toMatchObject({ expectedRevision: 'new-revision' })
 })
@@ -304,9 +423,9 @@ it('syncs an edited sub-stock through the event catalog without rewriting unchan
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   expect(screen.getByLabelText('Substock Pizza')).toHaveValue('100')
   fireEvent.change(screen.getByLabelText('Substock Pizza'), { target: { value: 'x' } })
-  expect(screen.getByRole('button', { name: 'Guardar condiciones' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
   fireEvent.change(screen.getByLabelText('Substock Pizza'), { target: { value: '40' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await screen.findByText(/Condiciones guardadas/)
   expect(api.put).toHaveBeenCalledTimes(1)
   expect(vi.mocked(api.put).mock.calls[0][1]).toMatchObject({
@@ -325,7 +444,7 @@ it.each(['inactive', 'closing'] as const)('makes %s events entirely read only', 
   expect(screen.getByLabelText('Cantidad de Pizza · 1.1')).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Añadir regla' })).toBeDisabled()
   expect(screen.queryByRole('button', { name: 'Guardar configuración' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Guardar condiciones' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Guardar premios' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Sorteo' }))
   expect(screen.queryByRole('button', { name: 'Ejecutar sorteo' })).not.toBeInTheDocument()
   expect(api.put).not.toHaveBeenCalled()
@@ -342,7 +461,7 @@ it('warns before discarding drafts and prevents closing during writes', async ()
   expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   expect(onClose).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
   expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
@@ -363,6 +482,26 @@ it('does not announce success when persistence or responses cannot be confirmed'
   expect(screen.getByRole('button', { name: 'Guardar configuración' })).toBeDisabled()
 })
 
+it('restores game settings without discarding registration drafts, even after a failed reload', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(api.put).mockResolvedValue({ ok: false })
+  mount()
+  fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Dirección (opcional)' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Juego' }))
+  fireEvent.change(screen.getByLabelText('Velocidad inicial'), { target: { value: '3' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar')
+  vi.mocked(api.get).mockRejectedValueOnce(new Error('Offline'))
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar configuración' }))
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('No se pudo restaurar'))
+  expect(screen.getByLabelText('Velocidad inicial')).toHaveValue(3)
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar configuración' }))
+  await screen.findByText('Se ha restaurado la configuración guardada.')
+  fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
+  expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
+})
+
 it('shows load failures, rejects mismatched identity and allows retry', async () => {
   vi.mocked(api.get).mockResolvedValueOnce({ ...snapshot, game: { ...snapshot.game, gameId: 'OTHER' } })
   mount()
@@ -378,9 +517,9 @@ it('rejects a stale conditions response and requires reload before retry', async
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Recarga las condiciones')
-  expect(screen.getByRole('button', { name: 'Guardar condiciones' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
+  expect(await screen.findByText(/Recarga las condiciones antes de reintentar/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
   expect(screen.queryByText(/Condiciones guardadas/)).not.toBeInTheDocument()
 })
 
@@ -406,13 +545,19 @@ it('assigns catalog prizes and ranking conditions together for a new T1MER event
   expect(screen.queryByRole('button', { name: 'Guardar configuración' })).not.toBeInTheDocument()
   expect(screen.queryByLabelText(/^email$/i)).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Premio de la regla 1'), { target: { value: 'medal' } })
+  expect(await within(screen.getByRole('complementary', { name: 'Vista previa de entrega' }))
+    .findByRole('option', { name: 'Medal' })).toBeInTheDocument()
   fireEvent.change(top, { target: { value: '7' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await screen.findByText('Guardado.')
   expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
     gameId: 'SELECTED', preserveRewardConditions: false,
     prizeCatalog: expect.objectContaining({ ranking: expect.objectContaining({ sharedPrizeId: 'medal', topX: 7 }) }),
   }))
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar regla 1' }))
+  await waitFor(() => expect(within(screen.getByRole('complementary', { name: 'Vista previa de entrega' }))
+    .getByText(/Asigna un premio a una condición/)).toBeInTheDocument())
+  expect(api.put).toHaveBeenCalledTimes(1)
 })
 
 it('offers only native-compatible conditions and cannot add rules without catalog prizes', async () => {
@@ -421,7 +566,7 @@ it('offers only native-compatible conditions and cannot add rules without catalo
   mount()
   fireEvent.click(await screen.findByRole('tab', { name: 'Premios' }))
   expect(await screen.findByText('Añade premios en Administración > Premios antes de asignarlos a esta partida.')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Guardar condiciones' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Añadir regla' })).toBeDisabled()
   expect(screen.queryByText('consiga una puntuación')).not.toBeInTheDocument()
 })

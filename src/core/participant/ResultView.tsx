@@ -16,7 +16,7 @@ const PRIZE_LABEL: Record<string, string> = {
   raffle: 'Premio del sorteo',
 }
 
-// ponytail: 30s poll is enough while players sit on result; move to push/WebSocket if concurrent result viewers spike.
+// 30s poll is enough while players sit on result; move to push/WebSocket if concurrent result viewers spike.
 const POLL_MS = 30000
 
 /** Keep the first pending token per kind so the QR image stays stable across polls. */

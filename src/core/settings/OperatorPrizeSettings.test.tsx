@@ -162,7 +162,7 @@ it.each([
   ['EMPAREJA2', false, 'event', ['valide su participación', 'gane un sorteo']],
   ['T1MER', true, 'event', ['esté en el top del ranking', 'gane un sorteo']],
   ['L3TRAS', false, 'free', ['valide su participación']],
-  ['RULET4', false, 'event', ['gane un sorteo']],
+  ['RULETA', false, 'event', ['gane un sorteo']],
   ['INFOCARDS', false, 'event', ['gane un sorteo']],
   ['IMPOSTOR', false, 'event', ['gane un sorteo']],
 ] as const)('shows Stack-style native rules compatible with %s and %s on %s', async (id, showRanking, plan, conditions) => {

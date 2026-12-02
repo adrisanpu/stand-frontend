@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { getClientHistory, searchClients } from '../../api/clients'
+import { listOperatorGames } from '../../api/operatorGames'
+import { buildClientWorkbook, loadClientExport } from './clientExport'
 import { OperatorLanguageProvider } from '../shell/operatorLanguage'
 import ClientsAdmin from './ClientsAdmin'
 
@@ -8,6 +10,10 @@ vi.mock('../../api/clients', () => ({
   getClientHistory: vi.fn(),
   searchClients: vi.fn(),
 }))
+vi.mock('../../api/operatorGames', () => ({ listOperatorGames: vi.fn() }))
+const user = vi.hoisted(() => ({ plan: 'event' }))
+vi.mock('../../auth/useCurrentUser', () => ({ useCurrentUser: () => user }))
+vi.mock('./clientExport', () => ({ loadClientExport: vi.fn(), buildClientWorkbook: vi.fn() }))
 
 const client = {
   id: 'b'.repeat(64), name: 'Ana', email: 'ana@example.com',
@@ -16,6 +22,10 @@ const client = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  user.plan = 'event'
+  vi.mocked(listOperatorGames).mockImplementation(async archived => archived
+    ? [{ gameId: 'OLD', gameName: 'Feria', gameType: 'STACK', archivedAt: '2026-01-01T00:00:00Z' }]
+    : [{ gameId: 'ABC123', gameName: 'Feria', gameType: 'STACK' }])
   vi.mocked(searchClients).mockResolvedValue({ clients: [client], page: 1, total: 1 })
   vi.mocked(getClientHistory).mockResolvedValue({
     client,
@@ -121,4 +131,62 @@ it('navigates pages with arrows and filters all clients without fetching history
   expect(searchClients).toHaveBeenLastCalledWith(1, 'Bea')
   expect(screen.getByText('1-1 de 1')).toBeInTheDocument()
   expect(getClientHistory).not.toHaveBeenCalled()
+})
+
+it('filters by an archived event and restores all events', async () => {
+  render(<OperatorLanguageProvider><ClientsAdmin /></OperatorLanguageProvider>)
+  await screen.findByRole('option', { name: 'Feria (OLD) — Archivada' })
+  const filter = screen.getByRole('combobox', { name: 'Filtrar por partida' })
+  expect(filter).toHaveValue('')
+  fireEvent.change(filter, { target: { value: 'OLD' } })
+  await waitFor(() => expect(searchClients).toHaveBeenLastCalledWith(1, '', 'OLD'))
+  await screen.findByRole('radio', { name: 'Ver historial de Ana' })
+  fireEvent.change(filter, { target: { value: '' } })
+  await waitFor(() => expect(searchClients).toHaveBeenLastCalledWith(1, ''))
+  await screen.findByRole('radio', { name: 'Ver historial de Ana' })
+})
+
+it('gates export on plan and reports export failures', async () => {
+  user.plan = 'free'
+  const { unmount } = render(<OperatorLanguageProvider><ClientsAdmin /></OperatorLanguageProvider>)
+  await screen.findByRole('radio', { name: 'Ver historial de Ana' })
+  expect(screen.getByRole('button', { name: 'Exportar Excel' })).toBeDisabled()
+  unmount()
+
+  user.plan = 'event'
+  vi.mocked(loadClientExport).mockRejectedValue(new Error('offline'))
+  render(<OperatorLanguageProvider><ClientsAdmin /></OperatorLanguageProvider>)
+  await screen.findByRole('radio', { name: 'Ver historial de Ana' })
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo exportar el Excel')
+  expect(loadClientExport).toHaveBeenCalledWith('', '')
+  expect(buildClientWorkbook).not.toHaveBeenCalled()
+})
+
+it('exports the selected event with the active search', async () => {
+  const createUrl = vi.fn(() => 'blob:clients')
+  const revokeUrl = vi.fn()
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = createUrl
+    static revokeObjectURL = revokeUrl
+  })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  vi.mocked(loadClientExport).mockResolvedValue([])
+  vi.mocked(buildClientWorkbook).mockResolvedValue(new Uint8Array([1, 2]))
+  try {
+    render(<OperatorLanguageProvider><ClientsAdmin /></OperatorLanguageProvider>)
+    await screen.findByRole('option', { name: 'Feria (OLD) — Archivada' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filtrar por partida' }), { target: { value: 'OLD' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filtrar clientes' }), { target: { value: 'Ana' } })
+    await waitFor(() => expect(searchClients).toHaveBeenLastCalledWith(1, 'Ana', 'OLD'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Exportar Excel' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    await waitFor(() => expect(click).toHaveBeenCalledOnce())
+    expect(loadClientExport).toHaveBeenCalledWith('Ana', 'OLD')
+    expect(buildClientWorkbook).toHaveBeenCalledWith([], 'OLD')
+    expect(revokeUrl).toHaveBeenCalledWith('blob:clients')
+  } finally {
+    click.mockRestore()
+    vi.unstubAllGlobals()
+  }
 })

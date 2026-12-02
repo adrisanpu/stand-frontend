@@ -535,6 +535,76 @@ html.light-mode .admin-shell button[class~="bg-primary/20"]:hover:not(:disabled)
   color: #765307;
 }
 
+html.dark-mode .admin-dialog.game-configuration,
+html.dark-mode .game-configuration .game-gate {
+  --color-background: #181715;
+  --color-surface: #24221F;
+  --color-text-main: #FAF8F4;
+  --color-text-sub: #C7C2B9;
+  --color-accent: #FFB765;
+  --color-accent-rgb: 255,183,101;
+  color-scheme: dark;
+  background: var(--color-surface);
+  color: var(--color-text-main);
+}
+
+html.dark-mode .admin-dialog.game-configuration :is(
+  input:not([type]), input[type="text"], input[type="number"], input[type="email"],
+  input[type="password"], input[type="search"], input[type="tel"], input[type="url"],
+  textarea, select
+):not(.participant-preview *):not(.home-canvas-frame *) {
+  border-color: #5B564F;
+  background-color: #181715;
+  color: var(--color-text-main);
+}
+
+html.dark-mode .admin-dialog.game-configuration :is(.text-gray-300, .text-gray-400, .text-gray-500, .text-gray-600):not(.participant-preview *):not(.home-canvas-frame *) {
+  color: var(--color-text-sub);
+}
+
+html.dark-mode .admin-dialog.game-configuration :is(.text-red-200, .text-red-300, .text-red-400, .text-red-500):not(.participant-preview *):not(.home-canvas-frame *) {
+  color: #FCA5A5;
+}
+
+html.dark-mode .admin-dialog.game-configuration :is(.text-green-300, .text-green-400, .text-green-500):not(.participant-preview *):not(.home-canvas-frame *) {
+  color: #86EFAC;
+}
+
+html.dark-mode .admin-dialog.game-configuration :is(.text-amber-300, .text-amber-400, .text-yellow-300):not(.participant-preview *):not(.home-canvas-frame *) {
+  color: #FCD34D;
+}
+
+html.dark-mode .game-configuration :where([class~="border-current/10"]):not(.participant-preview *):not(.home-canvas-frame *) {
+  border-color: rgba(250, 248, 244, 0.12);
+}
+
+html.dark-mode .game-configuration :where([class~="border-current/15"]):not(.participant-preview *):not(.home-canvas-frame *) {
+  border-color: rgba(250, 248, 244, 0.17);
+}
+
+html.dark-mode .game-configuration :where([class~="border-current/20"]):not(.participant-preview *):not(.home-canvas-frame *) {
+  border-color: rgba(250, 248, 244, 0.22);
+}
+
+html.dark-mode .game-configuration :where([class~="border-current/25"]):not(.participant-preview *):not(.home-canvas-frame *) {
+  border-color: rgba(250, 248, 244, 0.28);
+}
+
+html.light-mode .game-configuration :is(
+  [class~="border-white/10"], [class~="border-white/15"], [class~="border-white/20"]
+):not(.participant-preview *):not(.home-canvas-frame *) {
+  border-color: #DEDBD5;
+}
+
+html.light-mode .game-configuration .text-gray-200:not(.participant-preview *):not(.home-canvas-frame *),
+html.light-mode .game-configuration .text-gray-600:not(.participant-preview *):not(.home-canvas-frame *) {
+  color: #57534E;
+}
+
+html.light-mode .game-configuration .text-green-500:not(.participant-preview *):not(.home-canvas-frame *) {
+  color: #28695E;
+}
+
 .admin-table {
   border-collapse: collapse;
 }
@@ -692,6 +762,28 @@ html.dark-mode .admin-shell .admin-table tbody tr.bg-primary\/5 {
   border-color: #B33D32;
   background: #F8E8E4;
   color: #872A24;
+}
+
+html.dark-mode .game-configuration :is(.game-gate-feature, .game-gate-options) {
+  border-color: #5B564F;
+  background: #24221F;
+}
+
+html.dark-mode .game-configuration .game-gate-placeholder {
+  border-color: #5B564F;
+  background: #393631;
+}
+
+html.dark-mode .game-configuration .game-gate-warning {
+  border-color: #A77D24;
+  background: #403514;
+  color: #FCD34D;
+}
+
+html.dark-mode .game-configuration .game-gate [data-tone="danger"] {
+  border-color: #EF7770;
+  background: #492422;
+  color: #FCA5A5;
 }
 
 .admin-topbar h1 {

@@ -3,7 +3,7 @@ import type { BasketConfig, BasketShot } from '../games/basket/basketLogic'
 import type { ParticipantAppearance } from '../core/theme/appearance'
 import type { FormConfig } from '../core/formConfig'
 import type { GamePrize, PrizeCatalog } from '../core/prizes'
-import { isRulet4Result, type Rulet4Settings, type Rulet4Result, type Rulet4Assignment } from '../games/rulet4/rulet4Logic'
+import { isRuletaResult, type RuletaSettings, type RuletaResult, type RuletaAssignment } from '../games/ruleta/ruletaLogic'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 
@@ -59,7 +59,7 @@ export type ParticipantFieldsConfig = {
   email?: { required?: boolean }
   phone?: { required?: boolean; enabled?: boolean }
   profilePhoto?: { enabled?: boolean }
-} & Partial<Record<OptionalParticipantField, { enabled?: boolean }>>
+} & Partial<Record<OptionalParticipantField, { enabled?: boolean; required?: boolean }>>
 
 export type PublicRankingEntry = {
   playerId: number
@@ -98,7 +98,7 @@ export type PublicGameResponse = {
   ranking?: PublicRankingEntry[]
   stackConfig?: StackConfig
   basketConfig?: BasketConfig
-  rulet4Config?: Rulet4Settings
+  ruletaConfig?: RuletaSettings
   kivlyReward?: { name: string }
   stackStartSnapshot?: boolean
   stackFinishSupported?: boolean
@@ -245,7 +245,7 @@ export function isMobileAssignment(assignment: PlayerAssignment | null): assignm
     && ['L3TRAS', 'SEMAFORO', 'CUPIDO', 'INFOCARDS'].includes(assignment.gameType) && 'play' in assignment)
 }
 
-export type PlayerAssignment = Empareja2Assignment | T1merAssignment | StackAssignment | BasketAssignment | ImpostorAssignment | Rulet4Assignment | MobileAssignment
+export type PlayerAssignment = Empareja2Assignment | T1merAssignment | StackAssignment | BasketAssignment | ImpostorAssignment | RuletaAssignment | MobileAssignment
 
 export function isStackAssignment(assignment: PlayerAssignment): assignment is StackAssignment {
   return 'gameType' in assignment && assignment.gameType === 'STACK'
@@ -420,6 +420,8 @@ export type PlayerPrize = {
 
 export type PrizeNotification = { play: boolean; email: boolean }
 
+export type PrizeOutcome = 'pending' | 'won' | 'lost' | 'not_applicable'
+
 export type NativePrizeAward = {
   id: string
   name: string
@@ -436,7 +438,7 @@ export type ParticipantQuizState = {
   finished: boolean
   prizePending?: boolean
   revision: string
-  questions: { id: string; text: string; options: { title: string; payload: string }[] }[]
+  questions: import('../core/formConfig').FormQuestion[]
 }
 
 export type PlayerResponse = {
@@ -450,6 +452,7 @@ export type PlayerResponse = {
   stackPrizes?: import('./stackPrizes').StackPlayerPrizes
   nativePrizes?: NativePrizeAward[]
   prizeNotification?: PrizeNotification
+  prizeOutcome?: PrizeOutcome
   prizeUnavailable?: { condition: string; reason: string }[]
   quiz?: ParticipantQuizState
 }
@@ -502,12 +505,12 @@ export const publicApi = {
     }
     return data.reward
   },
-  async spinRulet4(gameId: string, playerToken: string): Promise<Rulet4Result> {
-    const response = await publicRequest<{ ok?: boolean; result?: unknown }>('/v1/public/rulet4/spin', {
+  async spinRuleta(gameId: string, playerToken: string): Promise<RuletaResult> {
+    const response = await publicRequest<{ ok?: boolean; result?: unknown }>('/v1/public/ruleta/spin', {
       method: 'POST',
       body: JSON.stringify({ gameId, playerToken }),
     })
-    if (response.ok !== true || !isRulet4Result(response.result)) throw new Error('Invalid RULET4 result')
+    if (response.ok !== true || !isRuletaResult(response.result)) throw new Error('Invalid RULETA result')
     return response.result
   },
   getGame: (gameId: string) =>
@@ -560,7 +563,7 @@ export const publicApi = {
       body: JSON.stringify({ gameId, playerToken }),
     }),
 
-  submitQuiz: (gameId: string, playerToken: string, answers: Record<string, string>, revision: string) =>
+  submitQuiz: (gameId: string, playerToken: string, answers: import('../core/formConfig').QuizAnswers, revision: string) =>
     publicRequest<PlayerResponse>('/v1/public/player', {
       method: 'POST',
       body: JSON.stringify({ gameId, playerToken, action: 'quiz', answers, revision }),

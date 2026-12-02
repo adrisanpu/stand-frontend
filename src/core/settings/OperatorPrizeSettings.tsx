@@ -17,6 +17,7 @@ import {
 } from './operatorPrizeSlots'
 import StackPrizeSettings from './StackPrizeSettings'
 import NativePrizeRuleEditor, { type NativePrizeDraft } from './NativePrizeRuleEditor'
+import type { ConditionsSaveController, PrizePreviewState, PreviewPrize } from '../admin/prizePreviewTypes'
 
 type Props = {
   gameId: string
@@ -30,6 +31,10 @@ type Props = {
   editConditions?: boolean
   readOnly?: boolean
   conditionsHeaderAside?: ReactNode
+  onPreviewChange?: (preview: PrizePreviewState) => void
+  onSaveControllerChange?: (controller: ConditionsSaveController | null) => void
+  reloadToken?: number
+  onReloadComplete?: (success: boolean) => void
 }
 type Draft = NativePrizeDraft
 const slotNames = ['validation', 'ranking', 'raffle'] as const
@@ -82,7 +87,7 @@ export default function OperatorPrizeSettings(props: Props) {
 
 export function LegacyPrizeSettings({
   gameId, gameDefinition, settings, plan, onPersist, onSavingChange, onDirtyChange, onReadyChange,
-  editConditions = false, readOnly = false, conditionsHeaderAside,
+  editConditions = false, readOnly = false, conditionsHeaderAside, onPreviewChange, onSaveControllerChange, reloadToken = 0, onReloadComplete,
 }: Props) {
   const { t } = useOperatorLanguage()
   const slots = getOperatorPrizeSlotVisibility(gameDefinition, getFeaturesByPlan(plan))
@@ -100,9 +105,10 @@ export function LegacyPrizeSettings({
   const [refreshWarning, setRefreshWarning] = useState(false)
   const [cacheWarning, setCacheWarning] = useState(false)
   const [nativeRulesValid, setNativeRulesValid] = useState(true)
+  const [activeRules, setActiveRules] = useState<PrizeSlot[]>([])
   const savingRef = useRef(false)
-  const latest = useRef({ settings, slots, onSavingChange })
-  latest.current = { settings, slots, onSavingChange }
+  const latest = useRef({ settings, slots, onSavingChange, onDirtyChange, onReloadComplete })
+  latest.current = { settings, slots, onSavingChange, onDirtyChange, onReloadComplete }
   const alive = useRef(true)
   const readyCallback = useRef(onReadyChange)
   readyCallback.current = onReadyChange
@@ -142,13 +148,21 @@ export function LegacyPrizeSettings({
       }
       setCatalog(next)
       setDrafts(draftsFrom(next))
+      setSaveError('')
+      setRefreshWarning(false)
+      setNumberErrors({})
+      latest.current.onDirtyChange?.(false)
+      if (reloadToken) latest.current.onReloadComplete?.(true)
     }).catch(() => {
-      if (!cancelled) setLoadError(true)
+      if (!cancelled) {
+        setLoadError(true)
+        if (reloadToken) latest.current.onReloadComplete?.(false)
+      }
     }).finally(() => {
       if (!cancelled) setLoading(false)
     })
     return () => { cancelled = true }
-  }, [gameId, gameDefinition.id, loadAttempt])
+  }, [gameId, gameDefinition.id, loadAttempt, reloadToken])
 
   const changeDraft = (slot: PrizeSlot, patch: Partial<Draft>) => {
     setDrafts(current => ({ ...current, [slot]: { ...current[slot], ...patch } }))
@@ -156,8 +170,8 @@ export function LegacyPrizeSettings({
     onDirtyChange?.(true)
   }
 
-  const handleSave = async () => {
-    if (readOnly || savingRef.current || loading || loadError || refreshWarning || !nativeRulesValid) return
+  const handleSave = async (): Promise<'saved' | 'unconfirmed' | 'saved-needs-refresh'> => {
+    if (readOnly || savingRef.current || loading || loadError || refreshWarning || !nativeRulesValid) return 'unconfirmed'
     const invalid: Partial<Record<PrizeSlot, boolean>> = {}
     for (const slot of slotNames) {
       if (!slots[slot]) continue
@@ -170,11 +184,12 @@ export function LegacyPrizeSettings({
     setSaved(false)
     setRefreshWarning(false)
     setCacheWarning(false)
-    if (Object.keys(invalid).length) return
+    if (Object.keys(invalid).length) return 'unconfirmed'
     savingRef.current = true
     setSaving(true)
     latest.current.onSavingChange?.(true)
     let persisted: PrizeCatalog | undefined
+    let needsRefresh = false
     try {
       const next = { ...catalog }
       for (const slot of slotNames) {
@@ -204,6 +219,7 @@ export function LegacyPrizeSettings({
         refreshedCatalog = true
       } catch {
         setRefreshWarning(true)
+        needsRefresh = true
       }
       setCatalog(display)
       setDrafts(draftsFrom(display))
@@ -233,9 +249,36 @@ export function LegacyPrizeSettings({
     savingRef.current = false
     setSaving(false)
     latest.current.onSavingChange?.(false)
+    return !persisted ? 'unconfirmed' : needsRefresh ? 'saved-needs-refresh' : 'saved'
   }
 
   const noSlots = !slotNames.some(slot => slots[slot])
+  const previewCallback = useRef(onPreviewChange)
+  previewCallback.current = onPreviewChange
+  useEffect(() => {
+    if (!previewCallback.current) return
+    const seen = new Set<string>()
+    const prizes: PreviewPrize[] = []
+    for (const slot of activeRules) {
+      const draft = drafts[slot]
+      if (!draft.name.trim()) continue
+      const id = draft.sharedPrizeId || `legacy:${slot}`
+      if (seen.has(id)) continue
+      seen.add(id)
+      prizes.push({ id, source: 'stand', name: draft.name, imageUrl: draft.imageUrl })
+    }
+    previewCallback.current({ status: loadError ? 'error' : loading ? 'loading' : 'ready', prizes })
+  }, [loading, loadError, activeRules, drafts])
+  const saveRef = useRef(handleSave)
+  saveRef.current = handleSave
+  const canSave = !readOnly && !loading && !loadError && !saving && !refreshWarning && !saveError
+    && !noSlots && nativeRulesValid && !slotNames.some(slot => slots[slot] && (
+      (drafts[slot].limit.trim() !== '' && !validInteger(drafts[slot].limit, 0))
+      || (slot === 'ranking' && !validInteger(drafts[slot].topX, 1, 100))))
+  useEffect(() => {
+    onSaveControllerChange?.({ dirty, canSave, save: () => saveRef.current() })
+    return () => onSaveControllerChange?.(null)
+  }, [onSaveControllerChange, dirty, canSave])
   return (
     <div className="space-y-3">
       {noSlots && <p>{t('No hay premios configurables para este juego con tu plan actual.', 'No prizes can be configured for this game on your current plan.')}</p>}
@@ -253,6 +296,7 @@ export function LegacyPrizeSettings({
           available={sharedCatalog} inventory={inventory} errors={numberErrors} onChange={changeDraft}
           headerAside={conditionsHeaderAside}
           onValidityChange={setNativeRulesValid}
+          onRulesChange={setActiveRules}
           onMove={(from, to) => {
             setDrafts(current => ({ ...current, [to]: { ...current[from] },
               [from]: { name: '', limit: '', topX: '3', imageKey: null, imageUrl: null, sharedPrizeId: '' } }))
@@ -319,11 +363,23 @@ export function LegacyPrizeSettings({
           )
         })}
       </fieldset>
-      {saveError && <p role="alert" className="text-red-300">{t('No se han guardado los cambios. Reintenta.', 'Changes were not saved. Please retry.')} {saveError !== 'unknown' ? saveError : ''}</p>}
+      {saveError && <div role="alert" className="text-red-300">
+        <p>{onSaveControllerChange
+          ? t('No se pudo confirmar el guardado. Recarga antes de reintentar; el servidor podría haber aplicado cambios.', 'Saving could not be confirmed. Reload before retrying; the server may have applied changes.')
+          : t('No se han guardado los cambios. Reintenta.', 'Changes were not saved. Please retry.')} {saveError !== 'unknown' ? saveError : ''}</p>
+        {onSaveControllerChange && <button type="button" className="underline" onClick={() => {
+          if (dirty && !window.confirm(t('Se descartarán los cambios de condiciones sin guardar.', 'Unsaved condition changes will be discarded.'))) return
+          setLoadAttempt(value => value + 1)
+        }}>{t('Recargar condiciones', 'Reload conditions')}</button>}
+      </div>}
       {saved && <p role="status" className="text-green-300">{t('Guardado.', 'Saved.')}</p>}
-      {refreshWarning && <p role="status">{t('Los premios se guardaron en el servidor, pero no se pudo actualizar la vista. Se conserva la vista previa; vuelve a abrir para refrescar antes de guardar de nuevo.', 'Prizes were saved on the server, but the display could not be refreshed. The preview is retained; reopen to refresh before saving again.')}</p>}
+      {refreshWarning && <div role="status"><p>{t('Los premios se guardaron en el servidor, pero no se pudo actualizar la vista. Recarga antes de guardar de nuevo.', 'Prizes were saved on the server, but the display could not be refreshed. Reload before saving again.')}</p>
+        {onSaveControllerChange && <button type="button" className="underline" onClick={() => {
+          setLoadAttempt(value => value + 1)
+        }}>{t('Recargar condiciones', 'Reload conditions')}</button>}
+      </div>}
       {cacheWarning && <p role="status">{t('Los premios se guardaron en el servidor, pero no se pudo actualizar la caché local. Vuelve a abrir la partida para refrescar.', 'Prizes were saved on the server, but the local cache could not be updated. Reopen the game to refresh.')}</p>}
-      {!readOnly && <ConfigurationActions><SaveButton iconOnly={editConditions} onClick={() => void handleSave()} disabled={loading || loadError || saving || refreshWarning || noSlots || !nativeRulesValid}
+      {!readOnly && !onSaveControllerChange && <ConfigurationActions><SaveButton iconOnly={editConditions} onClick={() => void handleSave()} disabled={loading || loadError || saving || refreshWarning || noSlots || !nativeRulesValid}
         className={editConditions ? '' : 'w-full'}>
         {saving ? t('Guardando...', 'Saving...') : t('Guardar', 'Save')}
       </SaveButton></ConfigurationActions>}

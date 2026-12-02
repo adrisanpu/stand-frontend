@@ -47,7 +47,7 @@ it('uses the selected portrait draft and does not populate an intentionally empt
   expect(screen.getByLabelText('Lienzo del Home').querySelector('[data-home-stage]')).toHaveStyle('width: 1080px; height: 1920px')
 })
 it.each([
-  ['T1MER', '00:00.0'], ['STACK', 'Bloques:'], ['RULET4', 'RULET4'],
+  ['T1MER', '00:00.0'], ['STACK', 'Bloques:'], ['RULETA', 'RULETA'],
   ['EMPAREJA2', 'Tu misión: encuentra a Luna'], ['IMPOSTOR', 'Tu palabra'],
 ])('shows a safe mobile representation for %s without sessions or actions', (gameType, text) => {
   const fetch = vi.fn()

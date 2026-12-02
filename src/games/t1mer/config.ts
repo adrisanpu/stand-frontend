@@ -19,6 +19,7 @@ export const t1merDefinition: GameDefinition = {
     logo: '/images/t1mer-logo.png',
     clientLogo: '/client-logo.png',
     standLogo: '/images/logo-stand-footer.png',
+    backgroundImage: '/games/t1mer/t1mer-backdrop.webp',
   },
   GameConfigComponent: T1merGameConfig,
   showRanking: true,

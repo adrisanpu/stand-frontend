@@ -56,6 +56,10 @@ const verificationErrors: Record<string, string> = {
   missing_username: 'El nombre completo es obligatorio.',
   missing_phone: 'El teléfono es obligatorio.',
   invalid_phone: 'Introduce un teléfono válido.',
+  missing_address: 'La dirección es obligatoria.',
+  missing_company: 'La empresa es obligatoria.',
+  missing_sex: 'El sexo es obligatorio.',
+  missing_birthDate: 'La fecha de nacimiento es obligatoria.',
   invalid_address: 'Revisa la dirección (máximo 300 caracteres).',
   invalid_company: 'Revisa la empresa (máximo 160 caracteres).',
   invalid_sex: 'Selecciona masculino o femenino.',
@@ -290,8 +294,12 @@ export default function JoinForm({ gameId, gameMeta, onJoined, preview = false }
         return
       }
       for (const field of OPTIONAL_REGISTRATION_FIELDS) {
-        if (!pf[field.key].enabled) continue
+        if (!pf[field.key].enabled || (resuming && !details.fields[field.key])) continue
         const value = profile[field.key]?.trim() ?? ''
+        if (pf[field.key].required && !value) {
+          setError(verificationErrors[`missing_${field.key}`])
+          return
+        }
         if (value && (Array.from(value).length > field.maxLength || Array.from(value).some(isControlCharacter)
           || (field.key === 'sex' && value !== 'male' && value !== 'female')
           || (field.key === 'birthDate' && (!/^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -380,10 +388,16 @@ export default function JoinForm({ gameId, gameMeta, onJoined, preview = false }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="participant-form space-y-4">
+      <div className="overlay-game-host__step-progress" aria-hidden="true">
+        <div className="overlay-game-host__quiz-track">
+          <div className="overlay-game-host__quiz-fill" style={{ width: `${(step / 3) * 100}%` }} />
+        </div>
+        <span className="font-mono text-xs text-textSub tabular-nums">{step} / 3</span>
+      </div>
       {gameMeta.formConfig && <FormHeader title={gameMeta.formConfig.registrationTitle}
         description={gameMeta.formConfig.registrationDescription}
         logoUrl={gameMeta.formLogoUrl} bannerUrl={gameMeta.formBannerUrl} />}
-      {step === 1 && <>
+      {step === 1 && <div key="join-step-1" className="overlay-game-host__step-body">
       <div>
         <label className="block text-sm mb-1" htmlFor="join-email">
           Email *
@@ -401,7 +415,7 @@ export default function JoinForm({ gameId, gameMeta, onJoined, preview = false }
         />
         <p className="mt-1 text-xs text-textSub">{t('Te enviaremos un código para confirmar tu email.')}</p>
       </div>
-      </>}
+      </div>}
 
       {step === 2 && <>
       <fieldset disabled={loading} className="space-y-4">
@@ -484,15 +498,15 @@ export default function JoinForm({ gameId, gameMeta, onJoined, preview = false }
       </div>}
       {OPTIONAL_REGISTRATION_FIELDS.filter(({ key }) => pf[key].enabled
         && (!resuming || details.fields[key])).map(field => <label key={field.key} className="block space-y-1 text-sm">
-        <span>{language === 'en' ? field.en : field.es}{t(' (opcional)')}</span>
-        {field.key === 'sex' ? <select autoComplete={field.autoComplete}
+        <span>{language === 'en' ? field.en : field.es}{pf[field.key].required ? ' *' : t(' (opcional)')}</span>
+        {field.key === 'sex' ? <select autoComplete={field.autoComplete} required={pf[field.key].required}
           value={profile.sex ?? ''} onChange={event => setProfile(current => ({ ...current, sex: event.target.value }))}
           className="stack-prize-select w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3">
           <option value="">{t('Sin seleccionar')}</option>
           <option value="male">{t('Masculino')}</option>
           <option value="female">{t('Femenino')}</option>
         </select> : <input type={field.type} autoComplete={field.autoComplete}
-          maxLength={field.maxLength} max={field.key === 'birthDate' ? new Date().toISOString().slice(0, 10) : undefined}
+          maxLength={field.maxLength} max={field.key === 'birthDate' ? new Date().toISOString().slice(0, 10) : undefined} required={pf[field.key].required}
           value={profile[field.key] ?? ''} onChange={event => setProfile(current => ({ ...current, [field.key]: event.target.value }))}
           className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3" />}
       </label>)}

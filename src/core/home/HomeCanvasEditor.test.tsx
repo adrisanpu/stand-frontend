@@ -39,11 +39,31 @@ it('groups background and font settings without showing or loading a background 
   const sidebar = screen.getByRole('region', { name: 'Editar selección' })
   expect(screen.getByRole('group', { name: 'Fondo' })).toContainElement(screen.getByLabelText('Color de fondo del lienzo'))
   expect(screen.getByRole('group', { name: 'Fuente' })).toContainElement(screen.getByLabelText('Tamaño general del texto'))
-  expect(sidebar.parentElement).toContainElement(screen.getByRole('complementary', { name: 'Componentes del lienzo' }))
+  expect(sidebar.closest('section')).toContainElement(screen.getByRole('complementary', { name: 'Componentes del lienzo' }))
   const orientation = screen.getByRole('button', { name: 'Cambiar orientación del lienzo' })
   expect(orientation).toHaveTextContent('Horizontal')
   fireEvent.click(orientation)
   expect(orientation).toHaveTextContent('Vertical')
+})
+
+it('zooms towards the pointer and resets on fit or orientation change', async () => {
+  await mount()
+  const stage = document.querySelector<HTMLElement>('[data-home-stage]')!
+  const viewport = stage.parentElement!.parentElement!.parentElement!.parentElement!
+  const rect = { x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 200, width: 200, height: 200, toJSON: () => ({}) }
+  vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(rect)
+  vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(rect)
+  fireEvent.wheel(viewport, { clientX: 150, clientY: 100, deltaY: -100 })
+  expect(screen.getByRole('button', { name: /Ajustar lienzo \(116%\)/ })).toBeInTheDocument()
+  expect(stage.style.transform).toMatch(/translate\(-/)
+  fireEvent.click(screen.getByRole('button', { name: /Ajustar lienzo/ }))
+  expect(screen.getByRole('button', { name: /Ajustar lienzo \(100%\)/ })).toBeInTheDocument()
+  fireEvent.wheel(viewport, { clientX: 100, clientY: 100, deltaY: -100 })
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }))
+  expect(screen.getByRole('button', { name: /Ajustar lienzo \(100%\)/ })).toBeInTheDocument()
+  const browserZoom = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, ctrlKey: true })
+  viewport.dispatchEvent(browserZoom)
+  expect(browserZoom.defaultPrevented).toBe(false)
 })
 
 it('uploads, previews, saves and removes a background without exposing the library', async () => {
@@ -141,7 +161,7 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   fireEvent.change(screen.getByLabelText('Texto', { selector: 'textarea' }), { target: { value: 'Draft snapshot' } })
   const download = screen.getByRole('button', { name: 'Descargar snapshot del lienzo' })
-  expect(download.previousElementSibling).toHaveAccessibleName('Recargar lienzo')
+  expect(screen.getByRole('region', { name: 'Editar selección' }).parentElement).toContainElement(download)
   expect(download.querySelector('svg')).toBeInTheDocument()
   fireEvent.click(download)
   await waitFor(() => expect(click).toHaveBeenCalledOnce())
@@ -217,7 +237,10 @@ it('provides a component sidebar, central canvas and contextual inspector', asyn
   const sidebar = screen.getByRole('complementary', { name: 'Componentes del lienzo' })
   expect(screen.queryByRole('combobox', { name: 'Añadir componente' })).not.toBeInTheDocument()
   expect(sidebar).toContainElement(screen.getByRole('button', { name: 'Añadir Texto' }))
-  expect(screen.getByRole('button', { name: 'Cambiar orientación del lienzo' }).closest('header')).toHaveTextContent('Diseño del Home')
+  const orientation = screen.getByRole('button', { name: 'Cambiar orientación del lienzo' })
+  expect(sidebar).toContainElement(orientation)
+  expect(orientation.compareDocumentPosition(screen.getByRole('heading', { name: 'Componentes' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.queryByText('Diseño del Home')).not.toBeInTheDocument()
   expect(toolbar).toContainElement(screen.getByLabelText('Color de fondo del lienzo'))
   expect(toolbar).toContainElement(screen.getByLabelText('Tamaño general del texto'))
   expect(toolbar).toContainElement(screen.getByRole('button', { name: 'Negrita' }))

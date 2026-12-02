@@ -7,7 +7,7 @@ import GameConfigPanel, { GAME_CONFIG_SAVE_LABEL } from './GameConfigPanel'
 import T1merConfig from '../../games/t1mer/GameConfig'
 import L3trasConfig from '../../games/l3tras/GameConfig'
 import InfocardsConfig from '../../games/infocards/GameConfig'
-import Rulet4Config from '../../games/rulet4/GameConfig'
+import RuletaConfig from '../../games/ruleta/GameConfig'
 import StackConfig from '../../games/stack/GameConfig'
 import ImpostorConfig from '../../games/impostor/GameConfig'
 import Empareja2Config from '../../games/empareja2/GameConfig'
@@ -132,7 +132,7 @@ describe('unified game configuration save', () => {
     expect(api.put).toHaveBeenCalledWith('/v1/game', expect.not.objectContaining({ showRaffleOnHome: expect.anything() }))
   })
 
-  it.each(['EMPAREJA2', 'T1MER', 'RULET4'])('does not load club registration for %s', async (id) => {
+  it.each(['EMPAREJA2', 'T1MER', 'RULETA'])('does not load club registration for %s', async (id) => {
     mount(definition(id))
     await waitFor(() => expect(footer()).toBeEnabled())
     expect(kivlyApi.getAccountConnection).not.toHaveBeenCalled()
@@ -266,6 +266,8 @@ describe('unified game configuration save', () => {
     const { onSaved } = mount(definition('EMPAREJA2', Empareja2Config))
     await screen.findByRole('slider')
     fireEvent.click(screen.getByRole('button', { name: 'Añadir pareja' }))
+    expect(screen.getByRole('button', { name: 'Añadir pareja' }).compareDocumentPosition(screen.getByRole('region', { name: 'Catálogo de parejas' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Pareja nueva 1' }).compareDocumentPosition(screen.getByRole('region', { name: 'Catálogo de parejas' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Añadir pareja' }))
     const names = ['Uno', 'Dos', 'Tres', 'Cuatro']
     const inputs = screen.getAllByLabelText(/Personaje .* · Nombre/)
@@ -362,7 +364,7 @@ describe('unified game configuration save', () => {
   it.each([
     ['T1MER', T1merConfig],
     ['L3TRAS', L3trasConfig],
-    ['RULET4', Rulet4Config],
+    ['RULETA', RuletaConfig],
     ['INFOCARDS', InfocardsConfig],
     ['CUPIDO', undefined],
   ] as const)('renders a single footer save button for %s', async (id, Config) => {

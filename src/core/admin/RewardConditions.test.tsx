@@ -137,6 +137,22 @@ it('reports catalog load failures and supports retry', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Añadir regla' })).toBeEnabled())
 })
 
+it('retains the dirty conditions until a requested restore actually succeeds', async () => {
+  const onDirtyChange = vi.fn(), onReloadComplete = vi.fn(), onBusyChange = vi.fn()
+  const props = { data, readOnly: false, onDirtyChange, onBusyChange, onReloadComplete }
+  const { rerender } = render(<RewardConditions {...props} reloadToken={0} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Añadir regla' }))
+  expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+  vi.mocked(stackPrizeApi.get).mockRejectedValueOnce(new Error('Offline'))
+  rerender(<RewardConditions {...props} reloadToken={1} />)
+  await waitFor(() => expect(onReloadComplete).toHaveBeenLastCalledWith(false))
+  expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+  rerender(<RewardConditions {...props} reloadToken={2} />)
+  await waitFor(() => expect(onReloadComplete).toHaveBeenLastCalledWith(true))
+  expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  expect(screen.queryByLabelText('Condición 1')).not.toBeInTheDocument()
+})
+
 it('does not duplicate existing event prizes or write anything on load', async () => {
   snapshot.program.catalog = [{ id: 'existing', source: 'stand', sharedPrizeId: 'medal', name: 'Medal', stockTotal: 5 }]
   mount()

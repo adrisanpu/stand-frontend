@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/api'
 import T1merGameConfig from './t1mer/GameConfig'
 import StackGameConfig from './stack/GameConfig'
-import Rulet4GameConfig from './rulet4/GameConfig'
+import RuletaGameConfig from './ruleta/GameConfig'
 import L3trasGameConfig from './l3tras/GameConfig'
 import Empareja2GameConfig from './empareja2/GameConfig'
 import ImpostorGameConfig from './impostor/GameConfig'
 import InfocardsGameConfig from './infocards/GameConfig'
 import { DEFAULT_STACK_CONFIG } from './stack/stackLogic'
-import { DEFAULT_RULET4_CONFIG } from './rulet4/rulet4Logic'
+import { DEFAULT_RULETA_CONFIG } from './ruleta/ruletaLogic'
 
 vi.mock('../api/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }))
 vi.mock('./stack/BlockPreview', () => ({ default: () => null }))
@@ -44,11 +44,11 @@ describe('mechanics drafts are distinct from save notifications', () => {
   })
 
   it('emits roulette initial panels and edited labels before save', () => {
-    render(<Rulet4GameConfig {...props} settings={DEFAULT_RULET4_CONFIG} />)
-    expect(onDraftChange).toHaveBeenLastCalledWith(DEFAULT_RULET4_CONFIG)
+    render(<RuletaGameConfig {...props} settings={DEFAULT_RULETA_CONFIG} />)
+    expect(onDraftChange).toHaveBeenLastCalledWith(DEFAULT_RULETA_CONFIG)
     fireEvent.change(screen.getByDisplayValue('Rojo'), { target: { value: 'Borrador' } })
     expect(onDraftChange).toHaveBeenLastCalledWith({
-      panels: [{ ...DEFAULT_RULET4_CONFIG.panels[0], label: 'Borrador' }, ...DEFAULT_RULET4_CONFIG.panels.slice(1)],
+      panels: [{ ...DEFAULT_RULETA_CONFIG.panels[0], label: 'Borrador' }, ...DEFAULT_RULETA_CONFIG.panels.slice(1)],
     })
   })
 
@@ -73,6 +73,19 @@ describe('mechanics drafts are distinct from save notifications', () => {
     fireEvent.change(screen.getByRole('slider'), { target: { value: '8' } })
     expect(onDraftChange).toHaveBeenLastCalledWith({ numPairs: 8, catalogPairCount: 20 })
     expect(await screen.findByText('No hay parejas disponibles.')).toBeInTheDocument()
+  })
+
+  it('uses theme colors for the EMPAREJA2 pair editor and its primary action', async () => {
+    vi.mocked(api.get).mockResolvedValue({ ok: true, pairs: [] })
+    render(<Empareja2GameConfig {...props} settings={{ numPairs: 4, catalogPairCount: 20 }} />)
+    const add = screen.getByRole('button', { name: 'Añadir pareja' })
+    expect(add).toHaveClass('bg-primary/20', 'text-textMain')
+    expect(add.closest('.empareja2-settings')).toHaveClass('bg-surface', 'text-textMain')
+    fireEvent.click(add)
+    const name = screen.getByRole('textbox', { name: 'Personaje 1 · pareja 1 · Nombre' })
+    expect(name).toHaveClass('bg-surface', 'text-textMain')
+    expect(name.closest('fieldset')).toHaveClass('border-current/20')
+    await screen.findByText('No hay parejas disponibles.')
   })
 
   it('emits IMPOSTOR words/player count, including an invalid empty word list', () => {

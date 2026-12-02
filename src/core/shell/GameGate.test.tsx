@@ -19,8 +19,8 @@ const { mockGames } = vi.hoisted(() => ({
       tags: { playerMode: 'solo', social: false, competitive: true },
     },
     {
-      id: 'RULET4',
-      name: 'RULET4',
+      id: 'RULETA',
+      name: 'RULETA',
       description: 'Gira la ruleta',
       underDevelopment: true,
       assets: {},
@@ -84,7 +84,7 @@ describe('GameGate – catalog view', () => {
   it('renders the game catalog', () => {
     renderGate()
     expect(screen.getByText('T1MER')).toBeInTheDocument()
-    expect(screen.getByText('RULET4')).toBeInTheDocument()
+    expect(screen.getByText('RULETA')).toBeInTheDocument()
     expect(screen.queryAllByRole('combobox')).toHaveLength(0)
   })
 
@@ -198,7 +198,7 @@ describe('GameGate – create/join view', () => {
     const { api } = await import('../../api/api')
     mockUseCurrentUser.mockReturnValue({ plan: 'event', user: { sub: 'u1' } })
     render(<GameGate createOnly onGameCreated={vi.fn()} />)
-    fireEvent.click(screen.getByText('RULET4'))
+    fireEvent.click(screen.getByText('RULETA'))
     const input = screen.getByLabelText('Nombre de la partida')
     fireEvent.change(input, { target: { value: 'EVENT' } })
     expect(screen.getByText('Este juego está en desarrollo y todavía no permite crear partidas.')).toBeInTheDocument()

@@ -17,11 +17,13 @@ export function buildResponsesSummary(players: FormResponsePlayer[], questions: 
     let answerCount = 0
     players.forEach((player, index) => {
       const answer = player.answers[question.id]
-      if (!answer?.trim()) return
+      if (answer === undefined || (typeof answer === 'string' && !answer.trim())
+        || (Array.isArray(answer) && answer.length === 0)) return
       answeredPlayers.add(index)
       answerCount += 1
-      counts.set(answer, (counts.get(answer) ?? 0) + 1)
-      if (question.options.length === 0) textAnswers.push(answer)
+      const values = Array.isArray(answer) ? answer : [String(answer)]
+      values.forEach(value => counts.set(value, (counts.get(value) ?? 0) + 1))
+      if (question.options.length === 0) textAnswers.push(values.join(', '))
     })
     const options = question.options.map(option => {
       const count = counts.get(option.payload) ?? 0
@@ -269,6 +271,7 @@ export function buildResponsesCsv(
     ...PARTICIPANT_PROFILE_FIELDS.map(({ key }) => participantProfileValue(key, player[key], language)),
     ...questions.map(question => {
       const payload = player.answers[question.id]
+      if (Array.isArray(payload)) return payload.map(value => question.options.find(option => option.payload === value)?.title ?? value).join(', ')
       return question.options.find(option => option.payload === payload)?.title ?? payload ?? ''
     }),
   ])

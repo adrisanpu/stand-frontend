@@ -9,7 +9,7 @@ beforeEach(() => { vi.clearAllMocks() })
 it('lists owned games using the authenticated API without a type filter', async () => {
   vi.mocked(api.get).mockResolvedValue({ ok: true, games: [game] })
   expect(await listOperatorGames()).toEqual([game])
-  expect(api.get).toHaveBeenCalledWith('/v1/game')
+  expect(api.get).toHaveBeenCalledWith('/v1/game?reviewVersion=2')
 })
 
 it.each([
@@ -36,7 +36,7 @@ it('keeps creation and player metadata from the owner response', async () => {
 it('requires the requested game identity before opening a home', async () => {
   vi.mocked(api.get).mockResolvedValue({ ok: true, game })
   expect(await getOperatorGame('NEW')).toEqual(game)
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=NEW')
+  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=NEW&reviewVersion=2')
   await expect(getOperatorGame('OTHER')).rejects.toThrow('Invalid operator game response')
 })
 
@@ -76,7 +76,7 @@ const archivedGame = { ...game, isActive: false, lifecycleState: 'inactive', arc
 it('requests archived events explicitly and rejects data from the wrong view', async () => {
   vi.mocked(api.get).mockResolvedValue({ ok: true, games: [archivedGame] })
   expect(await listOperatorGames(true)).toEqual([archivedGame])
-  expect(api.get).toHaveBeenCalledWith('/v1/game?archived=true')
+  expect(api.get).toHaveBeenCalledWith('/v1/game?archived=true&reviewVersion=2')
   await expect(listOperatorGames()).rejects.toThrow('Invalid operator games response')
   vi.mocked(api.get).mockResolvedValue({ ok: true, games: [game] })
   await expect(listOperatorGames(true)).rejects.toThrow('Invalid operator games response')

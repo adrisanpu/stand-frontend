@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import { publicApi, type NativePrizeAward, type PlayerResponse } from '../../api/publicApi'
+import { publicApi, type NativePrizeAward, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import { inventoryReasonText } from '../inventoryReason'
 import QRCode from '../widgets/QRCode'
 import { useParticipantLanguage } from './participantLanguage'
 import PrizeEmailNotice from './PrizeEmailNotice'
 
-export default function NativePrizeClaims({ gameId, playerToken, initialAwards, initialUnavailable = [], initialEmailOnly = false }: {
+export default function NativePrizeClaims({ gameId, playerToken, initialAwards, initialUnavailable = [], initialEmailOnly = false, onOutcomeChange }: {
   gameId: string; playerToken: string; initialAwards: NativePrizeAward[]
   initialUnavailable?: NonNullable<PlayerResponse['prizeUnavailable']>
   initialEmailOnly?: boolean
+  onOutcomeChange?: (outcome: PrizeOutcome) => void
 }) {
   const { t, language } = useParticipantLanguage()
   const [awards, setAwards] = useState<NativePrizeAward[]>(initialAwards)
@@ -24,6 +25,7 @@ export default function NativePrizeClaims({ gameId, playerToken, initialAwards, 
         if (!cancelled) {
           setAwards(result.nativePrizes ?? []); setUnavailable(result.prizeUnavailable ?? []); setError(false)
           setEmailOnly(result.prizeNotification?.play === false)
+          if (result.prizeOutcome) onOutcomeChange?.(result.prizeOutcome)
         }
       } catch {
         if (!cancelled) setError(true)
@@ -31,7 +33,7 @@ export default function NativePrizeClaims({ gameId, playerToken, initialAwards, 
     }
     const timer = window.setInterval(refresh, 30000)
     return () => { cancelled = true; window.clearInterval(timer) }
-  }, [gameId, playerToken])
+  }, [gameId, playerToken, onOutcomeChange])
   if (!awards.length && !unavailable.length && !error) return null
   return <section aria-label={t('Tus premios')} className="space-y-3">
     <h2 className="text-lg font-bold">{t('Tus premios')}</h2>

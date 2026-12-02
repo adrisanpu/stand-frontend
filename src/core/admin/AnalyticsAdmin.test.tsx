@@ -38,6 +38,25 @@ beforeEach(() => {
   vi.mocked(getFormResponses).mockResolvedValue(responses)
 })
 
+it('counts multiple selections and exports their labels and numeric ratings', () => {
+  const questions: FormResponses['questions'] = [
+    { ...responses.questions[0], type: 'multiple' },
+    { id: 'q2', text: 'Rating', type: 'rating', min: -2, max: 10, options: [] },
+  ]
+  const players = [
+    { ...responses.players[0], answers: { q1: ['first', 'second'], q2: 0 } },
+    { ...responses.players[1], answers: { q1: ['second'], q2: 7 } },
+  ]
+  const summary = buildResponsesSummary(players, questions)
+  expect(summary.questions[0].answerCount).toBe(2)
+  expect(summary.questions[0].options.map(option => option.count)).toEqual([1, 2])
+  expect(summary.questions[0].unrecognizedCount).toBe(0)
+  expect(summary.questions[1].textAnswers).toEqual(['0', '7'])
+  const csv = buildResponsesCsv(players, questions)
+  expect(csv).toContain('"First, Second","0"')
+  expect(csv).toContain('"Second","7"')
+})
+
 it('keeps responses readable but gates CSV export on the current plan', async () => {
   vi.mocked(useCurrentUser).mockReturnValue({ plan: 'free' } as ReturnType<typeof useCurrentUser>)
   mount()

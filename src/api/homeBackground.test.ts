@@ -12,7 +12,7 @@ const file = (size: number, type = 'video/mp4') => {
 }
 it('accepts exactly 100 MB, uploads and registers as background without selecting a logo', async () => {
   const meta = { id: 'bg', kind: 'home-background', key: 'users/owner/home-backgrounds/bg.mp4' }
-  vi.mocked(api.post).mockResolvedValueOnce({ uploadUrls: [{ kind: 'home-background', url: 'https://storage.test/upload', meta }] })
+  vi.mocked(api.post).mockResolvedValueOnce({ uploadUrls: [{ kind: 'home-background', url: 'https://storage.test/upload', fields: { key: 'background' }, meta }] })
   await uploadHomeBackground(file(100 * 1024 * 1024))
   expect(api.post).toHaveBeenNthCalledWith(1, '/v1/user/media?action=upload-url', { files: [expect.objectContaining({ kind: 'home-background', sizeBytes: 100 * 1024 * 1024 })] })
   expect(api.post).toHaveBeenNthCalledWith(2, '/v1/user/media', { items: [meta] })

@@ -77,5 +77,5 @@ export async function savePrizeCatalog(gameId: string, catalog: PrizeCatalog, pr
     prizeCatalog[slot] = durable
   }
   const result = await api.put<{ ok?: boolean }>('/v1/game', { gameId, prizeCatalog, preserveRewardConditions })
-  if (result?.ok === false) throw new Error('Server rejected prize settings')
+  if (result?.ok !== true) throw new Error('Prize settings update not confirmed')
 }

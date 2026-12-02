@@ -113,6 +113,9 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
   const [busy, setBusy] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const previewRef = useRef<HTMLDivElement>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const [viewport, setViewport] = useState({ zoom: 1, x: 0, y: 0 })
+  const pan = useRef<{ pointerId: number; x: number; y: number; initialX: number; initialY: number } | null>(null)
   const busyRef = useRef(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -121,8 +124,41 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
   const [confirmReload, setConfirmReload] = useState(false)
   const [uploadedMedia, setUploadedMedia] = useState<UserMediaItem[]>([])
   const drag = useRef<{ item: HomeItem; x: number; y: number; unit: number; resize: boolean } | null>(null)
-  const callbacks = useRef({ onDirtyChange, onBusyChange, onPreviewChange, onReadyChange })
-  callbacks.current = { onDirtyChange, onBusyChange, onPreviewChange, onReadyChange }
+  const callbacks = useRef({ onDirtyChange, onBusyChange, onPreviewChange, onReadyChange, t })
+  const boundPan = (element: HTMLElement, zoom: number, x: number, y: number) => {
+    const rect = element.getBoundingClientRect()
+    const stage = element.querySelector<HTMLElement>('[data-home-stage]')
+    const stageRect = stage?.getBoundingClientRect()
+    const currentZoom = viewport.zoom || 1
+    const width = (stageRect?.width ?? rect.width) / currentZoom * zoom
+    const height = (stageRect?.height ?? rect.height) / currentZoom * zoom
+    const limitX = Math.max(0, (rect.width + width) / 2 - Math.min(60, width / 2))
+    const limitY = Math.max(0, (rect.height + height) / 2 - Math.min(60, height / 2))
+    return { x: Math.max(-limitX, Math.min(limitX, x)), y: Math.max(-limitY, Math.min(limitY, y)) }
+  }
+  const boundPanRef = useRef(boundPan)
+  boundPanRef.current = boundPan
+  const hasDraft = !!draft
+  useEffect(() => {
+    const element = viewportRef.current
+    if (!element || !hasDraft) return
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey) return
+      event.preventDefault()
+      const rect = element.getBoundingClientRect()
+      const x = event.clientX - rect.left - rect.width / 2
+      const y = event.clientY - rect.top - rect.height / 2
+      setViewport(current => {
+        const zoom = Math.min(4, Math.max(1, current.zoom * Math.exp(-event.deltaY * 0.0015)))
+        const ratio = zoom / current.zoom
+        return { zoom, ...(zoom === 1 ? { x: 0, y: 0 }
+          : boundPanRef.current(element, zoom, x - (x - current.x) * ratio, y - (y - current.y) * ratio)) }
+      })
+    }
+    element.addEventListener('wheel', wheel, { passive: false })
+    return () => element.removeEventListener('wheel', wheel)
+  }, [hasDraft])
+  callbacks.current = { onDirtyChange, onBusyChange, onPreviewChange, onReadyChange, t }
   const dirty = !!confirmed && !!draft && JSON.stringify(confirmed.homeCanvas) !== JSON.stringify(draft)
   useEffect(() => { callbacks.current.onDirtyChange?.(dirty) }, [dirty])
   useEffect(() => {
@@ -154,7 +190,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
       setUncertain(false)
       setSelectedId(null)
     }).catch(reason => {
-      if (active) setError(reason instanceof Error ? reason.message : t('No se pudo cargar el lienzo.', 'Could not load the canvas.'))
+      if (active) setError(reason instanceof Error ? reason.message : callbacks.current.t('No se pudo cargar el lienzo.', 'Could not load the canvas.'))
     }).finally(() => {
       if (!active) return
       busyRef.current = false
@@ -162,7 +198,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
       callbacks.current.onBusyChange?.(false)
     })
     return () => { active = false }
-  }, [gameId, reload, t])
+  }, [gameId, reload])
   const disabled = busy || readOnly || confirmed?.readOnly || uncertain
   const composition = draft?.[orientation]
   const selected = composition?.items.find(item => item.id === selectedId)
@@ -288,19 +324,14 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
   const backgroundUrl = uploadedMedia.find(item => item.key === background?.key)?.url
     ?? (background?.key === confirmed?.homeCanvas[orientation].background?.key ? confirmed?.homeBackgroundUrls[orientation] : null)
   const reloadCanvas = () => { setConfirmReload(false); setNotice(''); setReload(value => value + 1) }
-  return <section className="min-w-0 w-full max-w-full space-y-2 overflow-hidden rounded-xl border border-current/20 bg-surface p-2 sm:p-3" aria-label={t('Editor del Home', 'Home editor')}>
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-current/15 pb-2">
-      <div>
-        <h3 className="text-sm font-semibold">{t('Diseño del Home', 'Home design')}</h3>
-      </div>
+  return <section className="flex h-full min-h-0 w-full min-w-0 max-w-full flex-col gap-2 overflow-hidden rounded-xl border border-current/20 bg-surface p-2 sm:p-3" aria-label={t('Editor del Home', 'Home editor')}>
+    <div className="grid min-h-0 min-w-0 flex-1 gap-2 overflow-y-auto lg:grid-cols-[10rem_minmax(0,1fr)_16rem] lg:overflow-hidden">
+      <aside aria-label={t('Componentes del lienzo', 'Canvas components')} className="min-w-0 overflow-y-auto rounded-lg border border-current/15 p-2">
         <button type="button" disabled={busy} aria-label={t('Cambiar orientación del lienzo', 'Toggle canvas orientation')}
-          className="min-h-11 rounded-lg border border-current/20 bg-surface px-3 py-2 text-sm font-medium"
-          onClick={() => { drag.current = null; setOrientation(orientation === 'landscape' ? 'portrait' : 'landscape'); setSelectedId(null); setNotice('') }}>
+          className="mb-2 min-h-11 w-full rounded-lg border border-current/20 bg-surface px-3 py-2 text-sm font-medium"
+          onClick={() => { drag.current = null; setViewport({ zoom: 1, x: 0, y: 0 }); setOrientation(orientation === 'landscape' ? 'portrait' : 'landscape'); setSelectedId(null); setNotice('') }}>
           {orientation === 'landscape' ? t('Horizontal', 'Landscape') : t('Vertical', 'Portrait')}
         </button>
-    </header>
-    <div className="grid min-w-0 items-start gap-2 lg:grid-cols-[10rem_minmax(0,1fr)_16rem]">
-      <aside aria-label={t('Componentes del lienzo', 'Canvas components')} className="min-w-0 rounded-lg border border-current/15 p-2">
         <h4 className="mb-2 text-sm font-semibold">{t('Componentes', 'Components')}</h4>
         {composition &&
           <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
@@ -318,18 +349,37 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
           </div>
         }
       </aside>
-      {draft && composition && <div className="min-w-0 rounded-lg border border-current/15 bg-current/5 p-2 sm:p-3">
+      {draft && composition && <div className="flex min-h-0 min-w-0 flex-col rounded-lg border border-current/15 bg-current/5 p-2 sm:p-3">
         <div className="mb-2 flex items-center justify-between gap-2 text-xs text-textSub">
           <span>{t('Lienzo', 'Canvas')}</span>
           <span>{orientation === 'landscape' ? t('Horizontal', 'Landscape') : t('Vertical', 'Portrait')}</span>
+          <button type="button" className="underline" onClick={() => setViewport({ zoom: 1, x: 0, y: 0 })}>
+            {t('Ajustar lienzo', 'Fit canvas')} ({Math.round(viewport.zoom * 100)}%)
+          </button>
         </div>
-        <div className={`mx-auto min-w-0 w-full overflow-hidden rounded-lg border border-current/20 shadow-lg ${orientation === 'portrait' ? 'max-w-[420px]' : 'max-w-full'}`}
+        <div ref={viewportRef} className="relative mx-auto min-h-[240px] min-w-0 w-full flex-1 overflow-hidden rounded-lg border border-current/20 shadow-lg lg:min-h-0"
+          style={{ touchAction: 'none' }}
+          onPointerDown={event => {
+            if (event.button !== 0 || viewport.zoom <= 1 || !(event.target instanceof Element) || event.target.closest('[data-home-item]')) return
+            pan.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, initialX: viewport.x, initialY: viewport.y }
+            event.currentTarget.setPointerCapture(event.pointerId)
+          }}
+          onPointerMove={event => {
+            const current = pan.current
+            if (!current || current.pointerId !== event.pointerId) return
+            const element = event.currentTarget
+            setViewport(value => ({ ...value, ...boundPanRef.current(element, value.zoom,
+              current.initialX + event.clientX - current.x, current.initialY + event.clientY - current.y) }))
+          }}
+          onPointerUp={() => { pan.current = null }}
+          onPointerCancel={() => { pan.current = null }}
           onClick={event => {
             if (!disabled && event.target instanceof Element && !event.target.closest('[data-home-item]')) setSelectedId(null)
           }}>
-          <div ref={previewRef} style={homePreviewTheme(definition, appearance)}>
+          <div ref={previewRef} className="h-full" style={homePreviewTheme(definition, appearance)}>
             <HomeCanvas composition={composition} orientation={orientation} gameId={gameId} gameName={gameName}
-              logoSrc={logoSrc || definition?.assets?.logo} backgroundUrl={backgroundUrl} preview {...samples}
+              logoSrc={logoSrc || definition?.assets?.logo} backgroundUrl={backgroundUrl}
+              defaultBackgroundUrl={definition?.assets?.backgroundImage} preview fit viewportTransform={viewport} {...samples}
               overlay={item => <>
                 <button type="button" disabled={disabled} className="home-item-select" aria-pressed={item.id === selectedId}
                   aria-label={`${t('Mover', 'Move')} ${labels[item.type]}`} onClick={() => setSelectedId(item.id)}
@@ -345,7 +395,8 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
           </div>
         </div>
       </div>}
-    {draft && composition && <fieldset disabled={disabled} className="flex min-w-0 flex-col items-start gap-2 rounded-lg border border-current/15 p-2" role="region" aria-label={t('Editar selección', 'Edit selection')}>
+    {draft && composition && <div className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto rounded-lg border border-current/15 p-2">
+      <fieldset disabled={disabled} className="flex min-w-0 flex-col items-start gap-2" role="region" aria-label={t('Editar selección', 'Edit selection')}>
         <h4 className="text-sm font-semibold">{selected ? labels[selected.type] : t('Fondo del lienzo', 'Canvas background')}</h4>
         <fieldset className="flex w-full min-w-0 flex-col gap-2 border-t border-current/15 pt-2">
         <legend className="text-sm font-semibold">{t('Fondo', 'Background')}</legend>
@@ -421,7 +472,11 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
         </fieldset>
         {selected && <IconButton icon="delete" className="ml-auto" label={t('Eliminar componente', 'Remove component')}
           onClick={() => { change({ items: composition.items.filter(item => item.id !== selected.id) }); setSelectedId(null) }} />}
-    </fieldset>}
+      </fieldset>
+        <IconButton icon="download" className="!h-11 !w-11"
+          label={downloading ? t('Descargando snapshot…', 'Downloading snapshot…') : t('Descargar snapshot del lienzo', 'Download canvas snapshot')}
+          disabled={busy || !draft} onClick={downloadSnapshot} />
+    </div>}
     </div>
     {notice && <p role="status" className="text-sm">{notice}</p>}
     {error && <p role="alert" className="text-sm">{error}</p>}
@@ -430,9 +485,6 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
         {dirty && <span role="status" className="text-xs text-textSub">{t('Sin guardar', 'Unsaved')}</span>}
         <IconButton icon="reload" className="!h-11 !w-11" label={t('Recargar lienzo', 'Reload canvas')} disabled={busy}
           onClick={() => dirty ? setConfirmReload(true) : reloadCanvas()} />
-        <IconButton icon="download" className="!h-11 !w-11"
-          label={downloading ? t('Descargando snapshot…', 'Downloading snapshot…') : t('Descargar snapshot del lienzo', 'Download canvas snapshot')}
-          disabled={busy || !draft} onClick={downloadSnapshot} />
         <SaveButton iconOnly disabled={disabled || !dirty}
           onClick={() => {
             if (!draft || !confirmed) return

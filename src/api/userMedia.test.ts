@@ -22,7 +22,7 @@ describe('user media uploads', () => {
     await expect(saveAppearance(appearance)).rejects.toThrow('No se pudo guardar')
   })
 
-  it('uploads a logo with the presigned PUT contract before registering and selecting it', async () => {
+  it('uploads a logo with the presigned POST contract before registering and selecting it', async () => {
     const file = new File(['media'], 'logo.png', { type: 'image/png' })
     const meta = {
       id: 'media-id', kind: 'logo', key: 'users/user/media', name: 'media',
@@ -30,7 +30,7 @@ describe('user media uploads', () => {
     }
     vi.mocked(api.post).mockResolvedValueOnce({
       ok: true,
-      uploadUrls: [{ id: meta.id, url: 'https://storage.example/upload', meta }],
+      uploadUrls: [{ id: meta.id, url: 'https://storage.example/upload', fields: { key: 'signed-key' }, meta }],
     }).mockResolvedValueOnce({ ok: true })
     const fetch = vi.fn().mockImplementation(async () => {
       expect(api.post).toHaveBeenCalledTimes(1)
@@ -48,11 +48,11 @@ describe('user media uploads', () => {
       }],
     })
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(fetch).toHaveBeenCalledWith('https://storage.example/upload', {
-      method: 'PUT',
-      headers: { 'Content-Type': file.type },
-      body: file,
-    })
+    const [url, options] = fetch.mock.calls[0]
+    expect(url).toBe('https://storage.example/upload')
+    expect(options.method).toBe('POST')
+    expect(options.body.get('key')).toBe('signed-key')
+    expect(options.body.get('file')).toBe(file)
     expect(api.post).toHaveBeenNthCalledWith(2, '/v1/user/media', { items: [meta] })
     expect(api.put).toHaveBeenCalledWith('/v1/user/media', { kind: 'logo', mediaId: meta.id })
   })
@@ -60,7 +60,7 @@ describe('user media uploads', () => {
   it('does not register or select a logo when storage rejects the upload', async () => {
     vi.mocked(api.post).mockResolvedValueOnce({
       ok: true,
-      uploadUrls: [{ id: 'media-id', url: 'https://storage.example/upload', meta: {} }],
+      uploadUrls: [{ id: 'media-id', url: 'https://storage.example/upload', fields: { key: 'signed-key' }, meta: {} }],
     })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
 

@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { getGameById } from '../../games'
 import { normalizeGameType } from '../gameTypeMap'
+import OverlayGameHost from '../gameRuntime/OverlayGameHost'
+import { getGameModule } from '../gameRuntime/registry'
 import type { PrizeCatalog } from '../prizes'
 import type { ParticipantAppearance } from '../theme/appearance'
 import { resolveParticipantPalette } from '../theme/theme'
@@ -19,6 +21,8 @@ export type ParticipantPhonePreviewProps = ParticipantPhoneFrame & {
   gameType: string
   /** `form` mirrors the join/quiz steps (the form renders its own header); `play` mirrors the game steps. */
   screen: 'form' | 'play'
+  /** For registered overlay modules: `overlay` renders the Typeform overlay over the live game stage; `stage` renders full-bleed gameplay. */
+  mode?: 'overlay' | 'stage'
   language?: 'es' | 'en'
   label?: string
   className?: string
@@ -26,27 +30,92 @@ export type ParticipantPhonePreviewProps = ParticipantPhoneFrame & {
 }
 
 /** Renders children inside the same shell, card and theme a participant sees on their phone, scoped to this frame. */
-export default function ParticipantPhonePreview({ gameType, screen, language = 'es', label, className = '', children, ...frame }: ParticipantPhonePreviewProps) {
-  const game = getGameById(normalizeGameType(gameType))
+export default function ParticipantPhonePreview({
+  gameType,
+  screen,
+  mode = 'overlay',
+  language = 'es',
+  label,
+  className = '',
+  children,
+  ...frame
+}: ParticipantPhonePreviewProps) {
+  const normalizedType = normalizeGameType(gameType)
+  const game = getGameById(normalizedType)
   const palette = resolveParticipantPalette(game ?? null, frame.appearance ?? undefined)
   return <div role="group" aria-label={label} data-participant-theme={palette.dark ? 'dark' : 'light'}
     className={`participant-preview mx-auto w-full max-w-md overflow-hidden rounded-xl ${className}`}
     style={palette.variables as CSSProperties}>
     <ParticipantLanguageProvider key={language} initialLanguage={language}>
-      <PhoneShell gameType={gameType} screen={screen} {...frame}>{children}</PhoneShell>
+      <PhoneShell gameType={normalizedType} screen={screen} mode={mode} palette={palette} {...frame}>{children}</PhoneShell>
     </ParticipantLanguageProvider>
   </div>
 }
 
-function PhoneShell({ gameType, screen, logoUrl, bannerUrl, prizeCatalog, children }: ParticipantPhoneFrame & {
+function PhoneShell({
+  gameType,
+  screen,
+  mode,
+  palette,
+  logoUrl,
+  bannerUrl,
+  prizeCatalog,
+  children,
+}: ParticipantPhoneFrame & {
   gameType: string
   screen: 'form' | 'play'
+  mode: 'overlay' | 'stage'
+  palette: ReturnType<typeof resolveParticipantPalette>
   children: ReactNode
 }) {
   const { language, t } = useParticipantLanguage()
-  const game = getGameById(normalizeGameType(gameType))
+  const game = getGameById(gameType)
+  const registeredModule = getGameModule(gameType)
   const logo = logoUrl || game?.assets?.logo
   const showLogo = !!logo && !(screen === 'form' && (logoUrl || bannerUrl))
+
+  if (registeredModule) {
+    if (mode === 'stage') {
+      return (
+        <div lang={language} className="play-shell overlay-game-host overlay-game-host--contained font-sans">
+          {children}
+        </div>
+      )
+    }
+    return (
+      <OverlayGameHost
+        contained
+        module={registeredModule}
+        language={language}
+        overlayMode={screen === 'play' ? 'result' : 'modal'}
+        stagePhase="overlay_locked"
+        theme={{
+          primary: palette.variables['--color-primary'] ?? '#ffffff',
+          accent: palette.variables['--color-accent'] ?? '#e5e7eb',
+          background: palette.variables['--color-background'] ?? '#090c0f',
+          surface: palette.variables['--color-surface'] ?? 'rgba(255,255,255,0.04)',
+          textMain: palette.variables['--color-text-main'] ?? '#f8fafc',
+          textSub: palette.variables['--color-text-sub'] ?? '#cbd5e1',
+          mode: palette.dark ? 'dark' : 'light',
+        }}
+        player={null}
+        config={{}}
+        result={null}
+        prizeOutcome={screen === 'play' ? 'won' : 'pending'}
+        onStageComplete={() => {}}
+        prizePromo={<ParticipantPrizePromo catalog={prizeCatalog} stickers />}
+        overlayContent={
+          <>
+            {screen === 'play' && bannerUrl && <img src={bannerUrl} alt="" className="max-h-44 w-full rounded-xl object-cover" />}
+            {showLogo && <img src={logo} alt={logoUrl ? t('Logo del cliente') : game?.name}
+              className="play-logo mx-auto w-auto max-w-full object-contain" />}
+            {children}
+          </>
+        }
+      />
+    )
+  }
+
   return <div lang={language} className="play-shell bg-club text-textMain font-sans">
     <div className="relative mx-auto max-w-md w-full flex flex-col">
       <ParticipantPrizePromo catalog={prizeCatalog} stickers />

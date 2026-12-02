@@ -67,7 +67,7 @@ describe('STACK scene controller', () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
     vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(3)
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as WebGL2RenderingContext)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as never)
     vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
       frames.set(++frameId, callback)
       return frameId

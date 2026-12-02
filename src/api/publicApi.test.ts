@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PublicApiError, publicApi } from './publicApi'
 import { DEFAULT_STACK_CONFIG } from '../games/stack/stackLogic'
-import { DEFAULT_RULET4_CONFIG } from '../games/rulet4/rulet4Logic'
+import { DEFAULT_RULETA_CONFIG } from '../games/ruleta/ruletaLogic'
 
 describe('returning email registration contract', () => {
   afterEach(() => { vi.unstubAllGlobals() })
@@ -20,18 +20,18 @@ describe('returning email registration contract', () => {
   })
 })
 
-describe('RULET4 spin contract', () => {
+describe('RULETA spin contract', () => {
   afterEach(() => { vi.unstubAllGlobals() })
   const result = {
-    panel: DEFAULT_RULET4_CONFIG.panels[2], index: 8, configSnapshot: DEFAULT_RULET4_CONFIG,
+    panel: DEFAULT_RULETA_CONFIG.panels[2], index: 8, configSnapshot: DEFAULT_RULETA_CONFIG,
     spunAt: '2026-10-26T12:00:00Z',
   }
 
   it('sends only participant credentials, never a client-selected prize', async () => {
     const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true, result })))
     vi.stubGlobal('fetch', request)
-    expect(await publicApi.spinRulet4('ABC123', 'token')).toEqual(result)
-    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v1/public/rulet4/spin'), expect.objectContaining({
+    expect(await publicApi.spinRuleta('ABC123', 'token')).toEqual(result)
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v1/public/ruleta/spin'), expect.objectContaining({
       method: 'POST', body: '{"gameId":"ABC123","playerToken":"token"}',
     }))
   })
@@ -39,12 +39,12 @@ describe('RULET4 spin contract', () => {
   it.each([
     { ...result, index: -1 },
     { ...result, index: 9 },
-    { ...result, panel: DEFAULT_RULET4_CONFIG.panels[0] },
+    { ...result, panel: DEFAULT_RULETA_CONFIG.panels[0] },
     { ...result, configSnapshot: { panels: [] } },
     { ...result, spunAt: 'invalid' },
   ])('rejects invalid or mismatched server result %#', async (invalid) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true, result: invalid }))))
-    await expect(publicApi.spinRulet4('ABC123', 'token')).rejects.toThrow('Invalid RULET4 result')
+    await expect(publicApi.spinRuleta('ABC123', 'token')).rejects.toThrow('Invalid RULETA result')
   })
 })
 

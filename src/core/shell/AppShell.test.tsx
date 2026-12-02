@@ -51,7 +51,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
-it.each(['EMPAREJA2', 'T1MER', 'STACK', 'L3TRAS', 'RULET4', 'CUPIDO', 'SEMAFORO', 'INFOCARDS', 'IMPOSTOR'].flatMap(type =>
+it.each(['EMPAREJA2', 'T1MER', 'STACK', 'L3TRAS', 'RULETA', 'CUPIDO', 'SEMAFORO', 'INFOCARDS', 'IMPOSTOR'].flatMap(type =>
   [true, false].map(portrait => ({ type, portrait }))))('renders only the canvas for $type, portrait=$portrait, ignoring legacy access', async ({ type, portrait }) => {
   localStorage.setItem('gameType', type)
   state.portrait = portrait

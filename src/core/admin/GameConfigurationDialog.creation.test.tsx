@@ -116,7 +116,7 @@ it('does not allow closing a newly created event before its setup progress has l
   const onClose = mount()
   fireEvent.change(screen.getByLabelText('Nombre de la partida'), { target: { value: 'new_event' } })
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Crear' })) })
-  expect(screen.getByRole('button', { name: 'Eliminar partida' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(onClose).not.toHaveBeenCalled()
   const unload = new Event('beforeunload', { cancelable: true })
@@ -124,7 +124,7 @@ it('does not allow closing a newly created event before its setup progress has l
   expect(unload.defaultPrevented).toBe(true)
 })
 
-it('closing after creation is blocked until every panel has been reviewed', async () => {
+it('asks before deleting when closing a newly created event', async () => {
   const trigger = document.createElement('button')
   document.body.appendChild(trigger)
   trigger.focus()
@@ -136,7 +136,8 @@ it('closing after creation is blocked until every panel has been reviewed', asyn
   expect(trigger).toHaveAttribute('inert')
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   await waitFor(() => expect(onClose).not.toHaveBeenCalled())
-  expect(screen.getByText('Revisa y confirma todos los paneles para finalizar la creación.')).toBeInTheDocument()
+  expect(screen.queryByText('Revisa y confirma todos los paneles para finalizar la creación.')).not.toBeInTheDocument()
+  expect(screen.getByRole('alertdialog', { name: /Eliminar/ })).toBeInTheDocument()
   expect(api.delete).not.toHaveBeenCalled()
   expect(api.post).toHaveBeenCalledTimes(1)
   cleanup()
