@@ -330,6 +330,11 @@
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
+.overlay-game-host__ranking-current {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
 .overlay-game-host__float-toggle {
   position: fixed;
   z-index: 20;
@@ -349,68 +354,101 @@
 }
 
 /* Light mode neutral monochrome open-canvas support */
-html.light-mode .overlay-game-host__layer {
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__layer {
   --color-primary: #111827;
   --color-primary-rgb: 17, 24, 39;
   --color-accent: #374151;
   --color-accent-rgb: 55, 65, 81;
   --color-text-main: #0f172a;
-  --color-text-sub: rgba(15, 23, 42, 0.7);
-  background: radial-gradient(ellipse at 50% 42%, rgba(248, 250, 252, 0.62) 0%, rgba(241, 245, 249, 0.88) 100%);
+  --color-text-sub: rgba(15, 23, 42, 0.72);
+  background: radial-gradient(ellipse at 50% 42%, rgba(248, 250, 252, 0.68) 0%, rgba(241, 245, 249, 0.9) 100%);
 }
 
-html.light-mode .overlay-game-host .overlay-game-host__card {
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__layer--result {
+  background: linear-gradient(
+    180deg,
+    rgba(248, 250, 252, 0.36) 0%,
+    rgba(241, 245, 249, 0.76) 45%,
+    rgba(241, 245, 249, 0.92) 100%
+  );
+}
+
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__card {
   color: #0f172a;
   text-shadow: 0 1px 12px rgba(255, 255, 255, 0.75);
 }
 
-html.light-mode .overlay-game-host .participant-primary-action,
-html.light-mode .overlay-game-host .participant-form button[type="submit"],
-html.light-mode .overlay-game-host .quiz-card button.bg-primary {
+.overlay-game-host[data-overlay-theme="light"] .participant-primary-action,
+.overlay-game-host[data-overlay-theme="light"] .participant-form button[type="submit"],
+.overlay-game-host[data-overlay-theme="light"] .quiz-card button.bg-primary {
   background: #111827 !important;
   border-color: #111827 !important;
   color: #ffffff !important;
 }
 
-html.light-mode .overlay-game-host .participant-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) {
+.overlay-game-host[data-overlay-theme="light"] .participant-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) {
   border-bottom-color: rgba(15, 23, 42, 0.28) !important;
   color: #0f172a !important;
 }
 
-html.light-mode .overlay-game-host .participant-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select):focus {
+.overlay-game-host[data-overlay-theme="light"] .participant-form select option {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+.overlay-game-host[data-overlay-theme="light"] .participant-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select):focus {
   border-bottom-color: #111827 !important;
   box-shadow: 0 2px 0 0 rgba(17, 24, 39, 0.25) !important;
 }
 
-html.light-mode .overlay-game-host .participant-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select)::placeholder {
+.overlay-game-host[data-overlay-theme="light"] .participant-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select)::placeholder {
   color: rgba(15, 23, 42, 0.45);
 }
 
-html.light-mode .overlay-game-host .quiz-card fieldset label {
+.overlay-game-host[data-overlay-theme="light"] .quiz-card fieldset label {
   border-color: rgba(15, 23, 42, 0.16);
   background: rgba(255, 255, 255, 0.68);
 }
 
-html.light-mode .overlay-game-host .quiz-card fieldset label:has(input:checked) {
+.overlay-game-host[data-overlay-theme="light"] .quiz-card fieldset label:has(input:checked) {
   background: rgba(17, 24, 39, 0.1);
   border-color: #111827;
 }
 
-html.light-mode .overlay-game-host__quiz-track {
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__quiz-track {
   background: rgba(15, 23, 42, 0.16);
 }
 
-html.light-mode .overlay-game-host__quiz-fill {
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__quiz-fill {
   background: #111827;
 }
 
-html.light-mode .overlay-game-host__code-badge {
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__code-badge {
   border-color: rgba(15, 23, 42, 0.18);
   background: rgba(255, 255, 255, 0.62);
 }
 
-html.light-mode .overlay-game-host__ranking {
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__ranking {
   border-color: rgba(15, 23, 42, 0.14);
+}
+
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__ranking li + li {
+  border-top-color: rgba(15, 23, 42, 0.1);
+}
+
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__ranking-current {
+  background: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__float-toggle {
+  border-color: rgba(15, 23, 42, 0.22);
+  background: rgba(248, 250, 252, 0.88);
+  color: #0f172a;
+}
+
+.overlay-game-host[data-overlay-theme="light"] .overlay-game-host__viewport > :first-child:not(.overlay-game-host__center) * {
+  border-color: rgba(15, 23, 42, 0.2) !important;
 }
 
 @keyframes overlay-enter {

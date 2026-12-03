@@ -31,7 +31,7 @@ type Props = {
 }
 
 export default function RewardConditions(props: Props) {
-  return ['STACK', 'BASKET'].includes(props.data.game.gameType)
+  return ['STACK', 'BASKET', 'DRIVE'].includes(props.data.game.gameType)
     ? <StackConditions {...props} basket={props.data.game.gameType === 'BASKET'} />
     : <NativeConditions {...props} />
 }

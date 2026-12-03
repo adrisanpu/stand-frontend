@@ -324,7 +324,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
             onChange={(e) => setEligibilityMode(e.target.value as EligibilityMode)}>
             <option value="all">{t('Todos', 'Everyone')}</option>
             <option value="quiz">{t('Cuestionario completado', 'Questionnaire completed')}</option>
-            <option value="validated">{gameType === 'STACK' ? t('Partida completada', 'Game completed') : t('Validados', 'Validated')}</option>
+            <option value="validated">{['STACK', 'DRIVE'].includes(gameType ?? '') ? t('Partida completada', 'Game completed') : t('Validados', 'Validated')}</option>
           </select>
         </label>
         <label htmlFor="number-of-winners" className="space-y-1 text-sm text-textSub">

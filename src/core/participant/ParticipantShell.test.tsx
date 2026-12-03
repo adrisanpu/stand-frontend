@@ -14,7 +14,7 @@ vi.mock('../../api/publicApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/publicApi')>()
   return {
     ...actual,
-    publicApi: { getGame: vi.fn(), getPlayer: vi.fn(), join: vi.fn(), requestEmailCode: vi.fn(), resumeEmailRegistration: vi.fn(), uploadParticipantPhoto: vi.fn(), validate: vi.fn(), spinRuleta: vi.fn(),
+    publicApi: { getGame: vi.fn(), getPlayer: vi.fn(), join: vi.fn(), requestEmailCode: vi.fn(), resumeEmailRegistration: vi.fn(), uploadParticipantPhoto: vi.fn(), validate: vi.fn(), spinRuleta: vi.fn(), startDriveAttempt: vi.fn(), finishDriveAttempt: vi.fn(),
       walletPassUrl: vi.fn((token: string, platform: string) => `/wallet/${platform}?token=${token}`),
     },
   }
@@ -35,6 +35,16 @@ vi.mock('../../games/ruleta/ruletaScene', () => ({
       dispose: vi.fn(),
     }
   },
+}))
+vi.mock('../../games/drive/DriveStage', () => ({
+  default: ({ phase, onStart, onComplete }: {
+    phase: string
+    onStart?: () => void
+    onComplete: (result: { distance: number; finishReason: 'collision'; durationSeconds: number }) => void
+  }) => <div data-testid="drive-test-stage">
+    {phase === 'ready' && <button onClick={onStart}>Start DRIVE test</button>}
+    {phase === 'playing' && <button onClick={() => onComplete({ distance: 125, finishReason: 'collision', durationSeconds: 10 })}>Finish DRIVE test</button>}
+  </div>,
 }))
 vi.mock('../../games/stack/ParticipantPlay', () => ({
   default: ({ assignment }: { assignment: StackAssignment }) => (
@@ -71,6 +81,34 @@ async function advanceToParticipantDetails(email = 'player@example.test') {
 }
 
 describe('ParticipantShell STACK integration', () => {
+  it('starts and finishes DRIVE once and shows the confirmed result', async () => {
+    const drive = { gameType: 'DRIVE' as const, playerId: 1, displayName: 'Alex', attempt: null }
+    vi.mocked(publicApi.getGame).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'DRIVE', isActive: true, playMode: 'mobile',
+      joinChannel: 'web', playerCount: 1, validatedCount: 0, recentPairs: [], joinUrl: '',
+    })
+    vi.mocked(publicApi.getPlayer).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'DRIVE', playerToken: 'token', assignment: drive, prizes: [],
+    })
+    vi.mocked(publicApi.startDriveAttempt).mockImplementation(async ({ attemptId }) => ({
+      ok: true, gameId: 'GAME1234', playerId: 1, attemptId, status: 'started',
+      configVersion: '1', startedAt: '2026-01-01T00:00:00Z',
+      configSnapshot: { configVersion: '1' },
+    }))
+    vi.mocked(publicApi.finishDriveAttempt).mockImplementation(async ({ attemptId }) => ({
+      ok: true, gameId: 'GAME1234', playerId: 1, attemptId, status: 'finished',
+      configVersion: '1', score: 125, rank: 1, finishedAt: '2026-01-01T00:00:10Z', scoreUpdatedAt: '2026-01-01T00:00:10Z',
+    }))
+    savePlayerSession('GAME1234', 'token', drive)
+    renderParticipant()
+    fireEvent.click(await screen.findByRole('button', { name: 'Jugar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start DRIVE test' }))
+    const finish = await screen.findByRole('button', { name: 'Finish DRIVE test' })
+    await act(async () => { fireEvent.click(finish) })
+    expect(await screen.findByTestId('drive-final-score')).toHaveTextContent('125 m')
+    expect(publicApi.finishDriveAttempt).toHaveBeenCalledOnce()
+  })
+
   it('updates the top-final countdown and shows closing, then confirmed closed, without resetting play', async () => {
     vi.useFakeTimers()
     try {
@@ -971,7 +1009,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(screen.queryByRole('img', { name: 'EMPAREJA2' })).not.toBeInTheDocument()
   })
 
-  it.each([true, false])('uses owner appearance instead of participant browser colors (custom: %s)', async (custom) => {
+  it.each([true, false])('enforces the fixed Stand palette and ignores custom and browser colors (custom: %s)', async (custom) => {
       const previousColors = localStorage.getItem(STORAGE_KEY_COLORS)
       const previousMode = localStorage.getItem(STORAGE_KEY_THEME_MODE)
       localStorage.setItem(STORAGE_KEY_COLORS, JSON.stringify({
@@ -991,10 +1029,10 @@ describe('ParticipantShell STACK integration', () => {
         vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pairAssignment))
         renderParticipant()
         expect(await screen.findByRole('img', { name: 'Logo del cliente' })).toBeInTheDocument()
-        expect(document.documentElement.style.getPropertyValue('--color-accent')).toBe(custom ? '#00ff00' : '#22D3EE')
-        expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe(custom ? '#ff0000' : '#B026FF')
-        expect(document.documentElement.style.getPropertyValue('--color-accent-rgb')).toBe(custom ? '0,255,0' : '34,211,238')
-        expect(document.documentElement).toHaveClass('light-mode')
+        expect(document.documentElement.style.getPropertyValue('--color-accent')).toBe('#D1D5DB')
+        expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#9CA3AF')
+        expect(document.documentElement.style.getPropertyValue('--color-accent-rgb')).toBe('209,213,219')
+        expect(document.documentElement).not.toHaveClass('light-mode')
         expect(screen.getByText('Luna').parentElement).toHaveClass('text-accent')
         const validate = screen.getByRole('button', { name: 'Validar pareja' })
         expect(validate).toHaveClass('text-accent', 'bg-[rgba(var(--color-accent-rgb),0.2)]')
@@ -1009,7 +1047,7 @@ describe('ParticipantShell STACK integration', () => {
       }
   })
 
-  it('keeps the event appearance, logo and banner during gameplay and validation', async () => {
+  it('keeps the event logo and banner during gameplay and validation while ignoring legacy custom colors', async () => {
     vi.mocked(publicApi.getGame).mockResolvedValue({
       ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', isActive: true,
       playMode: 'mobile', joinChannel: 'web', clientLogoUrl: '/account-logo.png',
@@ -1026,8 +1064,8 @@ describe('ParticipantShell STACK integration', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Validar pareja' }))
     expect(screen.getByRole('img', { name: 'Logo del cliente' })).toHaveAttribute('src', '/event-logo.png')
     expect(document.querySelector('img[src="/event-banner.png"]')).toBeInTheDocument()
-    expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#123456')
-    expect(document.documentElement).toHaveClass('light-mode')
+    expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#9CA3AF')
+    expect(document.documentElement).not.toHaveClass('light-mode')
     expect(screen.getByRole('button', { name: 'Validar' })).toBeInTheDocument()
   })
 

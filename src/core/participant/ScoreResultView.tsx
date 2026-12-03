@@ -18,16 +18,18 @@ export function buildCenteredRankingWindow(
     rank?: number | null
     time?: number | null
     score?: number | null
+    scoreSuffix?: string
   },
   neighbors = 2,
 ): CenteredRankingRow[] {
   if (!Array.isArray(ranking) || ranking.length === 0) return []
 
   const sorted = [...ranking].sort((a, b) => a.rank - b.rank)
+  const suffix = current.scoreSuffix ?? ''
   const formatEntry = (entry: PublicRankingEntry) =>
     typeof entry.timer === 'number'
       ? `${entry.timer.toFixed(3)} s`
-      : String(entry.score)
+      : `${entry.score}${suffix}`
 
   let meIndex = -1
   if (current.rank != null) {
@@ -61,7 +63,7 @@ export function buildCenteredRankingWindow(
       typeof current.time === 'number'
         ? `${current.time.toFixed(3)} s`
         : current.score != null
-        ? String(current.score)
+        ? `${current.score}${suffix}`
         : '—'
     const myRow: CenteredRankingRow = {
       key: `me-${current.rank}`,
@@ -95,6 +97,7 @@ type Props = {
   ranking?: PublicRankingEntry[]
   playerTime?: number | null
   playerScore?: number | null
+  scoreSuffix?: string
   notice: string
   children: ReactNode
 }
@@ -107,6 +110,7 @@ export default function ScoreResultView({
   ranking,
   playerTime,
   playerScore,
+  scoreSuffix,
   notice,
   children,
 }: Props) {
@@ -116,6 +120,7 @@ export default function ScoreResultView({
     rank,
     time: playerTime,
     score: playerScore,
+    scoreSuffix,
   })
 
   return (
@@ -144,7 +149,7 @@ export default function ScoreResultView({
                   aria-current={row.isCurrentPlayer ? 'true' : undefined}
                   className={
                     row.isCurrentPlayer
-                      ? 'bg-white/15 font-semibold text-white'
+                      ? 'overlay-game-host__ranking-current font-semibold'
                       : 'text-textSub'
                   }
                 >

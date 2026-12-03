@@ -12,7 +12,10 @@ import { L3trasPlayView } from '../../games/l3tras/ParticipantPlay'
 import { PairPlayView } from '../../games/semaforo/ParticipantPlay'
 import { InfocardsPlayView } from '../../games/infocards/ParticipantPlay'
 import { ImpostorRound } from '../../games/impostor/ParticipantPlay'
-import BasketLocalPreview from '../../games/basket/LocalPreview'
+import BasketStage from '../../games/basket/BasketStage'
+import { useLocalBasketPreviewController } from '../../games/basket/useBasketController'
+import DriveStage from '../../games/drive/DriveStage'
+import { useLocalDrivePreviewController } from '../../games/drive/useDriveController'
 import type { ImpostorParticipantState } from '../../api/publicApi'
 import { mobileActionClass } from '../participant/useMobilePlay'
 import { localPairAnswer, localPairQuestions, useLocalMobilePreview, type PreviewSettings } from './localMobilePreview'
@@ -28,7 +31,7 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
   const integer = (value: unknown, min: number, max: number) =>
     typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
   switch (gameType) {
-    case 'T1MER': case 'SEMAFORO': case 'BASKET': return null
+    case 'T1MER': case 'SEMAFORO': case 'BASKET': case 'DRIVE': return null
     case 'STACK': return isStackConfig(settings) ? null : t('Revisa la configuración de STACK antes de probar.', 'Check the STACK settings before playing.')
     case 'RULETA': return isRuletaConfig(settings) ? null : t('Revisa los paneles y pesos de RULETA antes de probar.', 'Check the RULETA panels and weights before playing.')
     case 'L3TRAS':
@@ -413,6 +416,158 @@ function ImpostorPreview({ settings }: { settings: PreviewSettings }) {
   </div>
 }
 
+function BasketPreview() {
+  const { t } = useOperatorLanguage()
+  const controller = useLocalBasketPreviewController(t)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <BasketStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={controller.stagePhase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#9CA3AF',
+            accent: '#D1D5DB',
+            background: '#0B0A12',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#EAEAF2',
+            textSub: '#9AA0A6',
+            mode: 'dark',
+          }}
+          player={{ displayName: 'Alex' }}
+          config={controller.stageConfig}
+          result={controller.result}
+          prizeOutcome={simulatedOutcome}
+          onStart={controller.startOrRetry}
+          onComplete={() => {}}
+        />
+      </div>
+      {controller.status === 'finished' && controller.result && (
+        <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
+          <p role="status" className="text-xs font-semibold text-white/90">
+            {t('Resultado simulado', 'Simulated result')}: {controller.result.score} {t('canastas', 'baskets')}
+          </p>
+          <p className="text-[11px] text-white/70">
+            {t('Prueba local, sin ranking ni premios.', 'Local preview, no leaderboard or prizes.')}
+          </p>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+            {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setSimulatedOutcome(outcome)}
+                className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+              >
+                {outcome === 'won'
+                  ? t('Premio', 'Won')
+                  : outcome === 'lost'
+                  ? t('Sin premio', 'Lost')
+                  : outcome === 'pending'
+                  ? t('Pendiente', 'Pending')
+                  : t('Neutral', 'Neutral')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DrivePreview() {
+  const { t } = useOperatorLanguage()
+  const controller = useLocalDrivePreviewController()
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <DriveStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={controller.phase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#FF4F9A',
+            accent: '#3DF5E0',
+            background: '#120A24',
+            surface: 'rgba(255,255,255,0.06)',
+            textMain: '#F8F4FF',
+            textSub: '#C9B8E6',
+            mode: 'dark',
+            gameName: 'DRIVE',
+          }}
+          player={{ displayName: 'Alex' }}
+          config={{
+            configVersion: '1',
+            courseSeed: 202607,
+            roadHalfWidth: 5.5,
+            initialSpeed: 18,
+            maxSpeed: 54,
+            speedRampDistance: 1200,
+            resetNonce: controller.resetNonce,
+            labels: {
+              distanceLabel: t('Distancia', 'Distance'),
+              speedLabel: t('Velocidad', 'Speed'),
+              muteLabel: t('Silenciar sonido', 'Mute sound'),
+              unmuteLabel: t('Activar sonido', 'Unmute sound'),
+              controlsHint: t('Mantén pulsado el volante a izquierda o derecha (o usa ← / →). Prueba local sin guardado.', 'Hold left or right on the steering wheel (or use ← / →). Local preview with no saving.'),
+              startLabel: t('Arrancar', 'Start driving'),
+              retry3dLabel: t('Reintentar 3D', 'Retry 3D'),
+              steeringGroupLabel: t('Volante de dirección', 'Steering wheel'),
+              steerLeftLabel: t('Girar a la izquierda', 'Steer left'),
+              steerRightLabel: t('Girar a la derecha', 'Steer right'),
+            },
+          }}
+          result={controller.lastResult}
+          prizeOutcome={simulatedOutcome}
+          onStart={controller.start}
+          onComplete={controller.finish}
+        />
+      </div>
+      {controller.phase === 'finished' && controller.lastResult && (
+        <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#120a24]/92 px-4 py-3 text-center text-white backdrop-blur-md">
+          <p role="status" className="text-xs font-semibold text-white/95">
+            {t('Resultado simulado', 'Simulated result')}: {controller.lastResult.distance} m
+          </p>
+          <p className="text-[11px] text-white/70">
+            {t('Prueba local, sin ranking ni premios.', 'Local preview, no leaderboard or prizes.')}
+          </p>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+            {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setSimulatedOutcome(outcome)}
+                className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+              >
+                {outcome === 'won'
+                  ? t('Premio', 'Won')
+                  : outcome === 'lost'
+                  ? t('Sin premio', 'Lost')
+                  : outcome === 'pending'
+                  ? t('Pendiente', 'Pending')
+                  : t('Neutral', 'Neutral')}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={controller.reset}
+            className="mt-1 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25"
+          >
+            {t('Jugar otra vez', 'Play again')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function PlayableGamePreview({ gameType, settings, gameId, content }: {
   gameType: string; settings: PreviewSettings; gameId?: string; content?: PreviewContent
 }) {
@@ -424,7 +579,8 @@ export default function PlayableGamePreview({ gameType, settings, gameId, conten
     case 'SEMAFORO': return <SemaforoPreview settings={settings} gameId={gameId} content={content} />
     case 'EMPAREJA2': return <PairPreview settings={settings} />
     case 'IMPOSTOR': return <ImpostorPreview settings={settings} />
-    case 'BASKET': return <BasketLocalPreview />
+    case 'BASKET': return <BasketPreview />
+    case 'DRIVE': return <DrivePreview />
     default: return null
   }
 }

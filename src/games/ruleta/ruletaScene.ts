@@ -5,7 +5,6 @@ import {
   CircleGeometry,
   CylinderGeometry,
   DirectionalLight,
-  ExtrudeGeometry,
   Group,
   HemisphereLight,
   Mesh,
@@ -14,7 +13,6 @@ import {
   PerspectiveCamera,
   PointLight,
   Scene,
-  Shape,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
@@ -51,10 +49,8 @@ const RADIUS = 0.88
 const BOWL_OUTER = 1.12
 const FACE_SIZE = 1024
 const FALLBACK_COLOR = '#B91C1C'
-const POINTER_KICK = 0.34
-const POINTER_DECAY_MS = 95
-// Half extent of the framed content (mahogany bowl, brass rim, top marker) in world units.
-const FRAME = 1.32
+// Half extent of the framed content (mahogany bowl and brass rim) in world units.
+const FRAME = 1.22
 
 function textColor(color: string): string {
   const match = /^#?([\da-f]{6})$/i.exec(color.trim())
@@ -120,7 +116,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
   let height = 0
   let ratio = 0
   let dragOffset = 0
-  let spinState: { target: number; elapsed: number; ticks: number; tickAt: number } | null = null
+  let spinState: { target: number; elapsed: number } | null = null
 
   const step = TAU / count
   const duration = spinDurationMs(reducedMotion)
@@ -129,8 +125,6 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
   const stand = new Group()
   const wheel = new Group()
   wheel.name = 'ruleta-wheel'
-  const pointer = new Group()
-  pointer.name = 'ruleta-pointer'
   let ball!: Mesh
   let winner!: Mesh
 
@@ -378,21 +372,6 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
     ball.name = 'ruleta-ball'
     ball.visible = false
     stand.add(ball)
-
-    const shape = new Shape()
-    shape.moveTo(-0.075, 0)
-    shape.lineTo(0.075, 0)
-    shape.lineTo(0, -0.21)
-    shape.closePath()
-    const blade = new Mesh(geometry(new ExtrudeGeometry(shape, { depth: 0.045, bevelEnabled: false })), accentMetal)
-    blade.position.z = 0.05
-    pointer.add(blade)
-    const pivot = new Mesh(geometry(new CylinderGeometry(0.044, 0.044, 0.095, 24)), gold)
-    pivot.rotation.x = Math.PI / 2
-    pivot.position.z = 0.068
-    pointer.add(pivot)
-    pointer.position.set(0, BOWL_OUTER + 0.02, 0.02)
-    stand.add(pointer)
   }
 
   function render(): void {
@@ -419,9 +398,8 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
     ball.position.set(Math.sin(angle) * radius, Math.cos(angle) * radius, z)
   }
 
-  function pose(angle: number, pointerAngle: number): void {
+  function pose(angle: number): void {
     wheel.rotation.z = -angle
-    pointer.rotation.z = pointerAngle
   }
 
   function schedule(): void {
@@ -450,7 +428,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
     lastTime = timestamp
     try {
       if (active.elapsed >= duration) {
-        pose(active.target, 0)
+        pose(active.target)
         const settledBall = sampleBallPose(duration, reducedMotion)
         ball.visible = true
         setBallFromPose(settledBall.angle, settledBall.radius, settledBall.z)
@@ -462,13 +440,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
         return
       }
       const angle = sampleWheelAngle(active.target, active.elapsed, reducedMotion)
-      const ticks = Math.floor(angle / step)
-      if (ticks !== active.ticks) {
-        active.ticks = ticks
-        active.tickAt = active.elapsed
-      }
-      const kick = reducedMotion ? 0 : POINTER_KICK * Math.exp(-(active.elapsed - active.tickAt) / POINTER_DECAY_MS)
-      pose(angle, kick)
+      pose(angle)
       const bp = sampleBallPose(active.elapsed, reducedMotion)
       ball.visible = true
       setBallFromPose(bp.angle, bp.radius, bp.z)
@@ -547,8 +519,8 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
       dragOffset = 0
       winner.visible = false
       winner.rotation.z = -index * step
-      spinState = { target, elapsed: 0, ticks: 0, tickAt: -Infinity }
-      pose(0, 0)
+      spinState = { target, elapsed: 0 }
+      pose(0)
       const startBall = sampleBallPose(0, reducedMotion)
       ball.visible = true
       setBallFromPose(startBall.angle, startBall.radius, startBall.z)
@@ -569,7 +541,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
       dragOffset = 0
       winner.rotation.z = -index * step
       winner.visible = true
-      pose(target, 0)
+      pose(target)
       const settled = sampleBallPose(duration, true)
       ball.visible = true
       setBallFromPose(settled.angle, settled.radius, settled.z)
@@ -578,7 +550,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
     setDragOffset(radians) {
       if (disposed || failed || spinState) return
       dragOffset = radians
-      pose(dragOffset, 0)
+      pose(dragOffset)
       try { render() } catch (cause) { fail(cause) }
     },
     reset() {
@@ -588,7 +560,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
       dragOffset = 0
       winner.visible = false
       ball.visible = false
-      pose(0, 0)
+      pose(0)
       if (failed) return
       try { render() } catch (cause) { fail(cause) }
     },

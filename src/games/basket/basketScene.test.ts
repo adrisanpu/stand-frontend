@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { BasketSceneController } from './basketScene'
 import { hoopXAt, simulateBasketShotDetailed } from './basketLogic'
 
-const renderer = vi.hoisted(() => ({ render: vi.fn(), dispose: vi.fn() }))
+const renderer = vi.hoisted(() => ({ render: vi.fn(), dispose: vi.fn(), forceContextLoss: vi.fn() }))
 vi.mock('three', async () => {
   const actual = await vi.importActual<typeof import('three')>('three')
   return { ...actual, WebGLRenderer: class {
@@ -12,7 +12,7 @@ vi.mock('three', async () => {
     setSize() {}
     render = renderer.render
     dispose = renderer.dispose
-    forceContextLoss() {}
+    forceContextLoss = renderer.forceContextLoss
   } }
 })
 
@@ -101,5 +101,18 @@ describe('BASKET procedural scene timing and lifecycle', () => {
     const state = controller as unknown as SceneState
     expect(state.feedbackUntil).toBe(0)
     expect(state.net.rotation.z).toBe(0)
+  })
+
+  it('disposes cleanly without poisoning the canvas context for StrictMode remounts', () => {
+    renderer.dispose.mockClear()
+    renderer.forceContextLoss.mockClear()
+    const first = new BasketSceneController(canvas)
+    first.dispose()
+    expect(renderer.dispose).toHaveBeenCalledOnce()
+    expect(renderer.forceContextLoss).not.toHaveBeenCalled()
+
+    controller = new BasketSceneController(canvas)
+    renderAt(100)
+    expect(renderer.render).toHaveBeenCalledOnce()
   })
 })

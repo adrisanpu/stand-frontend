@@ -98,12 +98,15 @@ export type PublicGameResponse = {
   ranking?: PublicRankingEntry[]
   stackConfig?: StackConfig
   basketConfig?: BasketConfig
+  driveConfig?: DriveConfig
   ruletaConfig?: RuletaSettings
   kivlyReward?: { name: string }
   stackStartSnapshot?: boolean
   stackFinishSupported?: boolean
   basketStartSnapshot?: boolean
   basketFinishSupported?: boolean
+  driveStartSnapshot?: boolean
+  driveFinishSupported?: boolean
   stackPrizeState?: 'open' | 'closing' | 'closed'
   stackPrizeRules?: import('./stackPrizes').StackPrizePromotion[]
   stackAutoCloseAt?: number
@@ -169,6 +172,30 @@ export type BasketAssignment = {
   displayName?: string
   profilePicUrl?: string | null
   attempt: BasketAttempt | null
+  score?: number
+  rank?: number | null
+  scoreUpdatedAt?: string
+}
+
+export type DriveConfig = {
+  configVersion: '1'
+}
+
+export type DriveAttempt = {
+  attemptId: string
+  status: 'started' | 'finished' | 'expired' | 'excluded'
+  startedAt: string
+  configVersion: '1'
+  finishedAt?: string
+  finishReason?: 'collision' | 'offroad' | 'interrupted'
+}
+
+export type DriveAssignment = {
+  gameType: 'DRIVE'
+  playerId: number
+  displayName?: string
+  profilePicUrl?: string | null
+  attempt: DriveAttempt | null
   score?: number
   rank?: number | null
   scoreUpdatedAt?: string
@@ -245,7 +272,7 @@ export function isMobileAssignment(assignment: PlayerAssignment | null): assignm
     && ['L3TRAS', 'SEMAFORO', 'CUPIDO', 'INFOCARDS'].includes(assignment.gameType) && 'play' in assignment)
 }
 
-export type PlayerAssignment = Empareja2Assignment | T1merAssignment | StackAssignment | BasketAssignment | ImpostorAssignment | RuletaAssignment | MobileAssignment
+export type PlayerAssignment = Empareja2Assignment | T1merAssignment | StackAssignment | BasketAssignment | DriveAssignment | ImpostorAssignment | RuletaAssignment | MobileAssignment
 
 export function isStackAssignment(assignment: PlayerAssignment): assignment is StackAssignment {
   return 'gameType' in assignment && assignment.gameType === 'STACK'
@@ -253,6 +280,34 @@ export function isStackAssignment(assignment: PlayerAssignment): assignment is S
 
 export function isBasketAssignment(assignment: PlayerAssignment | null): assignment is BasketAssignment {
   return Boolean(assignment && 'gameType' in assignment && assignment.gameType === 'BASKET')
+}
+
+export function isDriveAssignment(assignment: PlayerAssignment | null): assignment is DriveAssignment {
+  return Boolean(assignment && 'gameType' in assignment && assignment.gameType === 'DRIVE')
+}
+
+export type DriveStartResponse = {
+  ok: true
+  gameId: string
+  playerId: number
+  attemptId: string
+  status: 'started'
+  configVersion: '1'
+  startedAt: string
+  configSnapshot: DriveConfig
+}
+
+export type DriveFinishResponse = {
+  ok: true
+  gameId: string
+  playerId: number
+  attemptId: string
+  status: 'finished'
+  configVersion: '1'
+  score: number
+  rank: number | null
+  scoreUpdatedAt: string
+  finishedAt: string
 }
 
 export type BasketStartResponse = {
@@ -553,6 +608,24 @@ export const publicApi = {
 
   finishStackAttempt: (body: { gameId: string; playerToken: string; attemptId: string; placements: readonly StackPlacement[] }) =>
     publicRequest<StackFinishResponse>('/v1/public/score', {
+      method: 'POST',
+      body: JSON.stringify({ ...body, action: 'finish' }),
+    }),
+
+  startDriveAttempt: (body: { gameId: string; playerToken: string; attemptId: string }) =>
+    publicRequest<DriveStartResponse>('/v1/public/score', {
+      method: 'POST',
+      body: JSON.stringify({ ...body, action: 'start' }),
+    }),
+
+  finishDriveAttempt: (body: {
+    gameId: string
+    playerToken: string
+    attemptId: string
+    distance: number
+    reason?: 'collision' | 'offroad' | 'interrupted'
+  }) =>
+    publicRequest<DriveFinishResponse>('/v1/public/score', {
       method: 'POST',
       body: JSON.stringify({ ...body, action: 'finish' }),
     }),

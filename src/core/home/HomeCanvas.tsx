@@ -4,6 +4,7 @@ import { getJoinUrl } from '../lib/joinUrl'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import QRCode from '../widgets/QRCode'
 import { HOME_GRID, HOME_UNIT, type HomeComposition, type HomeItem, type HomeOrientation, type HomeStyle } from './canvasModel'
+import HomeDefaultBackground from './HomeDefaultBackground'
 import './homeCanvas.css'
 
 export type HomeCanvasProps = {
@@ -11,6 +12,7 @@ export type HomeCanvasProps = {
   orientation: HomeOrientation
   gameId: string
   gameName: string
+  gameType?: string
   logoSrc?: string | null
   backgroundUrl?: string | null
   /** Default game stage backdrop shown when no custom background image/video or solid color is configured. */
@@ -109,7 +111,7 @@ function VideoBackground({ src, preview, controls }: { src: string; preview: boo
 }
 
 export default function HomeCanvas({
-  composition, orientation, gameId, gameName, logoSrc, backgroundUrl, defaultBackgroundUrl, players, ranking, raffle, prizes,
+  composition, orientation, gameId, gameName, gameType, logoSrc, backgroundUrl, defaultBackgroundUrl, players, ranking, raffle, prizes,
   preview = false, fit = false, stretch = false, overlay, viewportTransform,
 }: HomeCanvasProps) {
   const { t } = useOperatorLanguage()
@@ -179,6 +181,8 @@ export default function HomeCanvas({
       {composition.background && backgroundUrl ? (composition.background.type === 'video'
         ? <VideoBackground key={composition.background.key} src={backgroundUrl} preview={preview || !!overlay} controls={controls} />
         : <img crossOrigin="anonymous" src={backgroundUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setImageError(true)} />)
+        : !composition.background && !composition.backgroundColor && gameType
+        ? <HomeDefaultBackground key={gameType} gameType={gameType} fallbackUrl={defaultBackgroundUrl} />
         : !composition.background && !composition.backgroundColor && defaultBackgroundUrl
         ? <img crossOrigin="anonymous" src={defaultBackgroundUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
         : null}

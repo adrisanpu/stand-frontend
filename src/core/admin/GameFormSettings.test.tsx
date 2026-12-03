@@ -72,7 +72,7 @@ it('saves the default language from client settings and previews it', async () =
   expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
   expect(onSectionDirtyChange).toHaveBeenCalledWith('client', true)
   fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
-  await screen.findByText('Colores de la partida guardados y confirmados.')
+  await screen.findByText('Configuración de cliente guardada y confirmada.')
   expect(snapshot.formConfig.defaultLanguage).toBe('en')
 })
 
@@ -124,7 +124,7 @@ it('retains the saved shared logo and allows removing it without a library', asy
   expect(sectionDirty).toHaveBeenCalledWith('client', true)
   expect(api.put).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
-  await screen.findByText('Colores de la partida guardados y confirmados.')
+  await screen.findByText('Configuración de cliente guardada y confirmada.')
   expect(snapshot.formConfig.logoKey).toBeNull()
   rerender(<GameFormSettings gameId="EVENT" section="questionnaire" onSectionDirtyChange={sectionDirty} />)
   expect(screen.queryByLabelText('Subir logo')).not.toBeInTheDocument()
@@ -510,7 +510,7 @@ it('retains and saves both tab drafts with the same revision and shared appearan
   expect(screen.queryByLabelText('Descripción del cuestionario')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Color principal')).not.toBeInTheDocument()
   const phone = within(screen.getByRole('region', { name: 'Vista previa' })).getByRole('group', { name: 'Vista en el móvil del participante' })
-  expect(phone).toHaveStyle('--color-primary: #123456')
+  expect(phone).toHaveStyle('--color-primary: #9CA3AF')
   expect(phone).toHaveAttribute('data-participant-theme', 'light')
   expect(phone.querySelector('.play-shell .play-card')).not.toBeNull()
   expect(document.documentElement.style.getPropertyValue('--color-primary')).not.toBe('#123456')
@@ -541,7 +541,7 @@ it('saves only client while retaining pending registration and questionnaire dra
   fireEvent.change(screen.getByLabelText('Texto de la pregunta 1'), { target: { value: 'Draft question' } })
   rerender(<GameFormSettings gameId="EVENT" section="client" />)
   fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
-  await screen.findByText('Colores de la partida guardados y confirmados.')
+  await screen.findByText('Configuración de cliente guardada y confirmada.')
   expect(snapshot.formConfig.defaultLanguage).toBe('en')
   expect(snapshot.participantFields.address?.enabled).not.toBe(true)
   expect(snapshot.questions).toEqual([])
@@ -565,3 +565,29 @@ it('preserves both drafts if another session changed a different edited section 
   rerender(<GameFormSettings gameId="EVENT" section="client" />)
   expect(screen.getByRole('combobox', { name: 'Idioma por defecto' })).toHaveValue('en')
 })
+
+it('shows the light/dark overlay selector only for decoupled games, defaults to dark, and saves themeMode', async () => {
+  snapshot.gameType = 'EMPAREJA2'
+  const { unmount } = render(<GameFormSettings gameId="EVENT" section="client" />)
+  await screen.findByRole('combobox', { name: 'Idioma por defecto' })
+  expect(screen.queryByRole('radiogroup', { name: 'Modo de la capa común' })).not.toBeInTheDocument()
+  unmount()
+
+  snapshot.gameType = 'BASKET'
+  render(<GameFormSettings gameId="EVENT" section="client" />)
+  const group = await screen.findByRole('radiogroup', { name: 'Modo de la capa común' })
+  const darkRadio = within(group).getByRole('radio', { name: 'Oscuro' })
+  const lightRadio = within(group).getByRole('radio', { name: 'Claro' })
+  expect(darkRadio).toBeChecked()
+  expect(lightRadio).not.toBeChecked()
+  const preview = screen.getByRole('region', { name: 'Vista previa' })
+  expect(preview.querySelector('.overlay-game-host')).toHaveAttribute('data-overlay-theme', 'dark')
+
+  fireEvent.click(lightRadio)
+  expect(lightRadio).toBeChecked()
+  expect(preview.querySelector('.overlay-game-host')).toHaveAttribute('data-overlay-theme', 'light')
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
+  await screen.findByText('Configuración de cliente guardada y confirmada.')
+  expect(snapshot.formConfig.appearance).toEqual({ colors: null, themeMode: 'light' })
+})
+

@@ -141,7 +141,7 @@ it('unlocks valid panels in order without changing tabs and only then allows pla
     expect(screen.getByRole('tab', { name: reviewOrder[index] })).toHaveTextContent(reviewOrder[index])
     expect(screen.getByRole('tab', { name: reviewOrder[index] }).textContent).toBe(reviewOrder[index])
     if (reviewOrder[index + 1]) {
-      expect(screen.getByRole('tab', { name: reviewOrder[index + 1] })).toBeEnabled()
+      await waitFor(() => expect(screen.getByRole('tab', { name: reviewOrder[index + 1] })).toBeEnabled())
       fireEvent.click(screen.getByRole('tab', { name: reviewOrder[index + 1] }))
     }
   }

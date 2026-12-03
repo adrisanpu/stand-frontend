@@ -288,6 +288,8 @@ it('switches the event table when another game reaches the centre of the showcas
   fireEvent.keyDown(listbox, { key: 'ArrowRight' })
   expect(listbox).toHaveAttribute('aria-activedescendant', 'showcase-BASKET')
   fireEvent.keyDown(listbox, { key: 'ArrowRight' })
+  expect(listbox).toHaveAttribute('aria-activedescendant', 'showcase-DRIVE')
+  fireEvent.keyDown(listbox, { key: 'ArrowRight' })
   expect(listbox).toHaveAttribute('aria-activedescendant', 'showcase-EMPAREJA2')
   expect(screen.getByText('Este juego no tiene partidas.')).toBeInTheDocument()
 })

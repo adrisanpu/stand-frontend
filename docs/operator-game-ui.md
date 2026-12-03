@@ -2,7 +2,7 @@
 
 Conventions for the operator canvas, participant gameplay and event configuration.
 All gameplay runs on participant phones at `/play/:gameId`; the stand displays
-only the configurable Home, not an interactive game engine.
+the configurable Home and may render a non-interactive scene as its background.
 
 ## RULET4: 3D prize wheel
 
@@ -106,9 +106,16 @@ the left, the playable preview on the right. On mobile these stack in that order
 
 Home uses the same `HomeCanvas` renderer as the live display, with
 sample counters, raffle and (when supported) ranking. Draft canvas content and media
-update locally; no polling, game actions, iframe or additional dependencies are
-used. The editor itself shows the design; there is no duplicate Home or mobile
-preview in Home. It never mounts participant sessions, 3D engines or timers.
+update locally. When no background media or color is configured, Home displays
+the game's default scene: the locked, non-interactive stages for T1MER, RULETA,
+BASKET and DRIVE, a local STACK scene, or an original static illustration for
+the other games. No participant session, backend action or prize is created by
+these decorative scenes. They are removed while the tab is hidden or reduced
+motion is requested; the static background also serves as the WebGL fallback
+and is used in PNG snapshots. Custom media and colors take precedence without
+changing saved canvas data. Scenes use default visual settings rather than the
+event's unsaved gameplay configuration. The editor itself shows the design;
+there is no duplicate Home or mobile preview in Home.
 The QR is generated locally. Preview CSS variables are scoped to its
 canvas and never change the operator theme. Client, Registration and Questionnaire
 keep their own previews and drafts across tab changes. Saving one section persists

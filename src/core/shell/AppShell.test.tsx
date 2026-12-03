@@ -25,6 +25,9 @@ vi.mock('../widgets/RaffleData', () => ({ default: (props: unknown) => <div data
 vi.mock('../widgets/Ranking', () => ({ default: (props: unknown) => <div data-testid="ranking" data-props={JSON.stringify(props)}>Ranking</div> }))
 vi.mock('../widgets/HomePrizes', () => ({ default: (props: unknown) => <div data-testid="prizes" data-props={JSON.stringify(props)}>Premios</div> }))
 vi.mock('../widgets/QRCode', () => ({ default: ({ data }: { data: string }) => <div data-testid="qr" data-url={data} /> }))
+vi.mock('../home/HomeDefaultBackground', () => ({
+  default: ({ gameType }: { gameType: string }) => <div data-testid="default-background" data-game={gameType} />,
+}))
 
 function media(selected = false): UserMediaResponse {
   const logo = { id: 'client', kind: 'logo' as const, name: 'Client', fileName: 'logo.png', contentType: 'image/png', sizeBytes: 10, key: 'client', url: '/client.png' }
@@ -51,7 +54,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
-it.each(['EMPAREJA2', 'T1MER', 'STACK', 'L3TRAS', 'RULETA', 'CUPIDO', 'SEMAFORO', 'INFOCARDS', 'IMPOSTOR'].flatMap(type =>
+it.each(['EMPAREJA2', 'T1MER', 'STACK', 'L3TRAS', 'RULETA', 'CUPIDO', 'SEMAFORO', 'INFOCARDS', 'IMPOSTOR', 'BASKET', 'DRIVE'].flatMap(type =>
   [true, false].map(portrait => ({ type, portrait }))))('renders only the canvas for $type, portrait=$portrait, ignoring legacy access', async ({ type, portrait }) => {
   localStorage.setItem('gameType', type)
   state.portrait = portrait
@@ -60,6 +63,7 @@ it.each(['EMPAREJA2', 'T1MER', 'STACK', 'L3TRAS', 'RULETA', 'CUPIDO', 'SEMAFORO'
   expect(await screen.findByTestId('qr')).toHaveAttribute('data-url', getJoinUrl('ABC123', 'web'))
   expect(screen.getByRole('img', { name: 'Logo del evento' })).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.png`)
   const stage = screen.getByLabelText('Lienzo del Home').querySelector<HTMLElement>('[data-home-stage]')!
+  expect(screen.getByTestId('default-background')).toHaveAttribute('data-game', type)
   expect(stage.style.transform).toBe('')
   expect(screen.getByTestId('players')).toBeInTheDocument()
   expect(screen.getByTestId('raffle')).toBeInTheDocument()

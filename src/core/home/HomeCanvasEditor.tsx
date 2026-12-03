@@ -301,7 +301,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
             'Could not embed an image in the PNG. Check your connection and reload the canvas to renew its links.',
           ))
         },
-        filter: node => !(node instanceof Element && node.matches('.home-item-select, .home-item-resize, .home-canvas-empty')),
+        filter: node => !(node instanceof Element && node.matches('.home-item-select, .home-item-resize, .home-canvas-empty, .home-default-background__scene')),
       })
       if (!blob) throw new Error(t('No se pudo generar la imagen.', 'Could not generate the image.'))
       const url = URL.createObjectURL(blob)
@@ -377,7 +377,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
             if (!disabled && event.target instanceof Element && !event.target.closest('[data-home-item]')) setSelectedId(null)
           }}>
           <div ref={previewRef} className="h-full" style={homePreviewTheme(definition, appearance)}>
-            <HomeCanvas composition={composition} orientation={orientation} gameId={gameId} gameName={gameName}
+            <HomeCanvas composition={composition} orientation={orientation} gameId={gameId} gameName={gameName} gameType={confirmed?.gameType}
               logoSrc={logoSrc || definition?.assets?.logo} backgroundUrl={backgroundUrl}
               defaultBackgroundUrl={definition?.assets?.backgroundImage} preview fit viewportTransform={viewport} {...samples}
               overlay={item => <>

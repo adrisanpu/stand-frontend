@@ -47,7 +47,7 @@ export default function GamePlayPreview({ gameType, settings, gameId, content, f
     }
   }, [])
   const type = normalizeGameType(gameType)
-  if (settings === undefined && type !== 'BASKET') return <StaticGamePlayPreview gameType={gameType} />
+  if (settings === undefined && type !== 'BASKET' && type !== 'DRIVE') return <StaticGamePlayPreview gameType={gameType} />
   const error = previewConfigurationError(type, settings ?? {}, t)
   return <section className="flex min-h-full flex-col gap-3" aria-label={t('Prueba jugable aislada', 'Isolated playable preview')}>
     {changed && <p role="status">{t('La configuración ha cambiado. La prueba se ha reiniciado con el borrador.', 'Settings changed. The preview restarted with the draft.')}</p>}
@@ -76,10 +76,21 @@ function StaticGamePlayPreview({ gameType }: { gameType: string }) {
   const actionClass = 'w-full rounded-xl border border-primary/40 bg-primary/20 py-3 font-bold text-primary disabled:opacity-100'
   switch (gameType.toUpperCase()) {
     case 'BASKET':
-      return <div className="space-y-5 text-center">
+      return <div
+        className="relative flex min-h-[380px] flex-col items-center justify-between overflow-hidden rounded-2xl bg-[#121018] bg-cover bg-center p-6 text-center text-white"
+        style={{ backgroundImage: 'linear-gradient(180deg, rgba(10,12,18,0.42), rgba(18,12,8,0.72)), url("/games/basket/basket-backdrop.webp")' }}
+      >
         <h2 className="text-xl font-bold">BASKET</h2>
-        <img src="/images/basket-logo.png" alt="" className="mx-auto h-48 w-48 object-contain" />
-        <p className="text-sm text-textSub">{t('Desliza desde el balón y consigue canastas en 30 segundos.', 'Swipe from the ball and score baskets in 30 seconds.')}</p>
+        <p className="text-sm text-white/85">{t('Desliza desde el balón y consigue canastas en 30 segundos.', 'Swipe from the ball and score baskets in 30 seconds.')}</p>
+        <button type="button" disabled className={actionClass}>{t('EMPEZAR', 'START')}</button>
+      </div>
+    case 'DRIVE':
+      return <div
+        className="relative flex min-h-[380px] flex-col items-center justify-between overflow-hidden rounded-2xl bg-[#120a24] bg-cover bg-center p-6 text-center text-white"
+        style={{ backgroundImage: 'linear-gradient(180deg, rgba(18,10,36,0.38), rgba(18,10,36,0.78)), url("/games/drive/drive-backdrop.webp")' }}
+      >
+        <h2 className="text-xl font-bold tracking-wider">DRIVE</h2>
+        <p className="text-sm text-white/85">{t('Recorre la costa de Barcelona esquivando tráfico y obras con el volante.', 'Cruise the Barcelona coast dodging traffic and roadworks with the steering wheel.')}</p>
         <button type="button" disabled className={actionClass}>{t('EMPEZAR', 'START')}</button>
       </div>
     case 'L3TRAS':

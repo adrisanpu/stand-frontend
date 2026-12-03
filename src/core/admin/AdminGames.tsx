@@ -189,7 +189,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
   const chosenGame = filtered.find(game => game.gameId === chosenId) ?? filtered[0]
 
   const renderActions = (game: OperatorGame | undefined) => {
-    const stack = game?.gameType.toUpperCase() === 'STACK'
+    const stack = ['STACK', 'DRIVE'].includes(game?.gameType.toUpperCase() ?? '')
     const isClosing = !!game && (game.lifecycleState === 'closing' || (!game.lifecycleState && game.stackPrizeState === 'closing'))
     const canEnter = !!game && (game.isActive === true || !!game.lifecycleState || (stack && (game.stackPrizeState === 'closing' || game.stackPrizeState === 'closed')))
     const blocked = !game || busyId !== null || !!actionError

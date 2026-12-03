@@ -117,7 +117,11 @@ export function OverlayPreplayCard({
                   <span>{entry.username || t('Jugador')}</span>
                 </span>
                 <span className="font-mono text-xs text-textSub tabular-nums">
-                  {typeof entry.timer === 'number' ? `${entry.timer.toFixed(3)} s` : `${entry.score}`}
+                  {typeof entry.timer === 'number'
+                    ? `${entry.timer.toFixed(3)} s`
+                    : gameMeta?.gameType?.toUpperCase() === 'DRIVE'
+                      ? `${entry.score} m`
+                      : `${entry.score}`}
                 </span>
               </li>
             ))}
@@ -186,6 +190,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
       className={`play-shell overlay-game-host${contained ? ' overlay-game-host--contained' : ''} font-sans`}
       data-quiz-active={quizActive ? 'true' : undefined}
       data-overlay-mode={overlayVisible ? overlayMode : 'hidden'}
+      data-overlay-theme={theme.mode}
     >
       <div
         className={`overlay-game-host__stage${overlayVisible && overlayMode === 'modal' ? ' overlay-game-host__stage--locked' : ''}`}

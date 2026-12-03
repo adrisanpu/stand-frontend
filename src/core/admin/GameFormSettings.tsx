@@ -16,6 +16,7 @@ import IconButton, { iconPaths } from '../ui/IconButton'
 import SaveButton from '../ui/SaveButton'
 import LanguageSelect from '../ui/LanguageSelect'
 import ConfigurationActions from '../ui/ConfigurationActions'
+import { hasOverlayGameModule } from '../gameRuntime/registry'
 import { FORM_SECTIONS, formSectionEqual, withFormSection, type FormSection } from './formSections'
 
 function RegistrationFieldCard({ name, type, enabled, enableLabel, onEnabledChange, required, requiredLabel, onRequiredChange, locked = false }: {
@@ -210,7 +211,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
         setStatus(section === 'questionnaire'
           ? t('Cuestionario guardado y confirmado.', 'Questionnaire saved and confirmed.')
           : section === 'client'
-            ? t('Colores de la partida guardados y confirmados.', 'Event colors saved and confirmed.')
+            ? t('Configuración de cliente guardada y confirmada.', 'Client settings saved and confirmed.')
             : t('Formulario guardado y confirmado.', 'Form saved and confirmed.'))
       } catch (reason) {
         setUncertain(true)
@@ -300,6 +301,40 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
             <LanguageSelect label={t('Idioma por defecto', 'Default language')} value={defaultLanguage}
               onChange={value => changeConfig({ defaultLanguage: value })} />
           </div>}
+          {(!section || section === 'client') && hasOverlayGameModule(confirmed.gameType) && (
+            <fieldset className="space-y-2 rounded-lg border border-current/15 p-2">
+              <legend className="px-1 text-sm font-medium">{t('Modo de la capa común', 'Common overlay mode')}</legend>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Modo de la capa común', 'Common overlay mode')}>
+                {([
+                  ['dark', t('Oscuro', 'Dark')],
+                  ['light', t('Claro', 'Light')],
+                ] as const).map(([mode, label]) => {
+                  const currentMode = config.appearance?.themeMode === 'light' ? 'light' : 'dark'
+                  const selected = currentMode === mode
+                  return (
+                    <label
+                      key={mode}
+                      className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-xs transition-colors ${selected ? 'border-primary bg-primary/15 font-semibold' : 'border-current/20 hover:bg-primary/10'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="overlay-theme-mode"
+                        value={mode}
+                        checked={selected}
+                        onChange={() => changeConfig({
+                          appearance: { colors: null, themeMode: mode },
+                        })}
+                      />
+                      <span>{label}</span>
+                    </label>
+                  )
+                })}
+              </div>
+              <p className="text-xs text-textSub">
+                {t('Se aplica a las capas de registro, cuestionario, premios y ranking sobre el escenario.', 'Applies to registration, questionnaire, prize, and leaderboard overlays over the stage.')}
+              </p>
+            </fieldset>
+          )}
           {(!section || section === 'client') && <fieldset disabled={!features.advancedCustomization} className="space-y-2 rounded-lg border border-current/15 p-2">
             <legend className="px-1 text-sm font-medium">{t('Logo del formulario y cuestionario', 'Registration and questionnaire logo')}</legend>
             {!features.advancedCustomization && <p className="text-xs">{t('Disponible en el plan Event 24h.', 'Available on the Event 24h plan.')}</p>}

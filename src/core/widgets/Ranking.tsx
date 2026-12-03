@@ -59,8 +59,10 @@ export default function Ranking({
   const { t } = useOperatorLanguage()
   const topX = prize ? prize.topX : legacyTopX
   const maxPrizeRanking = prize ? prize.limit ?? undefined : legacyMax
-  const isT1mer = normalizeGameType(gameType) === 'T1MER'
-  const isScoreGame = ['STACK', 'BASKET'].includes(normalizeGameType(gameType))
+  const normalizedType = normalizeGameType(gameType)
+  const isT1mer = normalizedType === 'T1MER'
+  const isDrive = normalizedType === 'DRIVE'
+  const isScoreGame = ['STACK', 'BASKET', 'DRIVE'].includes(normalizedType)
   const [ranking, setRanking] = useState<RankingEntry[] | null>(null)
 
   const limit = rankingFetchLimit(topX, maxPrizeRanking)
@@ -132,7 +134,7 @@ export default function Ranking({
                   <span className="home-ranking-score flex items-center flex-shrink-0 whitespace-nowrap" data-testid="ranking-score">
                     <span className="home-ranking-value text-textMain font-bold tabular-nums text-base leading-none">
                       {isScoreGame
-                        ? (typeof entry.score === 'number' ? entry.score : '–')
+                        ? (typeof entry.score === 'number' ? (isDrive ? `${entry.score} m` : entry.score) : '–')
                         : (typeof entry.timer === 'number' ? entry.timer.toFixed(3) : '–')}
                     </span>
                   </span>

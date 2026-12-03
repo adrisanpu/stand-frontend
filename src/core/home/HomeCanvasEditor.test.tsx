@@ -9,6 +9,11 @@ import { fetchUserMedia, uploadHomeBackground } from '../../api/userMedia'
 vi.mock('../../api/homeCanvas', () => ({ getHomeCanvas: vi.fn(), saveHomeCanvas: vi.fn() }))
 vi.mock('../../api/userMedia', () => ({ fetchUserMedia: vi.fn(), uploadHomeBackground: vi.fn() }))
 vi.mock('html-to-image', () => ({ toBlob: vi.fn() }))
+vi.mock('./HomeDefaultBackground', () => ({
+  default: ({ gameType }: { gameType: string }) => <div data-testid="default-background" data-game={gameType}>
+    <img alt="" src="/static.png" /><div className="home-default-background__scene" />
+  </div>,
+}))
 let saved: HomeCanvasResponse
 beforeEach(() => {
   vi.clearAllMocks()
@@ -32,6 +37,7 @@ async function mount(advanced = true) {
 
 it('groups background and font settings without showing or loading a background library', async () => {
   await mount()
+  expect(screen.getByTestId('default-background')).toHaveAttribute('data-game', 'T1MER')
   expect(fetchUserMedia).not.toHaveBeenCalled()
   expect(screen.queryByRole('button', { name: 'Abrir biblioteca de fondos' })).not.toBeInTheDocument()
   expect(screen.queryByRole('combobox', { name: 'Fondo guardado' })).not.toBeInTheDocument()
@@ -176,6 +182,8 @@ it.each([
   expect(options?.filter?.(screen.getByRole('button', { name: 'Mover Texto' }))).toBe(false)
   expect(options?.filter?.(screen.getByRole('button', { name: 'Redimensionar Texto' }))).toBe(false)
   expect(options?.filter?.(stage.querySelector('.home-canvas-text')!)).toBe(true)
+  expect(options?.filter?.(stage.querySelector('.home-default-background__scene')!)).toBe(false)
+  expect(options?.filter?.(stage.querySelector('img[src="/static.png"]')!)).toBe(true)
   expect(downloads[0].download).toBe(`home-EVENT-${orientation}.png`)
   expect(downloads[0].href).toBe('blob:snapshot')
   expect(createObjectURL).toHaveBeenCalledWith(blob)

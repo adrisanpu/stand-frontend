@@ -121,7 +121,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
                 <section className="space-y-3">
                   <h2 className="text-lg font-bold">{language === 'es' ? 'Tus premios' : 'Your prizes'}</h2>
                   <article className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center ${
-                    ['STACK', 'BASKET'].includes(gameType) ? 'border-white/10 bg-black/20' : 'border-current/20'
+                    ['STACK', 'BASKET', 'DRIVE'].includes(gameType) ? 'border-white/10 bg-black/20' : 'border-current/20'
                   }`}>
                     {prize.imageUrl && <img src={prize.imageUrl} alt="" className="h-16 w-16 object-contain" />}
                     <h3 className="w-full break-words font-semibold">{prize.name}</h3>

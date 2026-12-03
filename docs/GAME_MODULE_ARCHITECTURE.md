@@ -69,6 +69,13 @@ export interface GameStageProps<TConfig = Record<string, unknown>, TResult = unk
 
 - **`T1MER`** (`src/games/t1mer/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: true`.
 - **`RULETA`** (`src/games/ruleta/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: false` (sin ranking; premios por casilla verificados por backend).
+- **`BASKET`** (`src/games/basket/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: true` (30 s, 1 intento autoritativo en servidor, aro en movimiento, celebración visual en pista que nunca implica premio).
+- **`DRIVE`** (`src/games/drive/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: true` (conducción 3D *endless* por la costa de Barcelona con ciclo atardecer→noche estilo Vice City, velocidad progresiva con tope, puntuación en metros enteros, 1 único intento por participante y recuperación local ante recarga).
+
+### Apariencia de la capa común (paleta fija + modo claro/oscuro)
+
+- Todos los juegos aplican la paleta fija por defecto de Stand CRM (`DEFAULT_STAND_PALETTE`), ignorando colores personalizados históricos guardados en eventos antiguos (sin borrar datos históricos del backend).
+- En **Configuración de partida > Client**, los juegos desacoplados (`hasOverlayGameModule(gameType)`) exponen un selector de **Modo de la capa común** (`Oscuro` por defecto / `Claro`) que cambia la apariencia de `OverlayGameHost` (`data-overlay-theme="dark" | "light"`), manteniendo el logo del cliente y el idioma por defecto del evento. El aspecto del panel de administración permanece independiente.
 
 ---
 
@@ -126,6 +133,8 @@ stand-frontend/
 5. **Fallback y limpieza obligatorios**:
    - Por defecto, si WebGL no está disponible (navegador antiguo, contexto perdido o entorno de test), el `Stage` debe degradar limpiamente a un fallback 2D/CSS completamente jugable.
    - **Excepción documentada en `RULETA`**: por decisión de producto explícita, `RULETA` no ofrece fallback 2D cuando WebGL 2 falla o se pierde el contexto; muestra un mensaje claro con botón **Reintentar 3D** y preserva siempre cualquier resultado ya confirmado por el servidor (completando el flujo de premios sin atrapar al participante).
+   - **Excepción documentada en `BASKET`**: por decisión de producto explícita, `BASKET` tampoco ofrece fallback 2D jugable cuando WebGL falla o se pierde el contexto; muestra un aviso con botón **Reintentar 3D** mientras el reloj oficial de 30 s del intento sigue avanzando de forma independiente al bucle WebGL y envía automáticamente el intento al finalizar (evitando reiniciar o regalar intentos).
+   - **Excepción documentada en `DRIVE`**: por decisión de producto explícita, `DRIVE` no ofrece fallback 2D jugable cuando WebGL falla o se pierde el contexto (`webglcontextlost`). Si ocurre durante una partida activa, pausa la simulación preservando la distancia exacta alcanzada y muestra un aviso accesible con botón **Reintentar 3D**. Además, la distancia entera en metros (`0..1_000_000`) se reporta desde el cliente sin validación *anti-cheat* por repetición en servidor (la interfaz nunca promete validación *anti-cheat*), y recargar el navegador durante un intento cierra el intento enviando la última distancia persistida localmente (o lo consume sin permitir reintento si no existen datos locales).
    - Al desmontarse el componente, liberar `renderer`, geometrías, materiales y texturas (`dispose()`).
 
 ---
@@ -136,12 +145,17 @@ Las vistas previas del panel de administración (`src/core/admin/PlayableGamePre
 - **Cero llamadas a `publicApi`** y cero emisión de premios reales.
 - En `T1MER`, la previsualización permite probar el cronómetro completo y alternar entre los 4 estados de `prizeOutcome` (`pending`, `won`, `lost`, `not_applicable`) para revisar las animaciones.
 - En `RULETA`, la previsualización reutiliza `RuletaStage` con `createLocalRuletaPreviewAdapter`, simula giros repetidos, stock restante por premio enlazado, estado sin premios (`NoPrizesAvailable`), reinicio de stock y los 4 estados de `prizeOutcome`.
+- En `BASKET`, la previsualización reutiliza `BasketStage` con `useLocalBasketPreviewController` (sin llamadas a `publicApi` ni escritura en `localStorage`), permite lanzar canastas durante 30 s, reiniciar la prueba y simular los 4 estados de `prizeOutcome`.
+- En `DRIVE`, la previsualización reutiliza `DriveStage` con `useLocalDrivePreviewController` (sin llamadas a `publicApi`, sin escritura en `localStorage` y sin emisión de premios reales), permite conducir indefinidamente, reiniciar la prueba y alternar los 4 estados simulados de `prizeOutcome`.
 
 ---
 
 ## 6. Accesibilidad y licencias
 
-- **Movimiento reducido**: respeta siempre `reducedMotion` (`prefers-reduced-motion: reduce`), sustituyendo animaciones bruscas o sacudidas por transiciones suaves o instantáneas.
+- **Movimiento reducido**: respeta siempre `reducedMotion` (`prefers-reduced-motion: reduce`), sustituyendo animaciones bruscas o sacudidas por transiciones suaves o instantáneas (en `BASKET`, desactiva los pulsos luminosos, partículas y el `+1` animado al encestar).
 - **Semántica y lectura**: mantén controles accesibles (`button`, `role="timer"`, contraste suficiente en el HUD) aunque el objeto principal se renderice en WebGL.
+- **Limitación documentada de accesibilidad en `BASKET`**: por decisión de producto para conservar intacta la mecánica competitiva actual, el lanzamiento en `BASKET` se realiza únicamente mediante gesto de arrastre/deslizamiento (*swipe*) con ratón o pantalla táctil desde la zona del balón; no incluye controles alternativos por teclado o botón de disparo.
 - **Licencias de activos**: todos los modelos `.blend`, texturas y sonidos deben ser originales o de licencia libre comercial verificada (CC0 / MIT / creación propia), o bien contar con autorización expresa y documentada del titular. No incluir marcas registradas ni material con derechos de autor sin licencia documentada.
   - **`public/games/ruleta/ruleta-backdrop.webp`** (1080×1920, 88.8 KB): fondo editorial de tapete verde derivado de fotografía de referencia aportada y autorizada expresamente por el titular del proyecto; la ruleta 3D (`src/games/ruleta/ruletaScene.ts`) es geometría procedural original en Three.js.
+  - **`public/games/basket/basket-backdrop.webp`** (900×1600, 52.3 KB): fondo original de pabellón cubierto de baloncesto inspirado en fotografía de referencia aportada y autorizada expresamente por el usuario; el tablero acrílico, aro, red, balón e iluminación reactiva 3D (`src/games/basket/basketScene.ts`) son geometría procedural original en Three.js.
+  - **`public/games/drive/drive-backdrop.webp`** (900×1600, 32.7 KB) y **`public/images/drive-logo.png`** (4.3 KB): fondo costero original de atardecer en Barcelona con inspiración Vice City e icono creados a partir de la fotografía de referencia de descapotable clásico aportada y autorizada expresamente por el usuario; el descapotable, carretera costera, skyline de Barcelona (Sagrada Família, torres de la Vila Olímpica, Hotel W, palmeras) y obstáculos 3D (`src/games/drive/driveScene.ts`) así como los efectos de sonido sintetizados (`src/games/drive/driveAudio.ts`, sin música y con botón silenciar) son originales y procedurales.

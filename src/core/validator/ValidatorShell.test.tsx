@@ -104,7 +104,7 @@ it('does not mistake a required survey for an already collected prize', async ()
   expect(screen.queryByText('Este premio ya se había entregado.')).not.toBeInTheDocument()
 })
 
-it('uses the game participant colors and configured logo', async () => {
+it('ignores legacy custom participant colors and keeps the Stand default palette with the configured logo', async () => {
   vi.mocked(publicApi.getGame).mockResolvedValue({
     ok: true, gameId: 'ABC123', gameType: 'EMPAREJA2', isActive: true,
     playerCount: 0, validatedCount: 0, recentPairs: [], joinUrl: '',
@@ -116,6 +116,6 @@ it('uses the game participant colors and configured logo', async () => {
   expect(await screen.findByRole('img', { name: 'Logo del cliente' })).toHaveAttribute(
     'src', 'https://assets.example.test/event-logo.png',
   )
-  await waitFor(() => expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#123456'))
-  expect(document.documentElement.style.getPropertyValue('--color-accent')).toBe('#654321')
+  await waitFor(() => expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#9CA3AF'))
+  expect(document.documentElement.style.getPropertyValue('--color-accent')).toBe('#D1D5DB')
 })

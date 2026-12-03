@@ -78,7 +78,7 @@ function validInteger(value: string, min: number, max = Number.MAX_SAFE_INTEGER)
 }
 
 export default function OperatorPrizeSettings(props: Props) {
-  return ['STACK', 'BASKET'].includes(props.gameDefinition.id)
+  return ['STACK', 'BASKET', 'DRIVE'].includes(props.gameDefinition.id)
     ? <StackPrizeSettings gameId={props.gameId} raffles={getFeaturesByPlan(props.plan).raffles}
         basket={props.gameDefinition.id === 'BASKET'}
         onPersist={props.onPersist} onSavingChange={props.onSavingChange} onDirtyChange={props.onDirtyChange} />

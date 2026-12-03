@@ -1,6 +1,7 @@
 import { useEffect, useState, createContext, useContext, ReactNode } from 'react'
 import type { GameDefinition, ThemeColors } from '../types'
 import { STORAGE_KEY_COLORS, STORAGE_KEY_THEME_MODE } from '../storageKeys'
+import { hasOverlayGameModule } from '../gameRuntime/registry'
 import type { ParticipantAppearance } from './appearance'
 
 // Helper function to convert hex to RGB
@@ -32,11 +33,18 @@ const DEFAULT_STAND_PALETTE: ThemeColors = {
 export type ParticipantPalette = { dark: boolean; variables: Record<string, string> }
 
 /** Resolves the participant theme exactly as ThemeProvider applies it, without touching the document. */
-export function resolveParticipantPalette(game: Pick<GameDefinition, 'colors'> | null, appearance?: ParticipantAppearance | null,
-  saved: { colors?: ThemeColors | null; themeMode?: string | null } = {}): ParticipantPalette {
-  const isDarkMode = (appearance?.themeMode ?? saved.themeMode) !== 'light'
-  const customColors = appearance ? null : saved.colors ?? null
-  let colors = customColors || (game ?? { colors: DEFAULT_STAND_PALETTE }).colors
+export function resolveParticipantPalette(
+  game: (Pick<GameDefinition, 'colors'> & { id?: string }) | null,
+  appearance?: ParticipantAppearance | null,
+  saved: { colors?: ThemeColors | null; themeMode?: string | null } = {},
+): ParticipantPalette {
+  const isEventScope = game !== null || appearance !== undefined
+  const supportsOverlayThemeMode = Boolean(game?.id && hasOverlayGameModule(game.id))
+  const isDarkMode = isEventScope
+    ? !(supportsOverlayThemeMode && appearance?.themeMode === 'light')
+    : saved.themeMode !== 'light'
+  const customColors = isEventScope ? null : saved.colors ?? null
+  let colors: ThemeColors = customColors || DEFAULT_STAND_PALETTE
 
   if (!customColors && !isDarkMode) {
     colors = {
@@ -57,10 +65,8 @@ export function resolveParticipantPalette(game: Pick<GameDefinition, 'colors'> |
     }
   }
 
-  if (appearance?.colors) colors = { ...colors, ...appearance.colors }
-
-  const primaryRgb = hexToRgb(colors.primary) || { r: 176, g: 38, b: 255 }
-  const accentRgb = hexToRgb(colors.accent) || { r: 34, g: 211, b: 238 }
+  const primaryRgb = hexToRgb(colors.primary) || { r: 156, g: 163, b: 175 }
+  const accentRgb = hexToRgb(colors.accent) || { r: 209, g: 213, b: 219 }
   const primary = `${primaryRgb.r},${primaryRgb.g},${primaryRgb.b}`
   const accent = `${accentRgb.r},${accentRgb.g},${accentRgb.b}`
   return {
