@@ -6,7 +6,9 @@ Esta guía define el contrato, la separación de responsabilidades y el flujo de
 
 ## 1. Filosofía: CRM desacoplado del escenario del juego
 
-En Stand, **todos los juegos comparten la misma capa de plataforma y CRM**:
+En Stand, la capa de plataforma y CRM es compartida. Los módulos de escenario
+desacoplados registrados actualmente son T1MER, RULETA, BASKET y DRIVE; otros
+juegos conservan sus flujos existentes:
 
 | Capa | Responsable | Qué contiene |
 |---|---|---|
@@ -17,7 +19,7 @@ En Stand, **todos los juegos comparten la misma capa de plataforma y CRM**:
 ### Flujo de experiencia del participante (`OverlayGameHost`)
 
 1. **Fondo vivo desde el primer segundo**: el escenario del juego se monta a pantalla completa (`100dvh`) detrás de las capas comunes desde el inicio.
-2. **Capas comunes translúcidas**: registro, cuestionario y tarjeta previa de juego (código de validación, top 3 del ranking, premios disponibles y botón **Jugar**) flotan sobre un panel semitransparente (`backdrop-filter: blur(...)`) que deja ver la escena.
+2. **Capas comunes**: registro, cuestionario y contenido previo al juego (código de validación, ranking, premios y botón **Jugar**, cuando correspondan) se superponen a la escena con una presentación neutra y minimalista.
 3. **Transición a juego**: al pulsar **Jugar**, la capa superior desaparece con animación (instantánea si `prefers-reduced-motion: reduce`) y el jugador entra directamente al escenario para pulsar **EMPEZAR**.
 4. **Resultado y premios**: al completar el intento, el adaptador registra la puntuación en el backend y se muestra la hoja de resultado/premios, que el jugador puede **minimizar** para ver la animación final del escenario y **reabrir** en cualquier momento.
 
@@ -52,7 +54,7 @@ export interface GameStageProps<TConfig = Record<string, unknown>, TResult = unk
   submissionError?: string | null
   onReady?: () => void
   onStart?: () => void
-  onComplete?: (result: TResult) => void
+  onComplete: (result: TResult) => void
   onRetrySubmit?: () => void
   onStageError?: (error: Error) => void
 }
@@ -124,9 +126,9 @@ stand-frontend/
    - **Fondo WebP**: objetivo `< 200 KB`, máximo estricto `1 MB`.
    - **Geometría**: `< 25k` triángulos para el objeto protagonista; `1–3` materiales PBR ligeros; evitar refracciones costosas o sombras dinámicas en tiempo real si se pueden hornear (*bake*).
    - **Referencia medida en el piloto `T1MER`**:
-     - `public/games/t1mer/t1mer-device.glb`: **174.8 KB**
-     - `public/games/t1mer/t1mer-backdrop.webp`: **23.6 KB**
-     - Total activos: **198.4 KB** (muy por debajo del límite móvil).
+     - `public/games/t1mer/t1mer-device.glb`: **337 584 bytes**
+     - `public/games/t1mer/t1mer-backdrop.webp`: **23 618 bytes**
+     - Total: **361 202 bytes**. Las cifras pueden cambiar al regenerar activos.
 4. **Personalización por cliente (skins / branding)**:
    - Lee `theme.primary`, `theme.accent` y `theme.background` para teñir luces, acentos del HUD o etiquetas del modelo sin tener que recompilar el CRM.
    - Si un cliente necesita un modelo/fondo exclusivo, basta con pasar una ruta de variante en `config` o en el tema del evento.

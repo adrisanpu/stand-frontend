@@ -2,7 +2,32 @@
 
 Web app for **Stand**: a modular game platform for events, fairs, and social gatherings. Users log in, create or join game instances, and run interactive games (pair matching, timers, quizzes, raffles, etc.) that talk to the **Stand backend** (API + Lambdas).
 
-This repo is the **frontend only**. Backend lives in a separate repo: [stand-backend](https://github.com/adrisanpu/stand-backend).
+This repository contains the event application. The backend and marketing website
+are separate repositories, often checked out alongside it as `stand-backend` and
+`stand-website`. Repository branches and deployed environments may be at different
+revisions: coordinate compatible frontend/backend changes before publishing.
+
+## Current game architecture
+
+The shared platform owns registration, verified email, questionnaires, player
+sessions, ranking and prize delivery. Independent game stages own their visuals
+and mechanics; adapters and the participant shell integrate them with the public
+API. `StandaloneGameModule` and `OverlayGameHost` provide the shared interface.
+The registry currently includes T1MER, RULETA, BASKET and DRIVE; other games
+retain their existing participant implementations and are not automatically
+migrated.
+
+For registered overlay games, the game scene remains visible behind the neutral,
+minimal participant flow. The pre-play overlay exposes the relevant validation
+code, prizes and ranking; starting dismisses it. Results and verified prize
+notifications remain platform responsibilities. T1MER uses a Blender-rendered
+backdrop and a WebGL bomb with its timer on the model, and can display a ranking
+window around the participant. Admin previews reuse the relevant stage/overlay
+inside a phone frame without creating real attempts or awards.
+
+Start with [`docs/GAME_MODULE_ARCHITECTURE.md`](docs/GAME_MODULE_ARCHITECTURE.md)
+and the T1MER module. Some older playbook sections describe legacy participant
+implementations; check the current contract and existing game before applying them.
 
 ---
 
@@ -196,13 +221,20 @@ do not deploy either repository or verify live Kivly behavior.
 
 ## Quick start
 
+Use Node.js 20 (the CI version) and npm. From this repository's root:
+
 ```bash
-npm install
-# Dev: copy .env.example → .env.development and fill dev API + Cognito client (see below)
+npm ci
+# Copy .env.example to .env.development.local and configure the dev values.
 npm run dev
 ```
 
-- **Build:** `npm run build`
+Use the development API and Cognito client supplied by the project owner. Vite
+variables are embedded in browser assets: never put credentials or secrets in
+`VITE_*` files. Do not overwrite an existing environment file.
+
+- **Build (TypeScript + Vite):** `npm run build`
+- **Tests:** `npm test` (or `npm run test:watch`)
 - **Preview:** `npm run preview`
 - **Lint:** `npm run lint`
 
@@ -226,7 +258,7 @@ Reward emails remain `blocked` (not queued) until the Kivly reward assignment is
 | Build       | Vite |
 | Styles      | Tailwind CSS |
 | Routing     | React Router v6 |
-| Auth        | AWS Cognito (OAuth2 + PKCE) |
+| Auth        | AWS Cognito (`USER_PASSWORD_AUTH`) |
 | Backend     | Stand backend (API Gateway + Lambda); see [stand-backend](https://github.com/adrisanpu/stand-backend) |
 
 ---
@@ -237,7 +269,7 @@ Vite loads env files by mode:
 
 | File | When used |
 |------|-----------|
-| [`.env.development`](.env.development) | `npm run dev` (dev API + Cognito client) |
+| `.env.development` / `.env.development.local` | `npm run dev` (dev API + Cognito client) |
 | `.env` | Optional overrides (gitignored) |
 | [`.env.example`](.env.example) | Template for prod and dev values |
 
@@ -256,7 +288,8 @@ Required variables: `VITE_COGNITO_USER_POOL_ID`, `VITE_COGNITO_CLIENT_ID`, `VITE
 
 Full setup (AWS, Cognito, Amplify, deploy): **[stand-backend/docs/DEV_ENVIRONMENT.md](../stand-backend/docs/DEV_ENVIRONMENT.md)**.
 
-- **Local:** copy [`.env.example`](.env.example) → `.env.development` or `.env.development.local` (gitignored).
+- **Local:** copy [`.env.example`](.env.example) → `.env.development.local`
+  (gitignored), and configure the dev API and Cognito client.
 - **Hosted:** [`amplify.yml`](amplify.yml) + `VITE_*` in the Amplify console (see backend guide §5).
 
 ---
@@ -285,9 +318,19 @@ stand-frontend/
 
 ## Games (in this frontend)
 
-Each game is a **module**: `src/games/<game-id>/` with `config.ts` (game definition + theme + assets) and `ParticipantPlay.tsx` (mobile gameplay). Definitions are registered in `src/games/index.ts`; mobile experiences are connected through `ParticipantShell`. The stand displays only the shared editable `HomeCanvas`, never gameplay.
+Game definitions live in `src/games/<game-id>/config.ts` and are registered in
+`src/games/index.ts`. Registered overlay modules additionally implement the
+standalone contract; other games use their existing `ParticipantPlay` flow.
+`ParticipantShell` connects participant access and gameplay. The stand displays
+the shared editable `HomeCanvas`, not participant gameplay.
 
-Event setup is ordered **Home → Registration → Game → Questionnaire → Prizes → Raffle**. New events unlock panels in sequence: valid unchanged panels are confirmed automatically when opened, while changes must be saved. Progress is server-persisted and unfinished events resume configuration on reload or Home entry. Once all six panels are confirmed, **Play** finishes setup and opens Home. After yes/no confirmation, the trash action attempts to pause, archive and permanently delete the event under the existing backend safeguards; check active and archived events if deletion is not confirmed. Existing events without the setup marker are exempt. Game includes a local playable preview using draft mechanics, without registration or real participant/prize writes.
+Event setup follows **Home → Client → Registration → Game → Questionnaire →
+Prizes → Raffle**. New events unlock panels in sequence: valid unchanged panels
+are confirmed automatically when opened, while changes must be saved. Progress
+is persisted by the backend and unfinished events resume setup on reload. Once
+all seven panels are confirmed, **Play** finishes setup and opens Home. Existing
+events without the setup marker are exempt; legacy version-1 progress remains
+compatible. Game previews use local mechanics without real participant writes.
 
 Configure the Home in event settings → Home: drag/resize non-overlapping components, add text, and save separate horizontal/vertical compositions. Event advanced customization also supports image or looping MP4/WebM backgrounds (videos up to 100 MB). Browsers may require **Activar sonido** before playing audio. New events start empty; existing events without a canvas receive an editable initial composition. See [`docs/operator-game-ui.md`](docs/operator-game-ui.md).
 
@@ -296,12 +339,15 @@ Configure the Home in event settings → Home: drag/resize non-overlapping compo
 | **empareja2** | Pair matching: Web registration → find partner → validate together on mobile |
 | **t1mer**    | Stop a hidden timer at 10s; score by accuracy |
 | **l3tras**   | Word formation game |
-| **rulet4**   | Configurable roulette with ranking |
+| **RULETA**   | Configurable roulette with server-selected outcomes and panel prizes |
 | **cupido**   | Quiz-based matching; traffic light + couple validation (backend stats/validate) |
 | **semaforo** | Groups by social interest (e.g. red/yellow/green); backend stats |
 | **STACK** | Mobile 3D block stacking (blocks, pizza or pistachio baklava skin): one server-started attempt, validated results and event ranking |
+| **BASKET** | Swipe-based basketball game |
+| **DRIVE** | Driving game |
+| **INFOCARDS** / **IMPOSTOR** | Interactive cards / social deduction |
 
-Backend APIs used by games (e.g. validate, score, stats) are implemented in [stand-backend](https://github.com/adrisanpu/stand-backend).
+Backend APIs used by games (e.g. validate, score, stats) are implemented in [stand-backend](https://github.com/adrisanpu/stand-backend). CUPIDO is registered in the frontend but backend availability depends on the deployed version. RULETA replaces RULET4 and requires the coordinated backend and data cutover described in the backend README.
 
 Logo, profile photo and home background uploads request a signed form from `POST /v1/user/media?action=upload-url`, submit its fields and file with multipart `POST`, and only register or select media after a successful upload. Deploy the matching backend and frontend together.
 
@@ -370,7 +416,7 @@ do not deploy either project.
 
 Operator `/home` has an **ES / EN** selector immediately to the left of the settings close button. It changes the home, catalog, game controls and settings interface without resetting gameplay, saving settings or losing form drafts. Spanish is the initial language; the choice lasts while the home remains mounted, including when closing and reopening settings. Event/player names, custom prizes, editable game content and unknown server messages are not translated. The operator's language is independent of each participant's `/play` selection.
 
-All games use mobile gameplay and Web participant access (`playMode: mobile`, `joinChannel: web`). Home **Registro y acceso** presents these fixed settings instead of offering master-screen or Instagram access choices. **Guardar y aplicar cambios** saves registration/access only; mechanics save independently from administration. Participant limits are unchanged. Full name, verified email and phone are required in every game. Registration settings edit title, description and optional address/company/job title/birth date fields; its preview uses the same fixed form as Play. Existing game records with older access settings are read as mobile/Web without requiring a data migration.
+Games use mobile gameplay and Web participant access (`playMode: mobile`, `joinChannel: web`). Full name and verified email are required; phone and other profile fields are configured per event. Phone is required when mandated by an active integration such as STACK's Kivly connection or prize email. Registration previews reflect configured fields. Older access settings resolve to mobile/Web.
 
 Participant access is always the Web registration form. Instagram is not collected as participant contact data and does not provide game access. Optional profile photos are configurable per game (Formulario → "Foto de perfil (opcional)", off by default); when disabled, `/play` hides the photo picker and all participant avatars, including the home ranking.
 
@@ -380,22 +426,29 @@ Once the pair is validated, EMPAREJA2 `/play` stays on the final prize screen wi
 
 Events with missing or legacy `playMode`/`joinChannel` values resolve to mobile/Web. The home uses a selected client logo if present, otherwise the game's own logo, in both orientations; the Stand footer is unchanged. Publish the compatible backend before this frontend.
 
-Saving **Configurar aspecto** persists primary/accent colors and dark/light mode through the authenticated user-media API before applying local settings. EMPAREJA2, T1MER and STACK public metadata include this owner appearance alongside the selected client logo, so `/play` uses the owner's palette, not a participant browser's unrelated settings. All participant buttons and action links (registration, validation, back, retry, results and game controls) use primary/accent theme variables, including translucent backgrounds and borders. Error and success indicators retain their semantic colors. Previously browser-only palettes must be saved again once to publish them to participants. Saving/restoring reports API errors without claiming success or reloading.
+Owner appearance settings can still be persisted and used by legacy participant
+flows and game stages. Registered overlay flows use a neutral presentation for
+shared registration, questionnaires and results rather than event color pickers.
+Semantic errors and game-specific visuals retain their own styling.
 
 Participant `/play` panels have an **ES / EN** selector overlaid inside the upper-right corner (Spanish initially), with an accessible label but no visible language label. It translates interface text, instructions, local validation messages and accessibility labels immediately, without resetting forms, gameplay, or the participant session. Character/player names, event names and unrecognized server error messages remain unchanged. The registration privacy link opens the existing policy in the selected language. Selection lasts while the participant page remains mounted; other operator screens are unaffected.
 
-RULET4 configuration is loaded from and saved to `type.RULET4` through the game API.
-Legacy browser-only settings are offered for migration on explicit save only when
-no server configuration exists. Spins use server-selected, persisted results on
-both the operator screen and `/play`; the wheel animates the returned snapshot
-and index. A lost response can be retried without generating a second result.
-Reloading a participant session restores its result.
+RULETA configuration is stored in `type.RULETA`. Spins use server-selected,
+persisted results; retries and participant recovery return the saved result.
+See the backend README for prize reservations and the RULET4 migration.
 
 The participant registration form shows the selected client logo centered at the top, falling back to the game's logo when none is configured, instead of displaying the event name. In the game's **Registro** tab, choose **ES** or **EN** as the default language for `/play`. Spanish is used when no default is saved, and participants can still change their language from the selector in `/play`.
 
 Web registration always requires email verification, including legacy games with email disabled. **Enviar código / Send code** sends registration fields, consent and participant language (`es`/`en`) to `POST /v1/public/email/request`. The pending step retains the details and consent in memory, shows the masked email, and accepts a six-digit code including leading zeros, paste and one-time-code autofill. Codes expire after 10 minutes with at most 5 attempts; the server remains authoritative. Resend uses the captured registration details and current consent, waits for the server's `resendAvailableAt` (normally 60 seconds), and respects rate-limit retry delays. **Cambiar datos / Change details** discards the local challenge before editing.
 
-Registration starts with email, then asks for missing full name, mandatory phone, enabled optional profile fields and consent, followed by verification. Legacy disabled-contact settings resolve to mandatory contacts. Names are trimmed, limited to 100 Unicode characters without control characters, and captured server-side with the email challenge; final verification cannot replace them. The name appears in public rankings; optional profile values do not. Names need not be unique, and verified recovery never renames an existing player. Missing optional fields alone do not force a complete returning participant through details again.
+Registration starts with email, then asks for missing full name, enabled profile
+fields and consent, followed by verification. Required fields depend on the
+event configuration and applicable integrations. Names are trimmed, limited
+to 100 Unicode characters without control characters, and captured server-side
+with the email challenge; final verification cannot replace them. Names need not
+be unique, and verified recovery never renames an existing player. Missing
+optional fields alone do not force a complete returning participant through
+details again.
 
 Final email registration sends only `{ gameId, challengeId, code }` to `/v1/public/join`; no player session is saved or gameplay opened before that succeeds. Challenges and raw verification codes are never stored in browser storage. Expired, exhausted, replaced or used challenges require a new code or editing details; verification and delivery errors are translated into Spanish/English. Deploy the compatible backend before publishing this frontend; local tests do not certify actual email delivery.
 
@@ -445,7 +498,9 @@ reward and wallet effects still require separately authorized tests.
 
 After valid, active game metadata is loaded, an explicitly rejected saved participant session (`InvalidPlayerToken` or `PlayerNotFound`, HTTP 401/403/404) is cleared only for that game and returns to Web registration, requiring a new email code when configured. Network failures, throttling, server errors, unknown rejections and invalid game metadata retain the saved session and existing error/retry behavior.
 
-All `/play` steps share the same outer panel and branding header: registration, assignment, validation, results and recovery/error states. The selected client logo (or game fallback once metadata is available) and overlaid ES/EN selector remain in the same position when moving between panels; inner views do not add duplicate logos or nested outer cards.
+Legacy `/play` flows share an outer panel and branding header. Registered overlay
+games instead place the common participant flow over the game scene, with an
+overlaid ES/EN selector. Both reuse the shared participant components.
 
 No logo is rendered until metadata for the current game has resolved. The client logo is selected first; only a confirmed absence uses the game's logo, avoiding a default-logo flash during loading or navigation between games.
 
@@ -509,7 +564,7 @@ physical-device feedback.
 
 ## Authentication
 
-- **Flow:** In-app login UI (`/login`) → Cognito `USER_PASSWORD_AUTH` → tokens in `sessionStorage` (`stand_tokens`) → bootstrap `POST /v1/user` → `/home`.
+- **Flow:** In-app login UI (`/login`) → Cognito `USER_PASSWORD_AUTH` → tokens in `sessionStorage` → bootstrap `POST /v1/user` → `/admin/games`.
 - **Plans:** FREE, EVENT_24H, ENTERPRISE (feature gating in the app).
 - **API:** Requests use `Authorization: Bearer <id_token>`; see `src/api/api.ts`.
 
@@ -517,16 +572,18 @@ physical-device feedback.
 
 ## Adding a new game
 
-Start here for the full end-to-end checklist:
-
-- [`docs/new-game-playbook.md`](docs/new-game-playbook.md)
-
-1. **Add folder** `src/games/your-game/` with:
-   - `config.ts` — `GameDefinition` (id, name, colors, assets, optional `showRanking`, optional `GameConfigComponent`).
-   - `ParticipantPlay.tsx` — mobile experience using participant tokens through `publicApi`.
-2. **Register** in `src/games/index.ts`: import config and add it to the `games` array.
-   Connect the participant experience in `src/core/participant/ParticipantShell.tsx` and add a safe sample in `GamePlayPreview.tsx`; do not add a stand game screen.
-3. **Assets** (logos, etc.) go under `public/` or paths referenced in `assets` in config.
+1. Read [`docs/GAME_MODULE_ARCHITECTURE.md`](docs/GAME_MODULE_ARCHITECTURE.md)
+   and inspect `src/games/t1mer/` and `src/core/gameRuntime/contract.ts`.
+2. Define the game in `config.ts`, implement the stage and register its
+   `StandaloneGameModule`. Keep API access, player tokens, registration and
+   prizes outside the stage; connect the adapter and participant lifecycle.
+3. Register the definition/module in `src/games/index.ts`, integrate the
+   relevant backend contracts and admin phone previews, and test recovery,
+   result submission and prize states. Do not mount gameplay on Home.
+4. Put web assets under `public/games/<game>/`, keep editable source assets
+   appropriately organized, and optimize for mobile. See the architecture guide
+   and [`docs/new-game-playbook.md`](docs/new-game-playbook.md) for additional
+   integration checks, verifying any legacy examples against current code.
 
 ---
 
@@ -543,7 +600,10 @@ Start here for the full end-to-end checklist:
 | PR → `dev` | **Squash merge** (only method enabled) | Amplify app for `dev.playstand.app` (branch `dev`) |
 | `main` | **Squash merge** (same repo setting) | Amplify prod (`playstand.app`) |
 
-CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `npm run build` on PRs to `dev` and `main`. Full workflow (agents, cross-repo): [stand-backend/docs/DEVELOPMENT_WORKFLOW.md](https://github.com/adrisanpu/stand-backend/blob/dev/docs/DEVELOPMENT_WORKFLOW.md).
+CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `npm ci`,
+`npm run build`, `npm test` and `npm run lint` on PRs to `dev` and `main`.
+Use a task branch and review its diff before committing; coordinate changes
+across repositories through PRs. See [the development workflow](https://github.com/adrisanpu/stand-backend/blob/dev/docs/DEVELOPMENT_WORKFLOW.md).
 
 ---
 
