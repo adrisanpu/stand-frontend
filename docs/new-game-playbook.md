@@ -1,5 +1,11 @@
 # New Game Playbook (Frontend + Backend Handoff)
 
+> **Architecture update:** The participant examples below include legacy
+> implementations. For new or migrated standalone games, start with
+> [GAME_MODULE_ARCHITECTURE.md](GAME_MODULE_ARCHITECTURE.md) and the current
+> T1MER module. Keep API calls and tokens in the platform adapter, not in the
+> stage. Verify integration and previews against the current source.
+
 Use this playbook when adding a new game to Stand. It is optimized for:
 
 - Maximum reuse of existing modules and UI patterns
