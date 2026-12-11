@@ -113,6 +113,25 @@ export type PublicGameResponse = {
   joinUrl: string
 }
 
+export type Empareja2PublicCharacter = {
+  name: string
+  imageUrl?: string | null
+}
+
+export type Empareja2PublicPair = {
+  characters: [Empareja2PublicCharacter, Empareja2PublicCharacter] | Empareja2PublicCharacter[]
+}
+
+export type Empareja2PublicCatalogResponse = {
+  ok: boolean
+  pairs: Empareja2PublicPair[]
+  total: number
+  offset: number
+  limit: number
+  hasMore: boolean
+  expiresIn: number
+}
+
 export type Empareja2Assignment = {
   playerId: number
   participantName?: string
@@ -570,6 +589,13 @@ export const publicApi = {
   },
   getGame: (gameId: string) =>
     publicRequest<PublicGameResponse>(`/v1/public/game?gameId=${encodeURIComponent(gameId)}`),
+
+  getEmpareja2Catalog: (gameId: string, options: { offset?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams({ gameId })
+    if (options.offset != null) params.set('offset', String(options.offset))
+    if (options.limit != null) params.set('limit', String(options.limit))
+    return publicRequest<Empareja2PublicCatalogResponse>(`/v1/public/empareja2/catalog?${params.toString()}`)
+  },
 
   requestEmailCode: (body: EmailRegistration) =>
     publicRequest<EmailChallengeResponse>('/v1/public/email/request', { method: 'POST', body: JSON.stringify(body) }),

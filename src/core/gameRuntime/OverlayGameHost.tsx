@@ -14,6 +14,13 @@ import './overlayHost.css'
 
 export type OverlayMode = 'hidden' | 'modal' | 'result'
 
+export interface OverlayGraphicsBlocker {
+  title: string
+  message: string
+  retryLabel: string
+  onRetry: () => void
+}
+
 export interface OverlayGameHostProps<TConfig = Record<string, unknown>, TResult = unknown> {
   module: StandaloneGameModule<TConfig, TResult>
   viewportRef?: React.RefObject<HTMLDivElement>
@@ -41,6 +48,8 @@ export interface OverlayGameHostProps<TConfig = Record<string, unknown>, TResult
   /** Scope fixed-corner chrome & viewport height inside an embedded admin phone preview frame. */
   contained?: boolean
   exiting?: boolean
+  /** When set, blocks the entire host above all layers (registration, quiz, play, prizes) while preserving state. */
+  graphicsBlocked?: OverlayGraphicsBlocker | null
 }
 
 export function usePrefersReducedMotion(): boolean {
@@ -163,6 +172,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
   allowMinimizeResult = false,
   contained = false,
   exiting = false,
+  graphicsBlocked = null,
 }: OverlayGameHostProps<TConfig, TResult>) {
   const { t } = useParticipantLanguage()
   const reducedMotion = usePrefersReducedMotion()
@@ -180,6 +190,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
   }, [overlayMode])
 
   const Stage = module.StageComponent
+  const isBlocked = Boolean(graphicsBlocked)
   const overlayVisible = overlayMode !== 'hidden' && !(overlayMode === 'result' && resultMinimized)
   const effectivePhase: GameStagePhase = overlayMode === 'modal' ? 'overlay_locked' : stagePhase
 
@@ -187,14 +198,15 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
     <div
       ref={viewportRef}
       lang={language}
-      className={`play-shell overlay-game-host${contained ? ' overlay-game-host--contained' : ''} font-sans`}
+      className={`play-shell overlay-game-host${contained ? ' overlay-game-host--contained' : ''}${isBlocked ? ' overlay-game-host--graphics-blocked' : ''} font-sans`}
       data-quiz-active={quizActive ? 'true' : undefined}
       data-overlay-mode={overlayVisible ? overlayMode : 'hidden'}
       data-overlay-theme={theme.mode}
+      data-graphics-blocked={isBlocked ? 'true' : undefined}
     >
       <div
         className={`overlay-game-host__stage${overlayVisible && overlayMode === 'modal' ? ' overlay-game-host__stage--locked' : ''}`}
-        aria-hidden={overlayVisible && overlayMode === 'modal' ? true : undefined}
+        aria-hidden={isBlocked || (overlayVisible && overlayMode === 'modal') ? true : undefined}
       >
         <Stage
           contractVersion={GAME_MODULE_CONTRACT_VERSION}
@@ -215,7 +227,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
         />
       </div>
 
-      {!overlayVisible && (
+      {!overlayVisible && !isBlocked && (
         <div className="fixed top-3 right-3 z-30">
           <ParticipantLanguageSelector />
         </div>
@@ -223,7 +235,8 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
 
       {overlayVisible && (
         <div
-          className={`overlay-game-host__layer${overlayMode === 'result' ? ' overlay-game-host__layer--result' : ''}${exiting ? ' overlay-game-host__layer--exiting' : ''}`}
+          className={`overlay-game-host__layer${overlayMode === 'result' ? ' overlay-game-host__layer--result' : ''}${exiting ? ' overlay-game-host__layer--exiting' : ''}${isBlocked ? ' overlay-game-host__layer--suspended' : ''}`}
+          aria-hidden={isBlocked ? true : undefined}
         >
           <div className="overlay-game-host__viewport">
             {prizePromo}
@@ -246,7 +259,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
         </div>
       )}
 
-      {allowMinimizeResult && overlayMode === 'result' && resultMinimized && (
+      {allowMinimizeResult && overlayMode === 'result' && resultMinimized && !isBlocked && (
         <button
           type="button"
           onClick={() => setResultMinimized(false)}
@@ -254,6 +267,32 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
         >
           {t('Ver resultado y premios')}
         </button>
+      )}
+
+      {graphicsBlocked && (
+        <div
+          className="overlay-game-host__graphics-blocker"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="overlay-graphics-blocker-title"
+          data-testid="global-webgl-blocker"
+        >
+          <div className="overlay-game-host__graphics-blocker-card space-y-4">
+            <h2 id="overlay-graphics-blocker-title" className="text-xl font-bold">
+              {graphicsBlocked.title}
+            </h2>
+            <p className="text-sm leading-relaxed opacity-80">
+              {graphicsBlocked.message}
+            </p>
+            <button
+              type="button"
+              onClick={graphicsBlocked.onRetry}
+              className="overlay-game-host__graphics-blocker-btn"
+            >
+              {graphicsBlocked.retryLabel}
+            </button>
+          </div>
+        </div>
       )}
     </div>
   )

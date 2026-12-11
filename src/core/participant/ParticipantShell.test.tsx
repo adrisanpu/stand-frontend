@@ -14,11 +14,25 @@ vi.mock('../../api/publicApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/publicApi')>()
   return {
     ...actual,
-    publicApi: { getGame: vi.fn(), getPlayer: vi.fn(), join: vi.fn(), requestEmailCode: vi.fn(), resumeEmailRegistration: vi.fn(), uploadParticipantPhoto: vi.fn(), validate: vi.fn(), spinRuleta: vi.fn(), startDriveAttempt: vi.fn(), finishDriveAttempt: vi.fn(),
+    publicApi: { getGame: vi.fn(), getEmpareja2Catalog: vi.fn(), getPlayer: vi.fn(), join: vi.fn(), requestEmailCode: vi.fn(), resumeEmailRegistration: vi.fn(), uploadParticipantPhoto: vi.fn(), validate: vi.fn(), spinRuleta: vi.fn(), startDriveAttempt: vi.fn(), finishDriveAttempt: vi.fn(),
       walletPassUrl: vi.fn((token: string, platform: string) => `/wallet/${platform}?token=${token}`),
     },
   }
 })
+const { createEmpareja2SceneMock } = vi.hoisted(() => ({
+  createEmpareja2SceneMock: vi.fn((options: {
+    onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+  }) => {
+    options.onStatus?.('ready')
+    return {
+      updateState: vi.fn(),
+      dispose: vi.fn(),
+    }
+  }),
+}))
+vi.mock('../../games/empareja2/empareja2Scene', () => ({
+  createEmpareja2Scene: createEmpareja2SceneMock,
+}))
 vi.mock('../../games/ruleta/ruletaScene', () => ({
   createRuletaScene: (_canvas: HTMLCanvasElement, options: {
     onStatus?: (status: 'ready' | 'lost') => void
@@ -53,6 +67,17 @@ vi.mock('../../games/stack/ParticipantPlay', () => ({
 }))
 
 beforeEach(() => {
+  vi.mocked(publicApi.getEmpareja2Catalog).mockResolvedValue({
+    ok: true,
+    pairs: [
+      { characters: [{ name: 'Sol', imageUrl: null }, { name: 'Luna', imageUrl: null }] },
+    ],
+    total: 1,
+    offset: 0,
+    limit: 6,
+    hasMore: false,
+    expiresIn: 120,
+  })
   vi.mocked(publicApi.resumeEmailRegistration).mockResolvedValue({
     ok: true, detailsRequired: true, existingPlayer: false,
     fields: { username: true, phone: true, consent: true, loyaltyConsent: false },
@@ -180,7 +205,10 @@ describe('ParticipantShell STACK integration', () => {
     expect(screen.getByRole('img', { name: 'QR Legacy medal' })).toHaveAttribute('src', expect.stringContaining('data=original-kind-v-token'))
     expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
     if (gameType === 'STACK') expect(screen.getByText('Escena STACK: disponible')).toBeInTheDocument()
-    else expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeEnabled()
+    else {
+      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+      expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeEnabled()
+    }
   })
   it('passes unavailable native prize reasons through restored sessions without blocking gameplay', async () => {
     vi.mocked(publicApi.getGame).mockResolvedValue({
@@ -196,7 +224,8 @@ describe('ParticipantShell STACK integration', () => {
     })
     renderParticipant()
     expect(await screen.findByText('Se ha agotado el stock compartido del premio.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeEnabled()
     expect(screen.getByText('Sol')).toBeInTheDocument()
   })
   it('restores an existing STACK session after definitive closure even when paused', async () => {
@@ -264,7 +293,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No hay premios disponibles en este momento.')
     expect(screen.getByRole('button', { name: 'Girar ruleta' })).toBeEnabled()
   })
-  it('keeps the validation prize visible while the participant looks for their partner', async () => {
+  it('keeps the validation prize visible while the participant prepares to find their partner', async () => {
     vi.mocked(publicApi.getGame).mockResolvedValue({
       ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', isActive: true,
       playMode: 'mobile', joinChannel: 'web', playerCount: 1, validatedCount: 0,
@@ -280,9 +309,9 @@ describe('ParticipantShell STACK integration', () => {
     })
     renderParticipant()
     expect(await screen.findByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/backpack.png')
-    expect(screen.getByText('Luna')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    expect(await screen.findByText('Luna')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: 'Sorteo' })).not.toBeInTheDocument()
   })
 
   it('restores an IMPOSTOR session into the per-player role view', async () => {
@@ -606,7 +635,7 @@ describe('ParticipantShell STACK integration', () => {
   })
 
   it.each([
-    ['EMPAREJA2', 'join'], ['EMPAREJA2', 'assignment'], ['EMPAREJA2', 'validate'], ['EMPAREJA2', 'result'],
+    ['EMPAREJA2', 'join'], ['EMPAREJA2', 'play'], ['EMPAREJA2', 'result'],
     ['EMPAREJA2', 'load-error'],
     ['T1MER', 'join'], ['T1MER', 'play'], ['T1MER', 'result'],
     ['STACK', 'join'], ['STACK', 'play'],
@@ -634,7 +663,6 @@ describe('ParticipantShell STACK integration', () => {
     if (panel === 'load-error') vi.mocked(publicApi.getPlayer).mockRejectedValueOnce(new Error('Sin conexión'))
     renderParticipant()
     await waitFor(() => expect(screen.queryByText('Cargando...')).not.toBeInTheDocument())
-    if (panel === 'validate') fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
     const logo = screen.getByRole('img', { name: 'Logo del cliente' })
     expect(logo).toHaveAttribute('src', 'https://images.test/client.png')
     expect(screen.getAllByRole('img', { name: 'Logo del cliente' })).toHaveLength(1)
@@ -752,22 +780,21 @@ describe('ParticipantShell STACK integration', () => {
         ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', playerToken: 'token', assignment: pair, prizes: [],
       })
       const { container } = renderParticipant()
-      expect(await screen.findByText('Mortadelo')).toBeInTheDocument()
+      expect(await screen.findByText('@ana')).toBeInTheDocument()
       expect(container.querySelector('img[src="/ana.png"]')).toBeInTheDocument()
-      expect(screen.getByText('@ana')).toBeInTheDocument()
+      expect(screen.getByText('5678')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+      expect(await screen.findByText('Mortadelo')).toBeInTheDocument()
+      expect(screen.getByText('Filemón')).toBeInTheDocument()
       fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
-      expect(screen.getByText('Your character')).toBeInTheDocument()
-      expect(screen.getByText('Your mission:')).toBeInTheDocument()
-      expect(screen.getByText('Mortadelo').parentElement).toHaveTextContent('Find Mortadelo')
-      expect(screen.getByRole('heading', { name: 'Filemón' })).toBeInTheDocument()
+      expect(screen.getByText('You are')).toBeInTheDocument()
+      expect(screen.getByText('Find')).toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText('Partner code'), { target: { value: '1234' } })
+      vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: false, gameId: 'GAME1234', message: 'You are not the right pair.' })
       fireEvent.click(screen.getByRole('button', { name: 'Validate pair' }))
-      fireEvent.change(screen.getByLabelText('Your partner’s code'), { target: { value: '1234' } })
-      vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: false, gameId: 'GAME1234', message: 'No sois la pareja correcta.' })
-      fireEvent.click(screen.getByRole('button', { name: 'Validate' }))
-      expect(await screen.findByText('You are not the correct pair.')).toBeInTheDocument()
+      expect(await screen.findByText('You are not the right pair.')).toBeInTheDocument()
       fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'es' } })
       expect(screen.getByLabelText('Código de tu pareja')).toHaveValue('1234')
-      expect(screen.getByText('No sois la pareja correcta.')).toBeInTheDocument()
       fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
       vi.mocked(publicApi.getPlayer).mockResolvedValue({
         ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', playerToken: 'token',
@@ -775,14 +802,12 @@ describe('ParticipantShell STACK integration', () => {
         prizes: [{ kind: 'validation', token: 'prize-token', delivered: false }],
       })
       vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: true, gameId: 'GAME1234' })
-      fireEvent.click(screen.getByRole('button', { name: 'Validate' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Validate pair' }))
       expect(await screen.findByText('Pair validated!')).toBeInTheDocument()
       expect(await screen.findByRole('img', { name: 'QR Pair prize' })).toHaveAttribute('src', expect.stringContaining('data=prize-token'))
-      expect(screen.queryAllByRole('button').filter(button => !button.closest('[role=group][aria-label=Idioma], [role=group][aria-label=Language]'))).toHaveLength(0)
       expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
       fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'es' } })
       expect(screen.getByRole('img', { name: 'QR Premio por pareja' })).toBeInTheDocument()
-      expect(screen.queryAllByRole('button').filter(button => !button.closest('[role=group][aria-label=Idioma], [role=group][aria-label=Language]'))).toHaveLength(0)
       expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
       expect(publicApi.getGame).toHaveBeenCalledTimes(1)
       expect(publicApi.join).not.toHaveBeenCalled()
@@ -897,11 +922,12 @@ describe('ParticipantShell STACK integration', () => {
       expect(screen.getByText('Ana')).toBeInTheDocument()
       expect(screen.getByText('1234')).toBeInTheDocument()
     } else {
-      expect(await screen.findByText('Sol')).toBeInTheDocument()
-      expect(screen.queryByText('5678')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
+      expect(await screen.findByText('Jugando como')).toBeInTheDocument()
       expect(screen.getByText('5678')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+      expect(await screen.findByText('Sol')).toBeInTheDocument()
+      expect(screen.getByText('Luna')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
     }
     if (gameType === 'T1MER') expect(screen.getByText(/Detén el cronómetro/)).toBeInTheDocument()
   })
@@ -922,9 +948,11 @@ describe('ParticipantShell STACK integration', () => {
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse(gameType, authoritative))
     renderParticipant()
     if (gameType === 'EMPAREJA2') {
+      expect(await screen.findByText('Jugando como')).toBeInTheDocument()
+      expect(screen.getByText('5678')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
       expect(await screen.findByText('Sol')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
-      expect(screen.queryByText('5678')).not.toBeInTheDocument()
     } else {
       expect(await screen.findByText(/Detén el cronómetro/)).toBeInTheDocument()
     }
@@ -932,7 +960,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(publicApi.join).not.toHaveBeenCalled()
   })
 
-  it.each(['master', 'mobile'] as const)('shows EMPAREJA2 branding and images with a hidden code in %s mode', async (mode) => {
+  it.each(['master', 'mobile'] as const)('shows EMPAREJA2 branding and interactive 3D cards in %s mode', async (mode) => {
     mockGame('EMPAREJA2', mode, 'web')
     const illustrated = {
       ...pairAssignment, characterImageUrl: 'https://images.test/sol.png',
@@ -942,56 +970,19 @@ describe('ParticipantShell STACK integration', () => {
     savePlayerSession('GAME1234', 'token', illustrated)
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', illustrated))
     renderParticipant()
-    const ownImage = await screen.findByRole('img', { name: 'Sol' })
-    expect(ownImage).toHaveAttribute('src', illustrated.characterImageUrl)
-    expect(ownImage).toHaveClass('h-64', 'w-64', 'max-w-full')
-    expect(screen.getByRole('img', { name: 'Luna' })).toHaveAttribute('src', illustrated.partnerCharacterImageUrl)
-    const partnerImage = screen.getByRole('img', { name: 'Luna' })
-    expect(partnerImage).toHaveClass('h-16', 'w-16')
-    expect(partnerImage.parentElement).toHaveClass('grid', 'grid-cols-[minmax(0,1fr)_4rem]')
-    expect(screen.getByText('Tu misión:').parentElement).toBe(partnerImage.previousElementSibling)
+    expect(await screen.findByText('@ana')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'EMPAREJA2' })).toHaveAttribute('src', '/images/empareja2-logo.png')
-    const characterPanel = ownImage.parentElement
-    const logo = screen.getByRole('img', { name: 'EMPAREJA2' })
-    expect(logo.parentElement).toBe(characterPanel?.parentElement?.parentElement)
-    expect(logo.nextElementSibling).toBe(characterPanel?.parentElement)
-    expect(logo).toHaveClass('mx-auto')
-    const header = screen.getByText('Te toca').parentElement?.parentElement
-    expect(header).toHaveClass('flex', 'items-center', 'justify-between')
-    expect(header).not.toHaveClass('absolute')
-    const profile = screen.getByText('@ana').parentElement
-    expect(profile?.parentElement).toBe(header)
-    expect(header?.lastElementChild).toBe(profile)
-    expect(profile?.querySelector('img')).toHaveAttribute('src', illustrated.profilePicUrl)
-    expect(screen.getByText('@ana')).toHaveClass('truncate')
-    const characterName = screen.getByRole('heading', { name: 'Sol' })
-    expect(characterName).not.toHaveClass('absolute')
-    expect(header).toContainElement(characterName)
-    expect(characterPanel?.previousElementSibling).toBe(header)
-    expect(characterPanel).not.toContainElement(characterName)
-    expect(characterPanel).not.toContainElement(profile)
-    expect(characterPanel?.children).toHaveLength(1)
-    expect(screen.queryByText('5678')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
-    expect(screen.getByText('5678').tagName).toBe('P')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.queryByDisplayValue('5678')).not.toBeInTheDocument()
+    expect(screen.getByText('5678')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    expect(await screen.findByRole('button', { name: 'Ampliar Sol' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ampliar Luna' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Tu código')).toHaveTextContent('5678')
     expect(screen.getAllByRole('textbox')).toHaveLength(1)
-    const ownThumbnail = screen.getByRole('img', { name: 'Sol' })
-    const partnerThumbnail = screen.getByRole('img', { name: 'Luna' })
-    expect(ownThumbnail).toHaveAttribute('src', illustrated.characterImageUrl)
-    expect(partnerThumbnail).toHaveAttribute('src', illustrated.partnerCharacterImageUrl)
-    expect(ownThumbnail).toHaveClass('h-16', 'w-16')
-    expect(partnerThumbnail).toHaveClass('h-16', 'w-16')
-    expect(ownThumbnail.nextElementSibling).toBe(screen.getByText('Tu código'))
-    expect(partnerThumbnail.nextElementSibling).toHaveTextContent('Código de tu pareja')
     expect(screen.getByLabelText('Código de tu pareja')).toBe(screen.getByRole('textbox'))
-    fireEvent.click(screen.getByRole('button', { name: 'Volver' }))
-    expect(screen.queryByText('5678')).not.toBeInTheDocument()
     expect(publicApi.validate).not.toHaveBeenCalled()
   })
 
-  it('uses the selected client logo instead of the game logo above the character panel', async () => {
+  it('uses the selected client logo instead of the game logo in overlay and 3D stage', async () => {
     vi.mocked(publicApi.getGame).mockResolvedValue({
       ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', isActive: true,
       playMode: 'mobile', joinChannel: 'web', clientLogoUrl: 'https://images.test/client.png',
@@ -1005,7 +996,6 @@ describe('ParticipantShell STACK integration', () => {
     renderParticipant()
     const logo = await screen.findByRole('img', { name: 'Logo del cliente' })
     expect(logo).toHaveAttribute('src', 'https://images.test/client.png')
-    expect(logo.nextElementSibling).toBe(screen.getByRole('img', { name: 'Sol' }).parentElement?.parentElement)
     expect(screen.queryByRole('img', { name: 'EMPAREJA2' })).not.toBeInTheDocument()
   })
 
@@ -1028,17 +1018,13 @@ describe('ParticipantShell STACK integration', () => {
         savePlayerSession('GAME1234', 'token', pairAssignment)
         vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pairAssignment))
         renderParticipant()
-        expect(await screen.findByRole('img', { name: 'Logo del cliente' })).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: 'Jugar' })).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: 'Logo del cliente' })).toBeInTheDocument()
         expect(document.documentElement.style.getPropertyValue('--color-accent')).toBe('#D1D5DB')
         expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#9CA3AF')
         expect(document.documentElement.style.getPropertyValue('--color-accent-rgb')).toBe('209,213,219')
-        expect(document.documentElement).not.toHaveClass('light-mode')
-        expect(screen.getByText('Luna').parentElement).toHaveClass('text-accent')
-        const validate = screen.getByRole('button', { name: 'Validar pareja' })
-        expect(validate).toHaveClass('text-accent', 'bg-[rgba(var(--color-accent-rgb),0.2)]')
-        fireEvent.click(validate)
-        expect(screen.getByRole('button', { name: 'Volver' })).toHaveClass('text-accent')
-        expect(screen.getByRole('button', { name: 'Validar' })).toHaveClass('text-primary', 'bg-[rgba(var(--color-primary-rgb),0.25)]')
+        fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+        expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
       } finally {
         if (previousColors === null) localStorage.removeItem(STORAGE_KEY_COLORS)
         else localStorage.setItem(STORAGE_KEY_COLORS, previousColors)
@@ -1061,12 +1047,11 @@ describe('ParticipantShell STACK integration', () => {
     savePlayerSession('GAME1234', 'token', pairAssignment)
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pairAssignment))
     renderParticipant()
-    fireEvent.click(await screen.findByRole('button', { name: 'Validar pareja' }))
-    expect(screen.getByRole('img', { name: 'Logo del cliente' })).toHaveAttribute('src', '/event-logo.png')
+    expect(await screen.findByRole('img', { name: 'Logo del cliente' })).toHaveAttribute('src', '/event-logo.png')
     expect(document.querySelector('img[src="/event-banner.png"]')).toBeInTheDocument()
     expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#9CA3AF')
-    expect(document.documentElement).not.toHaveClass('light-mode')
-    expect(screen.getByRole('button', { name: 'Validar' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
   })
 
   it('validates the immutable own code together with the entered partner code and preserves errors', async () => {
@@ -1074,21 +1059,21 @@ describe('ParticipantShell STACK integration', () => {
     savePlayerSession('GAME1234', 'token', pairAssignment)
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pairAssignment))
     renderParticipant()
+    fireEvent.click(await screen.findByRole('button', { name: 'Jugar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Validar pareja' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Validar' }))
     expect(screen.getByText('Introduce los dos códigos de la pareja.')).toBeInTheDocument()
     expect(publicApi.validate).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText('Código de tu pareja'), { target: { value: '12a34' } })
     expect(screen.getByLabelText('Código de tu pareja')).toHaveValue('1234')
     vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: false, gameId: 'GAME1234', message: 'No sois la pareja correcta.' })
-    fireEvent.click(screen.getByRole('button', { name: 'Validar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
     expect(await screen.findByText('No sois la pareja correcta.')).toBeInTheDocument()
     expect(publicApi.validate).toHaveBeenLastCalledWith({ gameId: 'GAME1234', playerToken: 'personal-session', codes: ['5678', '1234'] })
     vi.mocked(publicApi.validate).mockRejectedValueOnce(new Error('Sin conexión'))
-    fireEvent.click(screen.getByRole('button', { name: 'Validar' }))
-    expect(await screen.findByText('Sin conexión')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
+    expect(await screen.findByText('Error de conexión al validar. Inténtalo de nuevo.')).toBeInTheDocument()
     vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: true, gameId: 'GAME1234' })
-    fireEvent.click(screen.getByRole('button', { name: 'Validar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
     expect(await screen.findByText('¡Pareja válida!')).toBeInTheDocument()
     expect(loadAssignment('GAME1234')).toMatchObject({ ...pairAssignment, validated: true })
   })
@@ -1121,7 +1106,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(await screen.findByText('¡Pareja válida!')).toBeInTheDocument()
     expect(await screen.findByText('Premio del sorteo')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'QR Premio del sorteo' })).toHaveAttribute('src', expect.stringContaining('data=prize-token'))
-    expect(screen.queryAllByRole('button').filter(button => !button.closest('[role=group][aria-label=Idioma], [role=group][aria-label=Language]'))).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /Salir|Cerrar sesión/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
   })
 
@@ -1133,14 +1118,14 @@ describe('ParticipantShell STACK integration', () => {
     savePlayerSession('GAME1234', 'token', assignment)
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse(gameType, gameType === 'T1MER' ? timerAssignment : pairAssignment))
     renderParticipant()
+    await screen.findByText('Jugando como')
     if (gameType === 'EMPAREJA2') {
-      await screen.findByText('Sol')
-      expect(screen.queryByText('5678')).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
       expect(screen.getByText('5678')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+      expect(await screen.findByText('Sol')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
       expect(publicApi.validate).not.toHaveBeenCalled()
     } else {
-      await screen.findByText('Jugando como')
       expect(screen.queryByRole('button', { name: 'Validar pareja' })).not.toBeInTheDocument()
       expect(screen.getByText('Jugando como')).toBeInTheDocument()
     }
@@ -1162,4 +1147,31 @@ describe('ParticipantShell STACK integration', () => {
       expect(screen.queryByText('Juego no disponible')).not.toBeInTheDocument()
     },
   )
+
+  it('blocks the entire EMPAREJA2 experience on WebGL failure and recovers without losing session on retry', async () => {
+    mockGame('EMPAREJA2', 'mobile', 'web')
+    savePlayerSession('GAME1234', 'token', pairAssignment)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pairAssignment))
+    createEmpareja2SceneMock.mockImplementationOnce((options: {
+      onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+    }) => {
+      options.onStatus?.('unavailable', 'WebGL unavailable')
+      return { updateState: vi.fn(), dispose: vi.fn() }
+    })
+
+    renderParticipant()
+    const blocker = await screen.findByRole('alertdialog')
+    expect(blocker).toHaveTextContent('Vista 3D no disponible')
+    expect(screen.queryByRole('button', { name: 'Jugar' })).not.toBeInTheDocument()
+    const callsBeforeRetry = vi.mocked(publicApi.getPlayer).mock.calls.length
+
+    const retryBtn = within(blocker).getByRole('button', { name: 'Reintentar 3D' })
+    fireEvent.click(retryBtn)
+
+    expect(await screen.findByRole('button', { name: 'Jugar' })).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(vi.mocked(publicApi.getPlayer).mock.calls.length).toBeGreaterThan(callsBeforeRetry)
+    })
+  })
 })
