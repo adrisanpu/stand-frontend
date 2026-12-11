@@ -1,0 +1,176 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Empareja2Stage from './Empareja2Stage'
+import type { Empareja2SceneController, Empareja2SceneOptions } from './empareja2Scene'
+
+const { createEmpareja2SceneMock, sceneHandle } = vi.hoisted(() => {
+  const handle: Empareja2SceneController = {
+    updateState: vi.fn(),
+    dispose: vi.fn(),
+  }
+  return {
+    sceneHandle: handle,
+    createEmpareja2SceneMock: vi.fn((options: Empareja2SceneOptions) => {
+      options.onStatus?.('ready')
+      return handle
+    }),
+  }
+})
+
+vi.mock('./empareja2Scene', () => ({
+  createEmpareja2Scene: createEmpareja2SceneMock,
+}))
+
+const samplePairs = [
+  { characters: [{ name: 'Sol', imageUrl: null }, { name: 'Luna', imageUrl: null }] as [{ name: string; imageUrl: string | null }, { name: string; imageUrl: string | null }] },
+  { characters: [{ name: 'Don Quijote', imageUrl: null }, { name: 'Sancho Panza', imageUrl: null }] as [{ name: string; imageUrl: string | null }, { name: string; imageUrl: string | null }] },
+]
+
+const sampleAssignment = {
+  yourCharacter: { name: 'Mortadelo', imageUrl: 'https://cdn.test/mortadelo.png' },
+  partnerCharacter: { name: 'Filemón', imageUrl: 'https://cdn.test/filemon.png' },
+  validated: false,
+}
+
+const baseProps = {
+  contractVersion: '1.0' as const,
+  theme: {
+    mode: 'light' as const,
+    primary: '#9CA3AF',
+    accent: '#D1D5DB',
+    background: '#F6F4EF',
+    surface: '#FFFFFF',
+    textMain: '#1E242B',
+    textSub: '#5A6370',
+    clientLogoUrl: 'https://cdn.test/logo.png',
+  },
+  player: { displayName: 'Ana', validationCode: 5678 },
+  result: null,
+  prizeOutcome: 'pending' as const,
+  onComplete: vi.fn(),
+}
+
+describe('Empareja2Stage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    createEmpareja2SceneMock.mockImplementation((options: Empareja2SceneOptions) => {
+      options.onStatus?.('ready')
+      return sceneHandle
+    })
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('cycles sanitized catalog pairs synchronously before assignment and disposes WebGL on unmount', () => {
+    const { unmount } = render(
+      <Empareja2Stage
+        {...baseProps}
+        phase="overlay_locked"
+        paused={false}
+        reducedMotion={false}
+        config={{ catalogPairs: samplePairs, assignment: null }}
+      />,
+    )
+
+    expect(createEmpareja2SceneMock).toHaveBeenCalledTimes(1)
+    expect(sceneHandle.updateState).toHaveBeenCalledWith(expect.objectContaining({
+      assignment: null,
+      catalogPairs: samplePairs,
+      focusedCard: null,
+    }))
+    // No validation dock before assignment
+    expect(screen.queryByRole('button', { name: 'Validar pareja' })).not.toBeInTheDocument()
+
+    unmount()
+    expect(sceneHandle.dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows both assigned characters, supports accessible zoom with Escape focus restore, and submits partner code', async () => {
+    const onSubmitPartnerCode = vi.fn()
+    render(
+      <Empareja2Stage
+        {...baseProps}
+        phase="playing"
+        paused={false}
+        reducedMotion={false}
+        config={{
+          catalogPairs: samplePairs,
+          assignment: sampleAssignment,
+          onSubmitPartnerCode,
+        }}
+      />,
+    )
+
+    const ownZoomBtn = screen.getByRole('button', { name: 'Ampliar Mortadelo' })
+    const partnerZoomBtn = screen.getByRole('button', { name: 'Ampliar Filemón' })
+    expect(ownZoomBtn).toBeInTheDocument()
+    expect(partnerZoomBtn).toBeInTheDocument()
+    expect(screen.getByLabelText('Tu código')).toHaveTextContent('5678')
+
+    // Tap to enlarge own card -> close button appears; Escape closes and restores focus
+    fireEvent.click(ownZoomBtn)
+    expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({
+      focusedCard: 'self',
+    }))
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({
+      focusedCard: null,
+    }))
+    await waitFor(() => {
+      expect(document.activeElement).toBe(ownZoomBtn)
+    })
+
+    // Enter digits into partner code input and submit
+    const input = screen.getByLabelText('Código de tu pareja')
+    fireEvent.change(input, { target: { value: '12a34' } })
+    expect(input).toHaveValue('1234')
+    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
+    expect(onSubmitPartnerCode).toHaveBeenCalledWith('1234')
+  })
+
+  it('blocks the experience with no 2D fallback when WebGL fails or context is lost and retries cleanly', () => {
+    let statusCallback: Empareja2SceneOptions['onStatus']
+    createEmpareja2SceneMock.mockImplementationOnce((options: Empareja2SceneOptions) => {
+      statusCallback = options.onStatus
+      options.onStatus?.('ready')
+      return sceneHandle
+    })
+
+    const onWebglStatusChange = vi.fn()
+    render(
+      <Empareja2Stage
+        {...baseProps}
+        phase="playing"
+        paused={false}
+        reducedMotion={false}
+        config={{
+          catalogPairs: samplePairs,
+          assignment: sampleAssignment,
+          onWebglStatusChange,
+        }}
+      />,
+    )
+
+    expect(onWebglStatusChange).toHaveBeenCalledWith('ready', undefined)
+
+    // Simulate runtime webglcontextlost
+    act(() => {
+      statusCallback?.('lost', 'Context lost')
+    })
+
+    expect(onWebglStatusChange).toHaveBeenLastCalledWith('lost', 'Context lost')
+    const blocker = screen.getByRole('alertdialog')
+    expect(blocker).toHaveTextContent('Vista 3D interrumpida')
+    // No 2D fallback buttons/inputs accessible behind local blocker
+    expect(screen.queryByRole('button', { name: 'Validar pareja' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar 3D' }))
+    expect(createEmpareja2SceneMock).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
+  })
+})

@@ -14,6 +14,7 @@ vi.mock('../../api/gameForms', () => ({ getGameForm: vi.fn() }))
 const scenes = vi.hoisted(() => ({ dispose: vi.fn(), fail: false }))
 const basketScenes = vi.hoisted(() => ({ dispose: vi.fn() }))
 const ruletaScenes = vi.hoisted(() => ({ dispose: vi.fn(), complete: null as null | (() => void) }))
+const empareja2Scenes = vi.hoisted(() => ({ dispose: vi.fn() }))
 vi.mock('../../games/stack/stackScene', async () => {
   const { StackEngine: Engine } = await import('../../games/stack/stackLogic')
   return {
@@ -53,6 +54,17 @@ vi.mock('../../games/ruleta/ruletaScene', () => ({
       setDragOffset: vi.fn(),
       reset: vi.fn(),
       dispose: ruletaScenes.dispose,
+    }
+  },
+}))
+vi.mock('../../games/empareja2/empareja2Scene', () => ({
+  createEmpareja2Scene: (options: {
+    onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+  }) => {
+    options.onStatus?.('ready')
+    return {
+      updateState: vi.fn(),
+      dispose: empareja2Scenes.dispose,
     }
   },
 }))

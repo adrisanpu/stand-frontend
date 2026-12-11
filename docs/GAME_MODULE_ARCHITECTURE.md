@@ -7,7 +7,7 @@ Esta guía define el contrato, la separación de responsabilidades y el flujo de
 ## 1. Filosofía: CRM desacoplado del escenario del juego
 
 En Stand, la capa de plataforma y CRM es compartida. Los módulos de escenario
-desacoplados registrados actualmente son T1MER, RULETA, BASKET y DRIVE; otros
+desacoplados registrados actualmente son T1MER, RULETA, BASKET, DRIVE y EMPAREJA2; otros
 juegos conservan sus flujos existentes:
 
 | Capa | Responsable | Qué contiene |
@@ -73,6 +73,7 @@ export interface GameStageProps<TConfig = Record<string, unknown>, TResult = unk
 - **`RULETA`** (`src/games/ruleta/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: false` (sin ranking; premios por casilla verificados por backend).
 - **`BASKET`** (`src/games/basket/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: true` (30 s, 1 intento autoritativo en servidor, aro en movimiento, celebración visual en pista que nunca implica premio).
 - **`DRIVE`** (`src/games/drive/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: true` (conducción 3D *endless* por la costa de Barcelona con ciclo atardecer→noche estilo Vice City, velocidad progresiva con tope, puntuación en metros enteros, 1 único intento por participante y recuperación local ante recarga).
+- **`EMPAREJA2`** (`src/games/empareja2/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: false` (emparejamiento físico presencial sin puntuación ni ranking; dos tarjetas 3D blancas con bordes redondeados en Three.js sobre fondo marfil minimalista con sombras suaves; antes de asignar personaje, ambas tarjetas rotan sincronizadas parejas reales del catálogo público sanitizado `GET /v1/public/empareja2/catalog` con paginación acotada y CORS en S3; tras asignar, muestra siempre ambos personajes con zoom animado por toque/teclado y dock de validación con código propio inmutable + código de pareja y recuperación de estado y premios verificables en servidor).
 
 ### Apariencia de la capa común (paleta fija + modo claro/oscuro)
 
@@ -137,6 +138,7 @@ stand-frontend/
    - **Excepción documentada en `RULETA`**: por decisión de producto explícita, `RULETA` no ofrece fallback 2D cuando WebGL 2 falla o se pierde el contexto; muestra un mensaje claro con botón **Reintentar 3D** y preserva siempre cualquier resultado ya confirmado por el servidor (completando el flujo de premios sin atrapar al participante).
    - **Excepción documentada en `BASKET`**: por decisión de producto explícita, `BASKET` tampoco ofrece fallback 2D jugable cuando WebGL falla o se pierde el contexto; muestra un aviso con botón **Reintentar 3D** mientras el reloj oficial de 30 s del intento sigue avanzando de forma independiente al bucle WebGL y envía automáticamente el intento al finalizar (evitando reiniciar o regalar intentos).
    - **Excepción documentada en `DRIVE`**: por decisión de producto explícita, `DRIVE` no ofrece fallback 2D jugable cuando WebGL falla o se pierde el contexto (`webglcontextlost`). Si ocurre durante una partida activa, pausa la simulación preservando la distancia exacta alcanzada y muestra un aviso accesible con botón **Reintentar 3D**. Además, la distancia entera en metros (`0..1_000_000`) se reporta desde el cliente sin validación *anti-cheat* por repetición en servidor (la interfaz nunca promete validación *anti-cheat*), y recargar el navegador durante un intento cierra el intento enviando la última distancia persistida localmente (o lo consume sin permitir reintento si no existen datos locales).
+   - **Excepción documentada en `EMPAREJA2`**: por decisión de producto explícita, `EMPAREJA2` no ofrece fallback 2D cuando WebGL falla o se pierde el contexto (`webglcontextlost`); bloquea la experiencia completa por encima de todas las capas (registro, cuestionario, juego y resultado/premios) mediante `OverlayGameHost.graphicsBlocked` con botón **Reintentar 3D**, conservando el formulario y re-sincronizando con el servidor al recuperarse el contexto 3D.
    - Al desmontarse el componente, liberar `renderer`, geometrías, materiales y texturas (`dispose()`).
 
 ---
@@ -149,6 +151,7 @@ Las vistas previas del panel de administración (`src/core/admin/PlayableGamePre
 - En `RULETA`, la previsualización reutiliza `RuletaStage` con `createLocalRuletaPreviewAdapter`, simula giros repetidos, stock restante por premio enlazado, estado sin premios (`NoPrizesAvailable`), reinicio de stock y los 4 estados de `prizeOutcome`.
 - En `BASKET`, la previsualización reutiliza `BasketStage` con `useLocalBasketPreviewController` (sin llamadas a `publicApi` ni escritura en `localStorage`), permite lanzar canastas durante 30 s, reiniciar la prueba y simular los 4 estados de `prizeOutcome`.
 - En `DRIVE`, la previsualización reutiliza `DriveStage` con `useLocalDrivePreviewController` (sin llamadas a `publicApi`, sin escritura en `localStorage` y sin emisión de premios reales), permite conducir indefinidamente, reiniciar la prueba y alternar los 4 estados simulados de `prizeOutcome`.
+- En `EMPAREJA2`, la previsualización reutiliza `Empareja2Stage` con `createLocalEmpareja2PreviewAdapter` (sin llamadas a `publicApi`, sin escritura en `localStorage` ni premios reales), permite alternar rotación previa a asignación vs tarjetas asignadas, probar la validación local de dos códigos (`1000` / `1001`) con simulación de respuestas (`ok`, `wrong_pair`, `network`, `ambiguous`) y los 4 estados simulados de `prizeOutcome`; además `ParticipantPhonePreview` renderiza el escenario real sanitizado detrás del formulario en modo overlay.
 
 ---
 
@@ -161,3 +164,4 @@ Las vistas previas del panel de administración (`src/core/admin/PlayableGamePre
   - **`public/games/ruleta/ruleta-backdrop.webp`** (1080×1920, 88.8 KB): fondo editorial de tapete verde derivado de fotografía de referencia aportada y autorizada expresamente por el titular del proyecto; la ruleta 3D (`src/games/ruleta/ruletaScene.ts`) es geometría procedural original en Three.js.
   - **`public/games/basket/basket-backdrop.webp`** (900×1600, 52.3 KB): fondo original de pabellón cubierto de baloncesto inspirado en fotografía de referencia aportada y autorizada expresamente por el usuario; el tablero acrílico, aro, red, balón e iluminación reactiva 3D (`src/games/basket/basketScene.ts`) son geometría procedural original en Three.js.
   - **`public/games/drive/drive-backdrop.webp`** (900×1600, 32.7 KB) y **`public/images/drive-logo.png`** (4.3 KB): fondo costero original de atardecer en Barcelona con inspiración Vice City e icono creados a partir de la fotografía de referencia de descapotable clásico aportada y autorizada expresamente por el usuario; el descapotable, carretera costera, skyline de Barcelona (Sagrada Família, torres de la Vila Olímpica, Hotel W, palmeras) y obstáculos 3D (`src/games/drive/driveScene.ts`) así como los efectos de sonido sintetizados (`src/games/drive/driveAudio.ts`, sin música y con botón silenciar) son originales y procedurales.
+  - **`EMPAREJA2`**: la geometría 3D de las tarjetas blancas con bordes redondeados, sombras suaves y fondo marfil (`src/games/empareja2/empareja2Scene.ts`) es procedural y original en Three.js; las ilustraciones de personajes provienen del catálogo existente de cada evento en `StandProdEmpareja2CharBucket` servidas por URL firmada sanitizada (`GET /v1/public/empareja2/catalog`) y el branding usa únicamente el logo del cliente ya configurado.

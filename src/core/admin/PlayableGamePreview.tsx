@@ -16,6 +16,9 @@ import BasketStage from '../../games/basket/BasketStage'
 import { useLocalBasketPreviewController } from '../../games/basket/useBasketController'
 import DriveStage from '../../games/drive/DriveStage'
 import { useLocalDrivePreviewController } from '../../games/drive/useDriveController'
+import Empareja2Stage from '../../games/empareja2/Empareja2Stage'
+import { createLocalEmpareja2PreviewAdapter, type LocalEmpareja2PreviewSimulation } from '../../games/empareja2/empareja2Adapter'
+import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS, type Empareja2CatalogPair, type Empareja2StageResult, type Empareja2ValidationFeedback } from '../../games/empareja2/empareja2Types'
 import type { ImpostorParticipantState } from '../../api/publicApi'
 import { mobileActionClass } from '../participant/useMobilePlay'
 import { localPairAnswer, localPairQuestions, useLocalMobilePreview, type PreviewSettings } from './localMobilePreview'
@@ -356,28 +359,153 @@ function SemaforoPreview({ settings, gameId, content }: { settings: PreviewSetti
   </div>
 }
 
-function PairPreview({ settings }: { settings: PreviewSettings }) {
-  const { t } = useOperatorLanguage()
-  const [code, setCode] = useState('')
-  const [result, setResult] = useState(false)
-  const [error, setError] = useState('')
-  const count = Number(settings.numPairs)
-  return <div className="space-y-4 text-center">
-    <p>{t('Te toca:', 'Your character:')} <strong>{t('Sol', 'Sun')}</strong> · {t('Tu código:', 'Your code:')} 1000</p>
-    <p>{t('Tu misión: encuentra a', 'Your mission: find')} <strong>{t('Luna', 'Moon')}</strong></p>
-    <p className="text-sm">{count} {t('parejas simuladas. Luna: código 1001.', 'simulated pairs. Moon: code 1001.')}{count > 1 ? t(' Otro personaje (sin pareja contigo): 1002.', ' Another character (not your partner): 1002.') : ''} {t('Los personajes de esta prueba son de ejemplo.', 'This preview uses sample characters.')}</p>
-    {result ? <p role="status">{t('¡Pareja validada! Resultado simulado, sin premio real.', 'Pair validated! Simulated result, no real prize.')}</p> : <form className="space-y-3" onSubmit={event => {
-      event.preventDefault()
-      if (code === '1001') { setResult(true); setError('') }
-      else setError(code === '1000' ? t('Introduce el código de otra persona.', 'Enter another person’s code.') : t('Ese código no es el de tu pareja simulada.', 'That is not your simulated partner’s code.'))
-    }}>
-      <label className="block" htmlFor="preview-pair-code">{t('Código de tu pareja', 'Partner code')}</label>
-      <input id="preview-pair-code" className="w-full rounded-xl border border-primary/30 bg-transparent p-3" value={code}
-        inputMode="numeric" pattern="[0-9]{4}" maxLength={4} onChange={event => setCode(event.target.value)} />
-      <button className={buttonClass} disabled={code.length !== 4}>{t('Validar pareja', 'Validate pair')}</button>
-    </form>}
-    {error && <p role="alert">{error}</p>}
-  </div>
+function Empareja2Preview({ settings }: { settings: PreviewSettings }) {
+  const { language, t } = useOperatorLanguage()
+  const count = Math.max(1, Number(settings.numPairs) || 1)
+  const samplePairs = useMemo<readonly Empareja2CatalogPair[]>(() => {
+    const provided = Array.isArray(settings.catalogPairs) ? (settings.catalogPairs as Empareja2CatalogPair[]) : null
+    const source = provided && provided.length > 0 ? provided : EMPAREJA2_PREVIEW_SAMPLE_PAIRS
+    return source.slice(0, Math.max(1, Math.min(count, source.length)))
+  }, [count, settings.catalogPairs])
+
+  const adapter = useMemo(() => createLocalEmpareja2PreviewAdapter(samplePairs), [samplePairs])
+  const [viewMode, setViewMode] = useState<'assigned' | 'pre_assign'>('assigned')
+  const [simMode, setSimMode] = useState<LocalEmpareja2PreviewSimulation>('ok')
+  const [validated, setValidated] = useState(false)
+  const [feedback, setFeedback] = useState<Empareja2ValidationFeedback | null>(null)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  const assignment = useMemo(
+    () => (viewMode === 'assigned' ? { ...adapter.getAssignment(0), validated } : null),
+    [adapter, viewMode, validated],
+  )
+
+  const stageResult: Empareja2StageResult | null = validated && assignment
+    ? {
+        validated: true,
+        yourCharacterName: assignment.yourCharacter.name,
+        partnerCharacterName: assignment.partnerCharacter.name,
+      }
+    : null
+
+  const handleSubmitPartnerCode = (partnerCode: string) => {
+    const outcome = adapter.validate(partnerCode, simMode, language === 'en' ? 'en' : 'es')
+    if (outcome.ok) {
+      setFeedback({ kind: 'validated' })
+      setValidated(true)
+    } else {
+      setFeedback(outcome.feedback)
+    }
+  }
+
+  const handleRecoverStatus = () => {
+    if (simMode === 'ambiguous') {
+      setFeedback({ kind: 'validated' })
+      setValidated(true)
+      return
+    }
+    setFeedback(null)
+  }
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <Empareja2Stage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={validated ? 'finished' : viewMode === 'pre_assign' ? 'overlay_locked' : 'playing'}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#1f1b16',
+            accent: '#8a7e6d',
+            background: '#f6f1e7',
+            surface: '#ffffff',
+            textMain: '#1f1b16',
+            textSub: '#6b5f4f',
+            mode: 'light',
+            gameName: 'EMPAREJA2',
+          }}
+          player={{ displayName: 'Alex', validationCode: adapter.ownCode }}
+          config={{
+            assignment,
+            catalogPairs: adapter.getCatalogPairs(),
+            catalogStatus: 'ready',
+            validationFeedback: feedback,
+            showValidationDock: viewMode === 'assigned' && !validated,
+            onSubmitPartnerCode: handleSubmitPartnerCode,
+            onRecoverStatus: handleRecoverStatus,
+          }}
+          result={stageResult}
+          prizeOutcome={simulatedOutcome}
+          onComplete={() => {}}
+        />
+      </div>
+
+      <div className="relative z-10 space-y-2 border-t border-[#e2d9c8] bg-[#faf7f0]/95 px-3 py-2.5 text-center text-[#1f1b16]">
+        <p className="text-[11px] text-[#6b5f4f]">
+          {count} {t('parejas simuladas. Pareja local: código', 'simulated pairs. Local partner: code')} {adapter.expectedPartnerCode}.{' '}
+          {t('Los personajes de esta prueba son de ejemplo.', 'This preview uses sample characters.')}
+        </p>
+
+        <div className="flex flex-wrap justify-center gap-1.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode(viewMode === 'assigned' ? 'pre_assign' : 'assigned')
+              setFeedback(null)
+            }}
+            className="rounded-full border border-[#d6cab5] bg-white px-2.5 py-1 font-medium"
+          >
+            {viewMode === 'assigned'
+              ? t('Ver rotación pre-asignación', 'View pre-assignment rotation')
+              : t('Ver pareja asignada', 'View assigned pair')}
+          </button>
+          {viewMode === 'assigned' && !validated && (
+            <select
+              aria-label={t('Simular respuesta de validación', 'Simulate validation response')}
+              value={simMode}
+              onChange={(event) => {
+                setSimMode(event.target.value as LocalEmpareja2PreviewSimulation)
+                setFeedback(null)
+              }}
+              className="rounded-full border border-[#d6cab5] bg-white px-2.5 py-1 font-medium"
+            >
+              <option value="ok">{t('Validación normal (1001)', 'Normal validation (1001)')}</option>
+              <option value="wrong_pair">{t('Simular pareja incorrecta', 'Simulate wrong pair')}</option>
+              <option value="network">{t('Simular error de red', 'Simulate network error')}</option>
+              <option value="ambiguous">{t('Simular error ambiguo', 'Simulate ambiguous error')}</option>
+            </select>
+          )}
+        </div>
+
+        {validated && (
+          <div className="space-y-1.5 pt-0.5">
+            <p role="status" className="text-xs font-semibold text-emerald-700">
+              {t('¡Pareja validada! Resultado simulado, sin premio real.', 'Pair validated! Simulated result, no real prize.')}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+              {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+                <button
+                  key={outcome}
+                  type="button"
+                  onClick={() => setSimulatedOutcome(outcome)}
+                  className={`rounded-full border px-2.5 py-0.5 ${simulatedOutcome === outcome ? 'border-[#1f1b16] bg-[#1f1b16] text-white font-semibold' : 'border-[#d6cab5] bg-white text-[#574c3d]'}`}
+                >
+                  {outcome === 'won'
+                    ? t('Premio', 'Won')
+                    : outcome === 'lost'
+                    ? t('Sin premio', 'Lost')
+                    : outcome === 'pending'
+                    ? t('Pendiente', 'Pending')
+                    : t('Neutral', 'Neutral')}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function ImpostorPreview({ settings }: { settings: PreviewSettings }) {
@@ -577,7 +705,7 @@ export default function PlayableGamePreview({ gameType, settings, gameId, conten
     case 'RULETA': return <RoulettePreview config={settings as RuletaSettings} />
     case 'L3TRAS': case 'INFOCARDS': return <MobilePreview gameType={gameType} settings={settings} />
     case 'SEMAFORO': return <SemaforoPreview settings={settings} gameId={gameId} content={content} />
-    case 'EMPAREJA2': return <PairPreview settings={settings} />
+    case 'EMPAREJA2': return <Empareja2Preview settings={settings} />
     case 'IMPOSTOR': return <ImpostorPreview settings={settings} />
     case 'BASKET': return <BasketPreview />
     case 'DRIVE': return <DrivePreview />

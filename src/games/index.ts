@@ -14,6 +14,7 @@ import './t1mer/module'
 import './ruleta/module'
 import './basket/module'
 import './drive/module'
+import './empareja2/module'
 
 export const games: GameDefinition[] = [empareja2Definition, t1merDefinition, ruletaDefinition, l3trasDefinition, cupidoDefinition, semaforoDefinition, infocardsDefinition, impostorDefinition, stackDefinition, basketDefinition, driveDefinition]
 

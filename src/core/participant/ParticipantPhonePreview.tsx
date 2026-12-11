@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { getGameById } from '../../games'
+import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS } from '../../games/empareja2/empareja2Types'
 import { normalizeGameType } from '../gameTypeMap'
 import OverlayGameHost from '../gameRuntime/OverlayGameHost'
 import { getGameModule } from '../gameRuntime/registry'
@@ -97,9 +98,18 @@ function PhoneShell({
           textMain: palette.variables['--color-text-main'] ?? '#f8fafc',
           textSub: palette.variables['--color-text-sub'] ?? '#cbd5e1',
           mode: palette.dark ? 'dark' : 'light',
+          clientLogoUrl: logoUrl ?? null,
+          gameName: game?.name ?? gameType,
         }}
         player={null}
-        config={{}}
+        config={gameType === 'EMPAREJA2'
+          ? {
+              assignment: null,
+              catalogPairs: EMPAREJA2_PREVIEW_SAMPLE_PAIRS,
+              catalogStatus: 'ready',
+              hostHandlesWebglBlocker: false,
+            }
+          : {}}
         result={null}
         prizeOutcome={screen === 'play' ? 'won' : 'pending'}
         onStageComplete={() => {}}

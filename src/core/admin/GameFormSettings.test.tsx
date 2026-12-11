@@ -567,11 +567,16 @@ it('preserves both drafts if another session changed a different edited section 
 })
 
 it('shows the light/dark overlay selector only for decoupled games, defaults to dark, and saves themeMode', async () => {
-  snapshot.gameType = 'EMPAREJA2'
+  snapshot.gameType = 'STACK'
   const { unmount } = render(<GameFormSettings gameId="EVENT" section="client" />)
   await screen.findByRole('combobox', { name: 'Idioma por defecto' })
   expect(screen.queryByRole('radiogroup', { name: 'Modo de la capa común' })).not.toBeInTheDocument()
   unmount()
+
+  snapshot.gameType = 'EMPAREJA2'
+  const { unmount: unmountEmpareja2 } = render(<GameFormSettings gameId="EVENT" section="client" />)
+  expect(await screen.findByRole('radiogroup', { name: 'Modo de la capa común' })).toBeInTheDocument()
+  unmountEmpareja2()
 
   snapshot.gameType = 'BASKET'
   render(<GameFormSettings gameId="EVENT" section="client" />)

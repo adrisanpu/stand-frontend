@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { ThemeProvider, resolveParticipantPalette } from '../theme'
 import { getGameById } from '../../games'
 import { normalizeGameType } from '../gameTypeMap'
-import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDriveAssignment, isMobileAssignment, type MobileAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DriveAssignment, type ImpostorAssignment, type NativePrizeAward, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
+import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDriveAssignment, isMobileAssignment, type Empareja2Assignment, type MobileAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DriveAssignment, type ImpostorAssignment, type NativePrizeAward, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import type { StackPlayerPrizes } from '../../api/stackPrizes'
 import { getGameModule } from '../gameRuntime/registry'
 import OverlayGameHost, { OverlayPreplayCard, type OverlayMode } from '../gameRuntime/OverlayGameHost'
@@ -34,6 +34,10 @@ import StackAwardList, { StackWallet } from '../../games/stack/StackAwardList'
 import ImpostorParticipantPlay from '../../games/impostor/ParticipantPlay'
 import RuletaParticipantResult from '../../games/ruleta/RuletaParticipantResult'
 import { refreshRuletaPlayerState, requestRuletaSpin } from '../../games/ruleta/ruletaAdapter'
+import Empareja2ParticipantResult from '../../games/empareja2/Empareja2ParticipantResult'
+import { isEmpareja2Assignment } from '../../games/empareja2/empareja2Adapter'
+import { useEmpareja2Controller } from '../../games/empareja2/useEmpareja2Controller'
+import type { Empareja2GraphicsStatus } from '../../games/empareja2/empareja2Types'
 import L3trasParticipantPlay from '../../games/l3tras/ParticipantPlay'
 import SemaforoParticipantPlay from '../../games/semaforo/ParticipantPlay'
 import CupidoParticipantPlay from '../../games/cupido/ParticipantPlay'
@@ -141,6 +145,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const [ruletaResult, setRuletaResult] = useState<RuletaResult | null>(null)
   const [ruletaSubmitError, setRuletaSubmitError] = useState<string | null>(null)
   const [ruletaStagePhase, setRuletaStagePhase] = useState<GameStagePhase>('overlay_locked')
+  const [empareja2Assignment, setEmpareja2Assignment] = useState<Empareja2Assignment | null>(null)
+  const [empareja2WebglStatus, setEmpareja2WebglStatus] = useState<Empareja2GraphicsStatus>('loading')
+  const [empareja2WebglRetryKey, setEmpareja2WebglRetryKey] = useState(0)
+  const empareja2WebglHadFailureRef = useRef(false)
   const [nativePrizeVersion, setNativePrizeVersion] = useState(0)
   const ruletaSpinInFlight = useRef(false)
   const [mobileAssignment, setMobileAssignment] = useState<MobileAssignment | null>(null)
@@ -386,6 +394,34 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     onPlayerRecovered: handleDrivePlayerRecovered,
   })
 
+  const empareja2Controller = useEmpareja2Controller({
+    enabled: gameType === 'EMPAREJA2' && Boolean(currentGameMeta),
+    gameId,
+    playerToken: gameType === 'EMPAREJA2' ? playerToken : null,
+    initialAssignment: gameType === 'EMPAREJA2' ? empareja2Assignment : null,
+    initialPrizeCatalog: currentGameMeta?.prizeCatalog,
+    language,
+    onValidated: () => {
+      setOverlayDismissed(true)
+      setOverlayExiting(false)
+      setStep('result')
+      setNativePrizeVersion((value) => value + 1)
+    },
+    onAssignmentSynced: (synced) => {
+      setEmpareja2Assignment(synced)
+    },
+  })
+
+  const handleEmpareja2WebglStatusChange = useCallback((status: Empareja2GraphicsStatus) => {
+    setEmpareja2WebglStatus(status)
+    if (status === 'unavailable' || status === 'lost') {
+      empareja2WebglHadFailureRef.current = true
+    } else if (status === 'ready' && empareja2WebglHadFailureRef.current) {
+      empareja2WebglHadFailureRef.current = false
+      void empareja2Controller.recoverStatus()
+    }
+  }, [empareja2Controller])
+
   useEffect(() => {
     if (gameType !== 'DRIVE' || step !== 'play') return
     const v = driveController.view
@@ -436,6 +472,12 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
         displayName: driveAssignment.displayName || t('Jugador'),
         profilePicUrl: driveAssignment.profilePicUrl,
       }
+    : empareja2Assignment
+    ? {
+        displayName: empareja2Assignment.participantName || t('Jugador'),
+        profilePicUrl: empareja2Assignment.profilePicUrl,
+        validationCode: empareja2Assignment.validationCode,
+      }
     : null
 
   const useOverlayHost = Boolean(
@@ -460,6 +502,12 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     ? basketController.stagePhase
     : gameType === 'DRIVE'
     ? driveStagePhase
+    : gameType === 'EMPAREJA2'
+    ? (empareja2Controller.validated
+        ? 'finished'
+        : empareja2Controller.submittingValidation
+        ? 'submitting'
+        : 'playing')
     : t1merStagePhase
 
   const stagePhase: GameStagePhase = quizActive
@@ -636,6 +684,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       setOverlayExiting(false)
       setT1merStagePhase(result ? 'finished' : 'overlay_locked')
       setStep(result ? 'result' : 'play')
+    } else if (gt === 'EMPAREJA2' && isEmpareja2Assignment(assignment)) {
+      setEmpareja2Assignment(assignment)
+      setOverlayDismissed(Boolean(assignment.validated))
+      setOverlayExiting(false)
+      setStep(assignment.validated ? 'result' : 'play')
     } else {
       setStep('validated' in assignment && assignment.validated ? 'result' : 'assignment')
     }
@@ -659,6 +712,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     setRuletaResult(null)
     setRuletaSubmitError(null)
     setRuletaStagePhase('overlay_locked')
+    setEmpareja2Assignment(null)
+    setEmpareja2WebglStatus('loading')
+    setEmpareja2WebglRetryKey(0)
+    empareja2WebglHadFailureRef.current = false
     setNativePrizeVersion(0)
     ruletaSpinInFlight.current = false
     setMobileAssignment(null)
@@ -731,7 +788,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
           const ruletaHasResult = gt === 'RULETA'
             && isRuletaAssignment(player.assignment)
             && player.assignment.result !== null
-          if (!meta.isActive && !['STACK', 'BASKET', 'DRIVE'].includes(gt) && !t1merHasResult && !ruletaHasResult) {
+          const empareja2HasResult = gt === 'EMPAREJA2'
+            && isEmpareja2Assignment(player.assignment)
+            && Boolean(player.assignment.validated)
+          if (!meta.isActive && !['STACK', 'BASKET', 'DRIVE'].includes(gt) && !t1merHasResult && !ruletaHasResult && !empareja2HasResult) {
             setPlayerToken(player.playerToken)
             setStep('registered')
           } else applyAssignment(meta, player.playerToken, player.assignment)
@@ -795,6 +855,25 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                     steerRightLabel: t('Girar a la derecha'),
                   },
                 }
+              : gameType === 'EMPAREJA2'
+              ? {
+                  assignment: empareja2Controller.assignment,
+                  catalogPairs: empareja2Controller.catalogPairs,
+                  catalogStatus: empareja2Controller.catalogStatus,
+                  validationFeedback: empareja2Controller.validationFeedback,
+                  submittingValidation: empareja2Controller.submittingValidation,
+                  recoveringStatus: empareja2Controller.recoveringStatus,
+                  webglRetryKey: empareja2WebglRetryKey,
+                  hostHandlesWebglBlocker: true,
+                  showValidationDock: step === 'play' && overlayDismissed && !empareja2Controller.validated,
+                  onSubmitPartnerCode: (partnerCode: string) => {
+                    void empareja2Controller.submitPartnerCode(partnerCode)
+                  },
+                  onRecoverStatus: () => {
+                    void empareja2Controller.recoverStatus()
+                  },
+                  onWebglStatusChange: handleEmpareja2WebglStatusChange,
+                }
               : {}
           }
           result={
@@ -810,6 +889,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       durationSeconds: 0,
                     }
                   : null)
+              : gameType === 'EMPAREJA2'
+              ? empareja2Controller.result
               : t1merPendingAttempt
                 ?? (t1merResult
                   ? {
@@ -819,7 +900,19 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                     }
                   : null)
           }
-          prizeOutcome={prizeOutcome}
+          prizeOutcome={gameType === 'EMPAREJA2' ? empareja2Controller.prizeOutcome : prizeOutcome}
+          graphicsBlocked={
+            gameType === 'EMPAREJA2' && (empareja2WebglStatus === 'unavailable' || empareja2WebglStatus === 'lost')
+              ? {
+                  title: t(empareja2WebglStatus === 'lost' ? 'Vista 3D interrumpida' : 'Vista 3D no disponible'),
+                  message: t(empareja2WebglStatus === 'lost'
+                    ? 'Se perdió el contexto gráfico 3D. Tu estado confirmado se mantiene a salvo; pulsa Reintentar 3D para continuar.'
+                    : 'Esta experiencia requiere WebGL 3D para mostrar las tarjetas. Pulsa Reintentar 3D para continuar.'),
+                  retryLabel: t('Reintentar 3D'),
+                  onRetry: () => setEmpareja2WebglRetryKey((value) => value + 1),
+                }
+              : null
+          }
           submissionError={
             gameType === 'RULETA'
               ? ruletaSubmitError
@@ -943,6 +1036,17 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   )}
                   {step === 'result' && gameType === 'RULETA' && ruletaResult && (
                     <RuletaParticipantResult result={ruletaResult} prizeOutcome={prizeOutcome} />
+                  )}
+                  {step === 'result' && gameType === 'EMPAREJA2' && empareja2Controller.result && (
+                    <Empareja2ParticipantResult
+                      result={empareja2Controller.result}
+                      prizeOutcome={empareja2Controller.prizeOutcome}
+                      prizes={empareja2Controller.prizes}
+                      prizeCatalog={empareja2Controller.prizeCatalog ?? currentGameMeta?.prizeCatalog}
+                      loading={empareja2Controller.prizesLoading}
+                      loadError={empareja2Controller.prizesError}
+                      onRetryRefresh={() => void empareja2Controller.recoverStatus()}
+                    />
                   )}
                   {step === 'result' && gameType === 'BASKET' && (basketResult ?? basketController.result) && (
                     <BasketParticipantResult
