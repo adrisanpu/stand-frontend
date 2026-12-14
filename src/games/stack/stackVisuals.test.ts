@@ -117,6 +117,19 @@ describe('STACK lightweight piece assets', () => {
     expect(topColor(first)).not.toEqual(topColor(second))
     const sideColor = (first.children[0] as Mesh).geometry.getAttribute('color')
     expect(topColor(first)[2]).toBeGreaterThan(sideColor.getZ(0))
+    const materials = (first.children[0] as Mesh).material as Material[]
+    for (const mat of materials) {
+      const shader = {
+        vertexShader: '#include <common>\n#include <begin_vertex>',
+        fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>',
+      }
+      mat.onBeforeCompile(shader as never, {} as never)
+      expect(shader.vertexShader).toContain('varying vec3 vStackPos;')
+      expect(shader.fragmentShader).toContain('vStackPos')
+      for (const match of shader.fragmentShader.matchAll(/smoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g)) {
+        expect(Number(match[1])).toBeLessThan(Number(match[2]))
+      }
+    }
     visuals.dispose()
     expect(textureDispose).not.toHaveBeenCalled()
     vi.restoreAllMocks()

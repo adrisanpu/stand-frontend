@@ -18,7 +18,7 @@ export const impostorDefinition: GameDefinition = {
   },
   assets: {
     logo: '/images/impostor-logo.png',
-    standLogo: '/images/logo-stand-footer.png',
+    standLogo: '/images/stand-logo-dot.png',
   },
   showRanking: false,
   GameConfigComponent: ImpostorGameConfig,

@@ -18,7 +18,7 @@ export const ruletaDefinition: GameDefinition = {
   assets: {
     logo: '/images/ruleta-logo.png',
     clientLogo: '/client-logo.png',
-    standLogo: '/images/logo-stand-footer.png',
+    standLogo: '/images/stand-logo-dot.png',
   },
   showRanking: false,
   GameConfigComponent: RuletaGameConfig,

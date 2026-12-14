@@ -73,8 +73,7 @@ export function resolveUserSelectedLogoUrl(media: UserMediaResponse): string | n
 export function resolveLogoDisplayUrl(media: UserMediaResponse, isDarkMode: boolean): string | null {
   const selected = resolveUserSelectedLogoUrl(media)
   if (selected) return selected
-  const def = isDarkMode ? media.logo.defaults?.dark : media.logo.defaults?.light
-  return def?.url ?? null
+  return isDarkMode ? '/images/stand-logo-light.png' : '/images/stand-logo-dark.png'
 }
 
 export async function selectLogo(mediaId: string): Promise<void> {

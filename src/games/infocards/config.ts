@@ -18,7 +18,7 @@ export const infocardsDefinition: GameDefinition = {
   },
   assets: {
     logo: '/images/infocards-logo.png',
-    standLogo: '/images/logo-stand-footer.png',
+    standLogo: '/images/stand-logo-dot.png',
   },
   showRanking: false,
   GameConfigComponent: InfocardsGameConfig,

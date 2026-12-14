@@ -118,7 +118,7 @@ describe('isolated playable previews', () => {
     expect(phone).not.toContainElement(reset)
 
     // Legacy non-overlay games keep the card shell with event banner and logo
-    rerender(<GamePlayPreview gameType="STACK" settings={DEFAULT_STACK_CONFIG} frame={{
+    rerender(<GamePlayPreview gameType="L3TRAS" settings={{ objectiveWord: 'STAND', validationTimeLimitSeconds: 15 }} frame={{
       appearance: { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } },
       logoUrl: '/event-logo.png', bannerUrl: '/event-banner.png',
     }} />)
@@ -150,7 +150,7 @@ describe('isolated playable previews', () => {
     view.rerender(<GamePlayPreview gameType="STACK" settings={{ ...DEFAULT_STACK_CONFIG }} />)
     expect(scenes.dispose).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Colocar' }))
+    fireEvent.click(screen.getByRole('button', { name: /Colocar/i }))
     expect(screen.getByText('Resultado simulado: 0 bloques')).toBeInTheDocument()
     reset()
     expect(scenes.dispose).toHaveBeenCalledOnce()
@@ -323,7 +323,8 @@ describe('isolated playable previews', () => {
   it('shows WebGL errors and keeps CUPIDO unavailable', () => {
     scenes.fail = true
     const view = render(<GamePlayPreview gameType="STACK" settings={DEFAULT_STACK_CONFIG} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('WebGL 2')
+    expect(screen.getByRole('alert')).toHaveTextContent(/Vista 3D no disponible|WebGL/)
+    expect(screen.getByRole('button', { name: 'Reintentar 3D' })).toBeInTheDocument()
     view.rerender(<GamePlayPreview gameType="CUPIDO" settings={{}} />)
     expect(screen.getByRole('alert')).toHaveTextContent('en desarrollo')
   })

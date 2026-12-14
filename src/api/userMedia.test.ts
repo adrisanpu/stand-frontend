@@ -1,13 +1,45 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
-import { saveAppearance, uploadLogo } from './userMedia'
+import { resolveLogoDisplayUrl, saveAppearance, uploadLogo, type UserMediaResponse } from './userMedia'
 
 vi.mock('./api', () => ({
   api: { post: vi.fn(), put: vi.fn() },
 }))
 
 describe('user media uploads', () => {
+  it('uses the new theme-aware Stand assets instead of legacy remote defaults', () => {
+    const legacyDefault = {
+      id: 'platform', kind: 'logo' as const, name: 'Stand', fileName: 'old.png',
+      contentType: 'image/png', sizeBytes: 100, key: 'platform/old', url: '/old-stand.png',
+    }
+    const media: UserMediaResponse = {
+      ok: true,
+      logo: {
+        items: [], selectedId: null, selected: null,
+        defaults: { dark: legacyDefault, light: legacyDefault },
+      },
+    }
+    expect(resolveLogoDisplayUrl(media, true)).toBe('/images/stand-logo-light.png')
+    expect(resolveLogoDisplayUrl(media, false)).toBe('/images/stand-logo-dark.png')
+  })
+
+  it('preserves the user-selected logo when migrating the platform identity', () => {
+    const selected = {
+      id: 'custom', kind: 'logo' as const, name: 'Client', fileName: 'client.png',
+      contentType: 'image/png', sizeBytes: 100, key: 'users/client', url: '/client.png',
+    }
+    const media: UserMediaResponse = {
+      ok: true,
+      logo: { items: [selected], selectedId: selected.id, selected },
+    }
+    expect(resolveLogoDisplayUrl(media, true)).toBe('/client.png')
+    expect(resolveLogoDisplayUrl(media, false)).toBe('/client.png')
+    media.logo.selected = null
+    expect(resolveLogoDisplayUrl(media, true)).toBe('/client.png')
+    expect(resolveLogoDisplayUrl(media, false)).toBe('/client.png')
+  })
+
   afterEach(() => {
     vi.resetAllMocks()
     vi.unstubAllGlobals()

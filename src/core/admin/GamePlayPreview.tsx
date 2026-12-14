@@ -138,15 +138,25 @@ function StaticGamePlayPreview({ gameType }: { gameType: string }) {
         </div>
       </div>
     case 'STACK':
-      return <div className="space-y-4">
-        <p className="font-bold">{t('Bloques:', 'Blocks:')} <span className="text-accent">8</span></p>
-        <div className="flex h-56 flex-col items-center justify-end gap-1 rounded-xl border border-primary/20 bg-primary/5 p-5"
+      return <div
+        className="relative flex min-h-[380px] flex-col items-center justify-between overflow-hidden rounded-2xl bg-[#1a202c] bg-cover bg-center p-6 text-center text-white"
+        style={{ backgroundImage: 'linear-gradient(180deg, rgba(15,20,30,0.34), rgba(15,20,30,0.74)), url("/games/stack/stack-blocks-backdrop.webp")' }}
+      >
+        <div className="space-y-1">
+          <h2 className="text-xl font-bold tracking-wider">STACK</h2>
+          <p className="inline-block rounded-full border border-white/15 bg-black/40 px-3 py-0.5 text-xs font-semibold text-white/90">
+            {t('Bloques: 12', 'Blocks: 12')}
+          </p>
+        </div>
+        <div className="flex h-44 w-full flex-col items-center justify-end gap-1.5"
           role="img" aria-label={t('Ejemplo de bloques apilados', 'Sample stacked blocks')}>
-          {[40, 48, 56, 64, 72].map(width => <div key={width} className="h-7 rounded bg-primary"
+          {[42, 50, 58, 66, 74].map(width => <div key={width} className="h-6 rounded-md bg-primary/90 shadow-md"
             style={{ width: `${width}%` }} />)}
         </div>
-        <p className="text-center text-sm text-textSub">{t('Toca para apilar', 'Tap to stack')}</p>
-        <button type="button" disabled className={actionClass}>{t('COLOCAR', 'PLACE')}</button>
+        <div className="w-full space-y-2">
+          <p className="text-xs text-white/85">{t('Toca para apilar con precisión.', 'Tap to stack with precision.')}</p>
+          <button type="button" disabled className={actionClass}>{t('COLOCAR', 'PLACE')}</button>
+        </div>
       </div>
     case 'RULETA':
       return <div

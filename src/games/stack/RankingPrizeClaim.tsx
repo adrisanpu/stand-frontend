@@ -44,6 +44,133 @@ function PrizePendingIndicator() {
   )
 }
 
+export function StackResultPrizes({
+  gameId,
+  playerToken,
+  prizeCatalog,
+  initialStackPrizes,
+  initialEmailOnly = false,
+  onStackPrizesChange,
+  onOutcomeChange,
+}: {
+  gameId: string
+  playerToken: string
+  prizeCatalog?: PrizeCatalog
+  initialStackPrizes?: StackPlayerPrizes | null
+  initialEmailOnly?: boolean
+  onStackPrizesChange?: (data: StackPlayerPrizes | null) => void
+  onOutcomeChange?: (outcome: 'pending' | 'won' | 'lost' | 'not_applicable') => void
+}) {
+  const { t } = useParticipantLanguage()
+  const [prize, setPrize] = useState<PlayerPrize | null>(null)
+  const [catalog, setCatalog] = useState<PrizeCatalog | undefined>()
+  const [stackPrizes, setStackPrizes] = useState<StackPlayerPrizes | undefined>(initialStackPrizes ?? undefined)
+  const [emailOnly, setEmailOnly] = useState(initialEmailOnly)
+  const [loading, setLoading] = useState(!initialStackPrizes)
+  const [loadError, setLoadError] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const retry = useCallback(() => setRevision((previous) => previous + 1), [])
+
+  useEffect(() => {
+    let cancelled = false
+    let busy = false
+    let timer: number | undefined
+    let fastPolls = 0
+    setLoadError(false)
+    const load = async () => {
+      if (busy) return
+      busy = true
+      let pending = false
+      try {
+        const result = await publicApi.getPlayer(playerToken, gameId)
+        if (!result.ok || result.gameId !== gameId || result.gameType !== 'STACK') {
+          throw new Error('Invalid prize response')
+        }
+        if (cancelled) return
+        const rankingEntry = result.prizes.find((entry) => entry.kind === 'ranking') ?? null
+        pending = result.stackPrizes?.pending === true
+        setPrize(rankingEntry)
+        setCatalog(result.prizeCatalog)
+        setStackPrizes(result.stackPrizes)
+        setEmailOnly(result.prizeNotification?.play === false)
+        setLoadError(false)
+        onStackPrizesChange?.(result.stackPrizes ?? null)
+        if (onOutcomeChange && (result.stackPrizes || rankingEntry)) {
+          const hasWon = Boolean(rankingEntry || (result.stackPrizes?.awards?.length ?? 0) > 0)
+          if (hasWon) onOutcomeChange('won')
+          else if (pending) onOutcomeChange('pending')
+          else if (result.stackPrizes?.state === 'closed') onOutcomeChange('lost')
+        }
+      } catch {
+        if (!cancelled) {
+          setLoadError(true)
+        }
+      } finally {
+        busy = false
+        if (!cancelled) {
+          setLoading(false)
+          const fast = pending && fastPolls < MAX_FAST_POLLS
+          if (fast) fastPolls += 1
+          timer = window.setTimeout(() => void load(), fast ? FAST_POLL_MS : SLOW_POLL_MS)
+        }
+      }
+    }
+    void load()
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [gameId, playerToken, revision, onStackPrizesChange, onOutcomeChange])
+
+  const rankingPrize = (catalog ?? prizeCatalog)?.ranking
+  const prizePending = stackPrizes?.pending === true
+
+  return (
+    <div className="space-y-3">
+      {prizePending && <PrizePendingIndicator />}
+      {prize && (
+        <div className="flex w-full items-center justify-center gap-4 rounded-xl border border-white/10 bg-black/25 p-3">
+          {rankingPrize && (
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
+              <PrizeImage prize={rankingPrize} className="h-20 w-full object-contain" />
+              <p className="w-full text-sm font-semibold break-words [overflow-wrap:anywhere]">{rankingPrize.name}</p>
+            </div>
+          )}
+          {!prize.delivered && (
+            <div className="w-32 shrink-0">
+              <PrizeQR token={prize.token} label={`QR ${t('Premio del ranking')}`} />
+            </div>
+          )}
+        </div>
+      )}
+      {loading ? (
+        <p role="status" className="text-center text-sm text-textSub">{t('Cargando premios...')}</p>
+      ) : loadError ? (
+        <div role="alert" className="space-y-2 text-center text-sm text-red-300">
+          <p>{t('No se pudieron actualizar los premios.')}</p>
+          <button type="button" onClick={retry} className="underline">{t('Reintentar actualización de premios')}</button>
+        </div>
+      ) : prize?.delivered ? (
+        <p role="status" className="text-center text-sm text-textSub">
+          {t('Mirad la pantalla del evento para ver el resultado en vivo.')}
+        </p>
+      ) : null}
+      {stackPrizes && (
+        <>
+          <StackWallet url={stackPrizes.walletUrl} expected={stackPrizes.walletExpected} />
+          <StackAwardList
+            data={stackPrizes}
+            gameId={gameId}
+            playerToken={playerToken}
+            onRefresh={retry}
+            emailOnly={emailOnly}
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function RankingPrizeClaim({ gameId, playerToken, prizeCatalog, children, rank, enabled = true }: Props) {
   const { t } = useParticipantLanguage()
   const [prize, setPrize] = useState<PlayerPrize | null>(null)

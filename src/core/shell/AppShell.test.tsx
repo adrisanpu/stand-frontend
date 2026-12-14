@@ -92,7 +92,7 @@ it('uses the explicitly selected event and returns without terminating it', asyn
   const adminButton = screen.getByRole('button', { name: 'Administración' })
   expect(adminButton).toHaveClass('fixed', 'bottom-3', 'right-3')
   expect(adminButton).not.toHaveTextContent('Administración')
-  expect(adminButton.querySelector('img')).toHaveAttribute('src', '/images/logo-stand-footer.png')
+  expect(adminButton.querySelector('img')).toHaveAttribute('src', '/images/stand-logo-dot.png')
   expect(adminButton.querySelector('svg')).toHaveClass('opacity-0', 'group-hover:opacity-100')
   fireEvent.click(adminButton)
   expect(onReturn).toHaveBeenCalledOnce()
