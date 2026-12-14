@@ -24,6 +24,7 @@ export type StackPrizeRule = {
   scoreOperator?: StackPrizeScoreOperator
   scoreValue?: number
   scoreMaxValue?: number
+  requireInstagramFollow?: boolean
 }
 export type StackPrizePromotion = {
   condition: StackPrizeCondition
@@ -31,6 +32,7 @@ export type StackPrizePromotion = {
   scoreOperator?: StackPrizeScoreOperator
   scoreValue?: number
   scoreMaxValue?: number
+  requireInstagramFollow?: boolean
   names: string[]
   prizes?: { id: string; name: string; imageUrl?: string | null }[]
 }

@@ -222,3 +222,34 @@ export class StackEngine {
     return { ...cut, y }
   }
 }
+
+export type StackPlacedEntry = {
+  layer: StackLayer
+  source: StackRectangle
+}
+
+export type StackSceneSession = {
+  heightScale: number
+  engine: StackEngine
+  placedLayers: StackPlacedEntry[]
+  cameraHeight: number
+  cameraX: number
+  cameraZ: number
+}
+
+export function createStackSceneSession(config: StackConfig): StackSceneSession {
+  // Visual only: score replay ignores layerHeight, so taller baklava slices keep the same gameplay.
+  const heightScale = config.skin === 'baklava' ? 2 : 1
+  const visualConfig: StackConfig = { ...config, layerHeight: config.layerHeight * heightScale }
+  const engine = new StackEngine(visualConfig)
+  const base = { ...engine.top }
+  return {
+    heightScale,
+    engine,
+    placedLayers: [{ layer: base, source: base }],
+    cameraHeight: base.y,
+    cameraX: base.x,
+    cameraZ: base.z,
+  }
+}
+

@@ -621,6 +621,24 @@ describe('STACK scene controller', () => {
     expect(renderer.dispose).toHaveBeenCalledTimes(2)
   })
 
+  it('runs elastic landing squash-and-settle on the child mesh and returns cleanly to rest', () => {
+    const scene = setup()
+    scene.start()
+    step(0)
+    step(2)
+    scene.place()
+    const landed = pizzas().find((p) => p.position.y === DEFAULT_STACK_CONFIG.layerHeight)!
+    const mesh = landed.children[0] as Mesh
+    step(0.03)
+    expect(landed.position.y).toBe(DEFAULT_STACK_CONFIG.layerHeight)
+    expect(mesh.scale.y).not.toBe(1)
+    expect(camera().zoom).toBeGreaterThan(1)
+    step(0.4)
+    expect(mesh.scale.toArray()).toEqual([1, 1, 1])
+    expect(mesh.position.toArray()).toEqual([0, 0, 0])
+    expect(camera().zoom).toBeCloseTo(1, 5)
+  })
+
   it('throws before constructing a renderer when WebGL2 or authoritative config is missing', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     expect(() => setup()).toThrow('WebGL 2')

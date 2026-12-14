@@ -17,7 +17,7 @@ export const semaforoDefinition: GameDefinition = {
   assets: {
     logo: '/images/semaforo-logo.png',
     clientLogo: '/client-logo.png',
-    standLogo: '/images/logo-stand-footer.png',
+    standLogo: '/images/stand-logo-dot.png',
   },
   showRanking: false,
 }

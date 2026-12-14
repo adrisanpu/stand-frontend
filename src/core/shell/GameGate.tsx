@@ -267,8 +267,8 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
                 onError={(e) => {
                   if (customLogo) return
                   const target = e.target as HTMLImageElement
-                  if (target.src !== `${window.location.origin}/images/logo_stand_letters_white.png`) {
-                    target.src = '/images/logo_stand_letters_white.png'
+                  if (target.src !== `${window.location.origin}/images/stand-logo-light.png`) {
+                    target.src = '/images/stand-logo-light.png'
                   }
                 }}
               />

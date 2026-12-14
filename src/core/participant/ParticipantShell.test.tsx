@@ -60,10 +60,22 @@ vi.mock('../../games/drive/DriveStage', () => ({
     {phase === 'playing' && <button onClick={() => onComplete({ distance: 125, finishReason: 'collision', durationSeconds: 10 })}>Finish DRIVE test</button>}
   </div>,
 }))
-vi.mock('../../games/stack/ParticipantPlay', () => ({
-  default: ({ assignment }: { assignment: StackAssignment }) => (
-    <div>Escena STACK: {assignment.attempt ? 'consumido' : 'disponible'}</div>
-  ),
+vi.mock('../../games/stack/stackScene', () => ({
+  createStackScene: (_canvas: HTMLCanvasElement, options: {
+    session?: { engine: { snapshot: unknown; start: () => void; place: () => void } }
+    onUpdate: (value: unknown) => void
+  }) => ({
+    start: () => {
+      options.session?.engine.start()
+      if (options.session) options.onUpdate(options.session.engine.snapshot)
+    },
+    place: () => {
+      options.session?.engine.place()
+      if (options.session) options.onUpdate(options.session.engine.snapshot)
+    },
+    setPaused: vi.fn(),
+    dispose: vi.fn(),
+  }),
 }))
 
 beforeEach(() => {
@@ -150,7 +162,8 @@ describe('ParticipantShell STACK integration', () => {
       })
       renderParticipant()
       await act(async () => {})
-      const scene = screen.getByText('Escena STACK: disponible')
+      const scene = screen.getByTestId('stack-stage')
+      expect(screen.getByRole('button', { name: 'Jugar' })).toBeInTheDocument()
       expect(screen.getByText('Top 3 al cerrar')).toBeInTheDocument()
       expect(screen.getByRole('timer')).toHaveTextContent('Cierra en 00:00:02')
       await act(async () => { vi.advanceTimersByTime(1000) })
@@ -162,7 +175,7 @@ describe('ParticipantShell STACK integration', () => {
       vi.mocked(publicApi.getGame).mockResolvedValue({ ...meta, stackAutoCloseAt: undefined, isActive: false, stackPrizeState: 'closed' })
       await act(async () => { vi.advanceTimersByTime(10000) })
       expect(screen.getByText('Cerrado')).toBeInTheDocument()
-      expect(screen.getByText('Escena STACK: disponible')).toBe(scene)
+      expect(screen.getByTestId('stack-stage')).toBe(scene)
     } finally {
       vi.useRealTimers()
     }
@@ -204,8 +217,10 @@ describe('ParticipantShell STACK integration', () => {
     expect(await screen.findByText('Legacy medal')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'QR Legacy medal' })).toHaveAttribute('src', expect.stringContaining('data=original-kind-v-token'))
     expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
-    if (gameType === 'STACK') expect(screen.getByText('Escena STACK: disponible')).toBeInTheDocument()
-    else {
+    if (gameType === 'STACK') {
+      expect(screen.getByTestId('stack-stage')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Jugar' })).toBeInTheDocument()
+    } else {
       fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
       expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeEnabled()
     }
@@ -241,7 +256,8 @@ describe('ParticipantShell STACK integration', () => {
       assignment, prizes: [],
     })
     renderParticipant()
-    expect(await screen.findByText('Escena STACK: disponible')).toBeInTheDocument()
+    expect(await screen.findByTestId('stack-stage')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Jugar' })).toBeInTheDocument()
     expect(publicApi.getPlayer).toHaveBeenCalledWith('token', 'GAME1234')
   })
   it('restores a RULETA session inside OverlayGameHost and shows the server result instead of the generic registered screen', async () => {
@@ -495,7 +511,8 @@ describe('ParticipantShell STACK integration', () => {
       ok: true, gameId: 'GAME1234', gameType: 'STACK', playerToken: 'token', assignment: consumed, prizes: [],
     })
     renderParticipant()
-    expect(await screen.findByText('Escena STACK: consumido')).toBeInTheDocument()
+    expect(await screen.findByText('Intento ya utilizado')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Jugar' })).not.toBeInTheDocument()
     expect(publicApi.getPlayer).toHaveBeenCalledWith('token', 'GAME1234')
     expect(loadAssignment('GAME1234')).toEqual(consumed)
   })
@@ -505,7 +522,7 @@ describe('ParticipantShell STACK integration', () => {
     vi.mocked(publicApi.getPlayer).mockRejectedValue(new Error('Sin conexión al servidor'))
     renderParticipant()
     expect(await screen.findByText('Sin conexión al servidor')).toBeInTheDocument()
-    expect(screen.queryByText(/Escena STACK/)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('stack-stage')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Email/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reintentar carga' })).toBeInTheDocument()
     const consumed: StackAssignment = {
@@ -516,7 +533,7 @@ describe('ParticipantShell STACK integration', () => {
       ok: true, gameId: 'GAME1234', gameType: 'STACK', playerToken: 'token', assignment: consumed, prizes: [],
     })
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }))
-    expect(await screen.findByText('Escena STACK: consumido')).toBeInTheDocument()
+    expect(await screen.findByText('Intento ya utilizado')).toBeInTheDocument()
     expect(publicApi.getPlayer).toHaveBeenCalledTimes(2)
     expect(loadAssignment('GAME1234')).toEqual(consumed)
   })
@@ -538,7 +555,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(loadPlayerToken('GAME1234')).toBeNull()
     expect(loadAssignment('GAME1234')).toBeNull()
     expect(loadPlayerToken('OTHERGAME')).toBe('other-token')
-    expect(screen.queryByText(/Escena STACK/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Jugar' })).not.toBeInTheDocument()
     await advanceToParticipantDetails('player@example.com')
     fireEvent.change(screen.getByLabelText(/Nombre completo/), { target: { value: 'Player' } })
     fireEvent.change(screen.getByLabelText('Teléfono *'), { target: { value: '+34 612345678' } })
@@ -547,10 +564,11 @@ describe('ParticipantShell STACK integration', () => {
     const input = await screen.findByLabelText('Código de verificación')
     expect(publicApi.join).not.toHaveBeenCalled()
     expect(loadPlayerToken('GAME1234')).toBeNull()
-    expect(screen.queryByText(/Escena STACK/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Jugar' })).not.toBeInTheDocument()
     fireEvent.change(input, { target: { value: '012345' } })
     fireEvent.click(screen.getByRole('button', { name: 'Verificar y empezar' }))
-    expect(await screen.findByText('Escena STACK: disponible')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Jugar' })).toBeInTheDocument()
+    expect(screen.getByTestId('stack-stage')).toBeInTheDocument()
     expect(publicApi.join).toHaveBeenCalledWith({ gameId: 'GAME1234', challengeId: 'new-challenge', code: '012345' })
     expect(loadPlayerToken('GAME1234')).toBe('new-token')
   })
@@ -585,7 +603,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(loadPlayerToken('GAME1234')).toBe('saved-token')
     expect(loadAssignment('GAME1234')).toEqual(assignment)
     expect(screen.queryByLabelText('Email *')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Escena STACK/)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('stack-stage')).not.toBeInTheDocument()
     const retryable = !(error instanceof PublicApiError) || error.status >= 500 || error.status === 429
     expect(!!screen.queryByRole('button', { name: 'Reintentar carga' })).toBe(retryable)
   })
@@ -855,7 +873,7 @@ describe('ParticipantShell STACK integration', () => {
       ok: true, gameId: 'GAME1234', gameType: 'STACK', playerToken: 'token', assignment: finished, prizes: [],
     })
     renderParticipant()
-    expect(await screen.findByText('Escena STACK: consumido')).toBeInTheDocument()
+    expect(await screen.findByTestId('stack-final-score')).toHaveTextContent('7')
     expect(loadAssignment('GAME1234')).toEqual(finished)
     expect(screen.queryByLabelText(/Email/)).not.toBeInTheDocument()
   })
@@ -1090,7 +1108,8 @@ describe('ParticipantShell STACK integration', () => {
     sessionStorage.removeItem('stand_player_assignment_GAME1234')
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('STACK', assignment))
     renderParticipant()
-    expect(await screen.findByText('Escena STACK: disponible')).toBeInTheDocument()
+    expect(await screen.findByTestId('stack-stage')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Jugar' })).toBeInTheDocument()
     expect(publicApi.getPlayer).toHaveBeenCalledWith('token-only', 'GAME1234')
     expect(publicApi.join).not.toHaveBeenCalled()
   })

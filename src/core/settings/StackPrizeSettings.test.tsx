@@ -559,7 +559,7 @@ it('validates optional event caps for both creation sources and uses footer logo
   expect(screen.getByRole('button', { name: 'Crear en Kivly' })).toBeDisabled()
   const stand = within(screen.getByRole('article', { name: 'Pizza' })).getByRole('img', { name: 'STAND' })
   const kivly = within(screen.getByRole('article', { name: 'Coffee' })).getByRole('img', { name: 'Kivly' })
-  expect(stand).toHaveAttribute('src', '/images/logo-stand-footer.png')
+  expect(stand).toHaveAttribute('src', '/images/stand-logo-dot.png')
   expect(kivly).toHaveAttribute('src', '/images/logo-kivly-footer.png')
   expect(screen.getByRole('button', { name: 'Opciones de imagen para Pizza' }).parentElement).toHaveClass('bg-transparent')
 })

@@ -17,7 +17,7 @@ export const empareja2Definition: GameDefinition = {
   },
   assets: {
     logo: '/images/empareja2-logo.png',
-    standLogo: '/images/logo-stand-footer.png',
+    standLogo: '/images/stand-logo-dot.png',
   },
   showRanking: false,
   GameConfigComponent: Empareja2GameConfig,

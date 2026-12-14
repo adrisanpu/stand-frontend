@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { isStackConfig, type StackConfig, type StackSnapshot } from '../../games/stack/stackLogic'
-import { createStackScene, type StackSceneController } from '../../games/stack/stackScene'
+import { useEffect, useMemo, useState } from 'react'
+import { isStackConfig, type StackConfig } from '../../games/stack/stackLogic'
+import StackStage from '../../games/stack/StackStage'
+import { useLocalStackPreviewController } from '../../games/stack/useStackController'
 import { isRuletaConfig, type RuletaResult, type RuletaSettings } from '../../games/ruleta/ruletaLogic'
 import { RuletaStage } from '../../games/ruleta/RuletaStage'
 import { createLocalRuletaPreviewAdapter } from '../../games/ruleta/ruletaAdapter'
@@ -124,47 +125,100 @@ function TimerPreview() {
 
 function StackPreview({ config }: { config: StackConfig }) {
   const { t } = useOperatorLanguage()
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const controller = useRef<StackSceneController | null>(null)
-  const [snapshot, setSnapshot] = useState<StackSnapshot>({ state: 'IDLE', score: 0, perfect: false, placements: [] })
-  const [error, setError] = useState('')
-  const [ready, setReady] = useState(false)
-  const [paused, setPaused] = useState(false)
-  useEffect(() => {
-    if (!canvas.current) return
-    let active = true
-    let scene: StackSceneController | undefined
-    try {
-      scene = createStackScene(canvas.current, {
-        config,
-        onUpdate: value => { if (active) setSnapshot(value) },
-        onPauseChange: value => { if (active) setPaused(value) },
-        onContextLost: () => { if (active) setError('Se ha perdido WebGL. Reinicia la prueba para recuperarlo.') },
-        onContextRestored: () => { if (active) setError('') },
-        onError: () => { if (active) setError('No se pudo mostrar STACK. Este juego necesita WebGL 2.') },
-      })
-      controller.current = scene
-      setReady(true)
-    } catch {
-      setError('No se pudo mostrar STACK. Este juego necesita WebGL 2.')
-    }
-    return () => {
-      active = false
-      controller.current = null
-      scene?.dispose()
-    }
-  }, [config])
-  return <div className="space-y-3">
-    <p>{t('Bloques:', 'Blocks:')} {snapshot.score}</p>
-    <canvas ref={canvas} className="h-72 w-full" aria-label="STACK 3D de prueba" />
-    {error && <p role="alert">{t(error, 'STACK could not be displayed. This game requires WebGL 2. Reset the preview to retry.')}</p>}
-    {paused && !error && <p role="status">{t('Prueba pausada. Vuelve a esta ventana para jugar.', 'Preview paused. Return to this window to play.')}</p>}
-    {snapshot.state === 'GAME_OVER' ? <p role="status">{t('Resultado simulado:', 'Simulated result:')} {snapshot.score} {t('bloques', 'blocks')}</p>
-      : <button className={buttonClass} disabled={!ready || !!error || paused || snapshot.state === 'PLACING'} onClick={() => {
-        if (snapshot.state === 'IDLE') controller.current?.start()
-        else controller.current?.place()
-      }}>{snapshot.state === 'IDLE' ? t('Empezar', 'Start') : t('Colocar', 'Place')}</button>}
-  </div>
+  const controller = useLocalStackPreviewController()
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <StackStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={controller.phase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#9CA3AF',
+            accent: '#D1D5DB',
+            background: '#0B0A12',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#EAEAF2',
+            textSub: '#9AA0A6',
+            mode: 'dark',
+            gameName: 'STACK',
+          }}
+          player={{ displayName: 'Alex' }}
+          config={{
+            stackConfig: config,
+            canStart: true,
+            resetNonce: controller.resetNonce,
+            labels: {
+              blocksLabel: t('Bloques', 'Blocks'),
+              pauseLabel: t('Pausar', 'Pause'),
+              resumeLabel: t('Reanudar', 'Resume'),
+              pausedLabel: t('Partida pausada', 'Game paused'),
+              placeLabel: t('COLOCAR', 'PLACE'),
+              placingLabel: t('Colocando...', 'Placing...'),
+              tapHint: t('Toca para apilar', 'Tap to stack'),
+              startLabel: t('Empezar', 'Start'),
+              perfectLabel: 'PERFECT!',
+              perfectSubLabel: t('Sin perder superficie', 'Without losing surface'),
+              sceneAriaLabel: t('STACK 3D de prueba', 'STACK 3D preview'),
+              loadingLabel: t('Cargando escena 3D...', 'Loading 3D scene...'),
+              webglUnavailableTitle: t('Vista 3D no disponible', '3D view unavailable'),
+              webglLostTitle: t('Vista 3D interrumpida', '3D view interrupted'),
+              webglNoticeBody: t('Esta experiencia necesita WebGL 3D. Pulsa Reintentar 3D para continuar.', 'This experience requires 3D WebGL. Press Retry 3D to continue.'),
+              retry3dLabel: t('Reintentar 3D', 'Retry 3D'),
+              readyHint: t('Toca la pantalla, pulsa COLOCAR o usa Espacio. Prueba local sin guardado.', 'Tap the screen, press PLACE, or use Space. Local preview with no saving.'),
+            },
+          }}
+          result={controller.lastResult}
+          prizeOutcome={simulatedOutcome}
+          onStart={controller.start}
+          onComplete={controller.finish}
+        />
+      </div>
+      {controller.phase === 'finished' && controller.lastResult && (
+        <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
+          <p role="status" className="text-xs font-semibold text-white/90">
+            {t('Resultado simulado:', 'Simulated result:')} {controller.lastResult.score} {t('bloques', 'blocks')}
+          </p>
+          <p className="text-[11px] text-white/70">
+            {t('Prueba local, sin ranking ni premios.', 'Local preview, no leaderboard or prizes.')}
+          </p>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setSimulatedOutcome('not_applicable')
+                controller.reset()
+              }}
+              className="rounded-full border border-white/30 bg-white/15 px-3 py-1 font-semibold text-white"
+            >
+              {t('Jugar otra vez', 'Play again')}
+            </button>
+          </div>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+            {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setSimulatedOutcome(outcome)}
+                className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+              >
+                {outcome === 'won'
+                  ? t('Premio', 'Won')
+                  : outcome === 'lost'
+                  ? t('Sin premio', 'Lost')
+                  : outcome === 'pending'
+                  ? t('Pendiente', 'Pending')
+                  : t('Neutral', 'Neutral')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
 function RoulettePreview({ config }: { config: RuletaSettings }) {

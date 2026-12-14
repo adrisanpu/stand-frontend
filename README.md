@@ -54,6 +54,26 @@ local no despliega la aplicación.
 
 ## Juegos y diseño
 
+### Identidad Stand
+
+La identidad usa «stand» en Space Grotesk 700 con el punto naranja
+`#ff931f`. Los PNG transparentes compartidos con la web están en
+`public/images/`: `stand-logo-dark.png` (2910 × 796, letras oscuras),
+`stand-logo-light.png` (2910 × 796, letras blancas) y `stand-logo-dot.png`
+(260 × 260). Usa la versión blanca sobre fondos oscuros y la oscura
+sobre fondos claros; el punto identifica administración, premios y favicon.
+
+Login, administración y páginas legales utilizan estos recursos. La
+selección de logos personalizados se conserva; solo el logo predeterminado
+de la plataforma cambia. Las rutas antiguas de imágenes se mantienen como
+alias de la nueva identidad. Este cambio local no actualiza recursos en S3
+ni despliega la aplicación.
+
+El panel de login comparte el estilo del hero comercial: fondo claro, mosaico
+inclinado y capturas en `public/images/games/` de RULETA, DRIVE, BASKET,
+T1MER, EMPAREJA2 (Mario y Luigi) y STACK (pizza). Estas imágenes se copian
+de la web; al renovarlas, sincroniza los seis WebP en ambos repositorios.
+
 Los juegos desacoplados comparten registro, verificación, cuestionario,
 validación, ranking y premios. El escenario permanece visible detrás de la
 interfaz común; al empezar, la capa se retira para dar paso al juego.

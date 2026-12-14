@@ -59,7 +59,7 @@ vi.mock('../../auth/featureFlags', () => ({
 }))
 
 vi.mock('../theme', () => ({
-  useStandLogo: () => '/images/logo_stand_letters_white.png',
+  useStandLogo: () => '/images/stand-logo-light.png',
 }))
 
 // ---------------------------------------------------------------------------

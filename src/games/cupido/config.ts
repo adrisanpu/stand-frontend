@@ -18,7 +18,7 @@ export const cupidoDefinition: GameDefinition = {
   assets: {
     logo: '/images/cupido-logo.png',
     clientLogo: '/client-logo.png',
-    standLogo: '/images/logo-stand-footer.png',
+    standLogo: '/images/stand-logo-dot.png',
   },
   showRanking: false,
 }

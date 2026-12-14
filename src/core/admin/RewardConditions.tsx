@@ -10,6 +10,7 @@ import IconButton from '../ui/IconButton'
 import ConfigurationActions from '../ui/ConfigurationActions'
 import { fetchSharedPrizeCatalog } from '../../api/sharedPrizeCatalog'
 import { kivlyApi } from '../../api/kivlyApi'
+import { instagramApi, type InstagramConnection } from '../../api/instagramApi'
 import { LegacyPrizeSettings } from '../settings/OperatorPrizeSettings'
 import { getGameById } from '../../games'
 import type { ConditionsSaveController, PrizePreviewState, PreviewPrize } from './prizePreviewTypes'
@@ -53,6 +54,7 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
   const [rulesDirty, setRulesDirty] = useState(false)
   const [autoClose, setAutoClose] = useState<StackAutoCloseDuration | null>(null)
   const [autoCloseDirty, setAutoCloseDirty] = useState(false)
+  const [instagramConnection, setInstagramConnection] = useState<InstagramConnection | null>(null)
   const [error, setError] = useState('')
   const [selectionError, setSelectionError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -77,11 +79,13 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
           rewards: connection.connected ? await kivlyApi.listRewards(data.game.gameId) : [],
         }
       })),
-    ]).then(([result, shared, kivly]) => {
+      instagramApi.getConnection().catch(() => null),
+    ]).then(([result, shared, kivly, igConnection]) => {
       if (cancelled) return
       if (!result.ok || result.program?.version !== 3 || !result.programRevision)
         throw new Error('Invalid reward conditions response')
       setSnapshot(result)
+      setInstagramConnection(igConnection)
       const choices: StackPrizeItem[] = [
         ...result.program.catalog.filter(item => !basket || item.source === 'stand'),
         ...shared.catalog.filter(prize => !result.program.catalog.some(item => item.sharedPrizeId === prize.id))
@@ -237,6 +241,7 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
         <StackRuleEditor rules={rules} catalog={catalog} available={available} raffles={!basket && getFeaturesByPlan(plan).raffles}
           allowedConditions={allowedConditions}
           headerAside={headerAside}
+          instagram={{ connected: Boolean(instagramConnection?.connected), username: instagramConnection?.username ?? null }}
           autoClose={{ duration: autoClose, savedAt: snapshot.autoClose?.closesAt,
             onChange: value => { setAutoClose(value); setAutoCloseDirty(true); markDirty() } }}
           onAddPrize={(ruleIndex, groupIndex, prizeId) => {

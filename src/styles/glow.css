@@ -838,46 +838,114 @@ html.dark-mode .game-configuration .game-gate [data-tone="danger"] {
 }
 
 .auth-story {
+  position: relative;
+  isolation: isolate;
   display: flex;
+  overflow: hidden;
   min-height: min(52rem, calc(100dvh - 6rem));
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   gap: 3rem;
   padding: clamp(2rem, 5vw, 5rem);
-  border-left: 4px solid var(--stand-signal);
+  border: 1px solid #DED8CF;
   border-radius: 16px;
-  background: var(--stand-ink);
-  color: #F7F7F2;
+  background: #FAF8F5;
+  color: var(--stand-ink);
 }
 
-.auth-story img {
+.auth-story::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, rgb(250 248 245 / 98%) 0%, rgb(250 248 245 / 93%) 35%, rgb(250 248 245 / 45%) 85%),
+    linear-gradient(to bottom, rgb(250 248 245 / 20%) 60%, #FAF8F5 100%);
+}
+
+.auth-story-mosaic {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  width: max(50rem, 160%);
+  transform: translate(-50%, -50%) rotate(-12deg);
+  pointer-events: none;
+  user-select: none;
+}
+
+.auth-story-mosaic-column {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.auth-story-mosaic-column:nth-child(even) {
+  transform: translateY(-12%);
+}
+
+.auth-story-mosaic img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  background: #141419;
+  box-shadow: 0 20px 40px rgb(16 16 17 / 20%);
+}
+
+.auth-story .auth-story-logo {
+  position: absolute;
+  z-index: 1;
+  top: 2rem;
+  left: 2rem;
   width: min(14rem, 60%);
   height: 3rem;
   object-position: left center;
   object-fit: contain;
-  filter: brightness(0) invert(1);
+}
+
+.auth-story-content {
+  position: relative;
+  z-index: 1;
+  padding-block: 4rem 2rem;
+  text-align: center;
 }
 
 .auth-story h2 {
-  max-width: 11ch;
+  max-width: 18ch;
+  margin-inline: auto;
   font-family: "Space Grotesk", sans-serif;
-  font-size: clamp(2.6rem, 5.2vw, 5.7rem);
-  font-weight: 750;
-  letter-spacing: -0.065em;
-  line-height: 0.98;
+  font-size: clamp(2.6rem, 4vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+}
+
+.auth-story h2 span {
+  color: #994500;
 }
 
 .auth-story p {
   max-width: 34rem;
-  color: #D6D1C8;
-  font-size: clamp(1rem, 1.2vw, 1.25rem);
+  margin-inline: auto;
+  color: #57534E;
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
   line-height: 1.55;
 }
 
 .auth-story .auth-kicker {
-  color: #FFB765;
-  font-size: 0.875rem;
+  color: #994500;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
   line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.auth-story .auth-story-microcopy {
+  font-size: 0.875rem;
 }
 
 .auth-card {
@@ -1001,11 +1069,16 @@ html.dark-mode .game-configuration .game-gate [data-tone="danger"] {
     min-height: 0;
     gap: 1.5rem;
     padding: 1.5rem;
-    border-left-width: 5px;
   }
 
-  .auth-story img {
+  .auth-story .auth-story-logo {
+    top: 1.5rem;
+    left: 1.5rem;
     height: 2.25rem;
+  }
+
+  .auth-story-content {
+    padding-block: 4rem 1rem;
   }
 
   .auth-story h2 {

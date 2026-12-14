@@ -809,7 +809,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
                 <div className="flex items-start gap-2">
                   <h4 className="min-w-0 flex-1 break-words font-semibold">{prize.name}</h4>
                   <span className="flex h-7 max-w-[5rem] shrink-0 items-center">
-                    <img src={prize.source === 'kivly' ? '/images/logo-kivly-footer.png' : '/images/logo-stand-footer.png'}
+                    <img src={prize.source === 'kivly' ? '/images/logo-kivly-footer.png' : '/images/stand-logo-dot.png'}
                       alt={prize.source === 'kivly' ? 'Kivly' : 'STAND'} className="max-h-5 max-w-full object-contain" />
                   </span>
                   <button type="button" className="shrink-0 text-xs underline" disabled={!configured}

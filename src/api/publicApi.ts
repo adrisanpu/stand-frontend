@@ -110,6 +110,10 @@ export type PublicGameResponse = {
   stackPrizeState?: 'open' | 'closing' | 'closed'
   stackPrizeRules?: import('./stackPrizes').StackPrizePromotion[]
   stackAutoCloseAt?: number
+  instagram?: {
+    required: boolean
+    username: string | null
+  }
   joinUrl: string
 }
 
@@ -515,6 +519,18 @@ export type ParticipantQuizState = {
   questions: import('../core/formConfig').FormQuestion[]
 }
 
+export type ParticipantInstagramState = {
+  required: boolean
+  username: string | null
+  status: 'not_linked' | 'linked_unverified' | 'following' | 'not_following' | 'conflict' | 'no_consent' | 'account_disconnected'
+  isFollowing: boolean
+  linked: boolean
+  igUsername: string | null
+  chatUrl: string | null
+  verifiedAt: string | null
+  checkedAt: string | null
+}
+
 export type PlayerResponse = {
   ok: boolean
   gameId: string
@@ -529,6 +545,7 @@ export type PlayerResponse = {
   prizeOutcome?: PrizeOutcome
   prizeUnavailable?: { condition: string; reason: string }[]
   quiz?: ParticipantQuizState
+  instagram?: ParticipantInstagramState
 }
 
 export type RedeemResponse = {
@@ -661,6 +678,24 @@ export const publicApi = {
       method: 'POST',
       body: JSON.stringify({ gameId, playerToken }),
     }),
+
+  async createInstagramLink(gameId: string, playerToken: string): Promise<ParticipantInstagramState> {
+    const data = await publicRequest<{ ok: boolean; instagram: ParticipantInstagramState }>('/v1/public/instagram/link', {
+      method: 'POST',
+      body: JSON.stringify({ gameId, playerToken }),
+    })
+    if (data?.ok !== true || !data.instagram) throw new Error('Invalid Instagram link response')
+    return data.instagram
+  },
+
+  async checkInstagramFollow(gameId: string, playerToken: string): Promise<ParticipantInstagramState> {
+    const data = await publicRequest<{ ok: boolean; instagram: ParticipantInstagramState }>('/v1/public/instagram/check', {
+      method: 'POST',
+      body: JSON.stringify({ gameId, playerToken }),
+    })
+    if (data?.ok !== true || !data.instagram) throw new Error('Invalid Instagram check response')
+    return data.instagram
+  },
 
   submitQuiz: (gameId: string, playerToken: string, answers: import('../core/formConfig').QuizAnswers, revision: string) =>
     publicRequest<PlayerResponse>('/v1/public/player', {

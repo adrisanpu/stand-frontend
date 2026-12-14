@@ -440,6 +440,11 @@ const translations: Record<string, string> = {
   'Sin premio (simulado)': 'No prize (simulated)',
   'Sin premios configurados': 'No prizes configured',
   'Estado de premio simulado (vista previa)': 'Simulated prize state (preview)',
+  'Apila bloques con precisión tocando la pantalla, el botón o Espacio. Solo un intento.': 'Stack blocks precisely by tapping the screen, the button, or Space. One attempt only.',
+  'Toca la pantalla, pulsa COLOCAR o usa Espacio para apilar.': 'Tap the screen, press PLACE, or use Space to stack.',
+  'Bloques': 'Blocks',
+  'No se ha registrado puntuación para este intento.': 'No score was recorded for this attempt.',
+  'Esta experiencia necesita WebGL 3D. Tu partida se mantiene pausada sin consumir un nuevo intento.': 'This experience requires 3D WebGL. Your game stays paused without using a new attempt.',
 }
 
 const ParticipantLanguageContext = createContext<{

@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { ThemeProvider, resolveParticipantPalette } from '../theme'
 import { getGameById } from '../../games'
 import { normalizeGameType } from '../gameTypeMap'
-import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDriveAssignment, isMobileAssignment, type Empareja2Assignment, type MobileAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DriveAssignment, type ImpostorAssignment, type NativePrizeAward, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
+import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDriveAssignment, isMobileAssignment, type Empareja2Assignment, type MobileAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DriveAssignment, type ImpostorAssignment, type NativePrizeAward, type ParticipantInstagramState, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import type { StackPlayerPrizes } from '../../api/stackPrizes'
 import { getGameModule } from '../gameRuntime/registry'
 import OverlayGameHost, { OverlayPreplayCard, type OverlayMode } from '../gameRuntime/OverlayGameHost'
@@ -15,6 +15,7 @@ import { GAME_ACCESS_CAPABILITIES, resolveGameAccess } from '../settings/gameAcc
 import JoinForm from './JoinForm'
 import ParticipantQuiz from './ParticipantQuiz'
 import ParticipantPrizePromo from './ParticipantPrizePromo'
+import ParticipantInstagramFollow from './ParticipantInstagramFollow'
 import AssignmentView from './AssignmentView'
 import ValidateView from './ValidateView'
 import ResultView from './ResultView'
@@ -22,6 +23,12 @@ import NativePrizeClaims from './NativePrizeClaims'
 import T1merParticipantPlay from '../../games/t1mer/ParticipantPlay'
 import T1merParticipantResult from '../../games/t1mer/ParticipantResult'
 import StackParticipantPlay from '../../games/stack/ParticipantPlay'
+import StackParticipantResult from '../../games/stack/StackParticipantResult'
+import { useStackAttemptController } from '../../games/stack/useStackController'
+import { DEFAULT_STACK_CONFIG } from '../../games/stack/stackLogic'
+import type { StackStageResult } from '../../games/stack/stackTypes'
+import { StackResultPrizes } from '../../games/stack/RankingPrizeClaim'
+import KivlyRewardCard from '../../games/stack/KivlyRewardCard'
 import BasketParticipantResult from '../../games/basket/BasketParticipantResult'
 import { useBasketAttemptController } from '../../games/basket/useBasketController'
 import type { BasketStageResult } from '../../games/basket/basketTypes'
@@ -84,36 +91,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   onDefaultLanguage: (language: ParticipantLanguage) => void
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const element = viewportRef.current
-    if (!element) return
-    const viewport = window.visualViewport
-    let frame = 0
-    const update = () => {
-      if (viewport && viewport.scale !== 1) return
-      const height = viewport?.height ?? window.innerHeight
-      element.style.setProperty('--play-viewport-height', `${height}px`)
-      element.dataset.keyboard = String(height < window.innerHeight * 0.8)
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const active = document.activeElement
-        if (active instanceof HTMLElement && element.contains(active)
-          && active.matches('input:not([type="checkbox"]):not([type="file"]), textarea')) {
-          active.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-        }
-      })
-    }
-    update()
-    window.addEventListener('resize', update)
-    viewport?.addEventListener('resize', update)
-    element.addEventListener('focusin', update)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('resize', update)
-      viewport?.removeEventListener('resize', update)
-      element.removeEventListener('focusin', update)
-    }
-  }, [])
   const { language, t } = useParticipantLanguage()
   const [step, setStep] = useState<Step>('loading')
   const [gameMeta, setGameMeta] = useState<PublicGameResponse | null>(null)
@@ -128,6 +105,14 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const activeGameId = useRef(gameId)
   activeGameId.current = gameId
   const [stackAssignment, setStackAssignment] = useState<StackAssignment | null>(null)
+  const [stackResult, setStackResult] = useState<{
+    score: number | null
+    rank: number | null
+    excluded?: boolean
+    blocked?: boolean
+  } | null>(null)
+  const [stackPlayerPrizes, setStackPlayerPrizes] = useState<StackPlayerPrizes | null>(null)
+  const [participantInstagram, setParticipantInstagram] = useState<ParticipantInstagramState | null>(null)
   const [basketAssignment, setBasketAssignment] = useState<BasketAssignment | null>(null)
   const [basketResult, setBasketResult] = useState<BasketStageResult | null>(null)
   const [driveAssignment, setDriveAssignment] = useState<DriveAssignment | null>(null)
@@ -281,6 +266,44 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     gameName: game?.name ?? gameType,
   }
 
+  const handleStackFinished = useCallback((confirmed: {
+    score: number | null
+    rank: number | null
+    excluded?: boolean
+    blocked?: boolean
+  }) => {
+    setStackResult(confirmed)
+    setOverlayDismissed(true)
+    setStep('result')
+    void publicApi.getGame(gameId).then((meta) => {
+      if (activeGameId.current === gameId && meta.ok && meta.gameId === gameId) {
+        setGameMeta((previous) => (previous?.gameId === gameId
+          ? {
+              ...previous,
+              ranking: meta.ranking,
+              prizeCatalog: meta.prizeCatalog,
+              stackPrizeRules: meta.stackPrizeRules,
+              stackPrizeState: meta.stackPrizeState,
+              stackAutoCloseAt: meta.stackAutoCloseAt,
+            }
+          : previous))
+      }
+    }).catch(() => {})
+    if (!playerToken) return
+    void publicApi.getPlayer(playerToken, gameId).then((player) => {
+      if (activeGameId.current !== gameId || !player.ok || player.gameId !== gameId) return
+      if (player.assignment && isStackAssignment(player.assignment)) {
+        setStackAssignment(player.assignment)
+      }
+      setStackPlayerPrizes(player.stackPrizes ?? null)
+      setNativeAwards(player.nativePrizes ?? [])
+      setPrizeUnavailable(player.prizeUnavailable ?? [])
+      setPrizeEmailOnly(player.prizeNotification?.play === false)
+      setPrizeOutcome(deriveInitialPrizeOutcome(currentGameMeta, player.nativePrizes ?? [], player.prizeOutcome))
+      setNativePrizeVersion((value) => value + 1)
+    }).catch(() => {})
+  }, [gameId, playerToken, currentGameMeta])
+
   const handleBasketFinished = useCallback((confirmed: BasketStageResult) => {
     setBasketResult(confirmed)
     setOverlayDismissed(true)
@@ -385,6 +408,32 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     setPrizeOutcome(deriveInitialPrizeOutcome(currentGameMeta, player.nativePrizes ?? [], player.prizeOutcome))
   }, [currentGameMeta])
 
+  const handleStackPlayerRecovered = useCallback((player: PlayerResponse) => {
+    if (player.assignment && isStackAssignment(player.assignment)) {
+      setStackAssignment(player.assignment)
+    }
+    setStackPlayerPrizes(player.stackPrizes ?? null)
+    setNativeAwards(player.nativePrizes ?? [])
+    setPrizeUnavailable(player.prizeUnavailable ?? [])
+    setPrizeEmailOnly(player.prizeNotification?.play === false)
+    setPrizeOutcome(deriveInitialPrizeOutcome(currentGameMeta, player.nativePrizes ?? [], player.prizeOutcome))
+  }, [currentGameMeta])
+
+  const stackController = useStackAttemptController({
+    gameId,
+    playerToken: gameType === 'STACK' ? playerToken : null,
+    assignment: gameType === 'STACK' ? stackAssignment : null,
+    fallbackConfig: currentGameMeta?.stackConfig,
+    startSupported: currentGameMeta?.stackStartSnapshot === true,
+    finishSupported: currentGameMeta?.stackFinishSupported === true,
+    gameActive: currentGameMeta?.isActive === true && stackPrizeState === 'open',
+    t,
+    onPlayerRecovered: handleStackPlayerRecovered,
+    onFinishConfirmed: (response) => {
+      handleStackFinished({ score: response.score, rank: response.rank })
+    },
+  })
+
   const driveController = useDriveController({
     gameId,
     playerToken: gameType === 'DRIVE' ? playerToken : null,
@@ -421,6 +470,35 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       void empareja2Controller.recoverStatus()
     }
   }, [empareja2Controller])
+
+  useEffect(() => {
+    if (gameType !== 'STACK' || step !== 'play') return
+    const v = stackController.view
+    if (v.phase === 'finished' && typeof v.score === 'number') {
+      setStackResult({ score: v.score, rank: v.rank ?? null })
+      setOverlayDismissed(true)
+      setStep('result')
+    } else if (v.phase === 'excluded') {
+      setStackResult({ score: null, rank: null, excluded: true })
+      setOverlayDismissed(true)
+      setStep('result')
+    } else if (v.phase === 'blocked') {
+      setStackResult({ score: null, rank: null, blocked: true })
+      setOverlayDismissed(true)
+      setStep('result')
+    }
+  }, [gameType, step, stackController.view])
+
+  const stackStagePhase: GameStagePhase =
+    stackController.view.phase === 'playing'
+      ? 'playing'
+      : stackController.view.phase === 'starting' || stackController.view.phase === 'submitting'
+      ? 'submitting'
+      : stackController.view.phase === 'finished'
+        || stackController.view.phase === 'excluded'
+        || stackController.view.phase === 'blocked'
+      ? 'finished'
+      : 'ready'
 
   useEffect(() => {
     if (gameType !== 'DRIVE' || step !== 'play') return
@@ -467,6 +545,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
         displayName: basketAssignment.displayName || t('Jugador'),
         profilePicUrl: basketAssignment.profilePicUrl,
       }
+    : stackAssignment
+    ? {
+        displayName: stackAssignment.displayName || t('Jugador'),
+        profilePicUrl: stackAssignment.profilePicUrl,
+      }
     : driveAssignment
     ? {
         displayName: driveAssignment.displayName || t('Jugador'),
@@ -486,6 +569,37 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     && (step === 'join' || step === 'play' || step === 'result' || step === 'registered'),
   )
 
+  useEffect(() => {
+    const element = viewportRef.current
+    if (!element) return
+    const viewport = window.visualViewport
+    let frame = 0
+    const update = () => {
+      if (viewport && viewport.scale !== 1) return
+      const height = viewport?.height ?? window.innerHeight
+      element.style.setProperty('--play-viewport-height', `${height}px`)
+      element.dataset.keyboard = String(height < window.innerHeight * 0.8)
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const active = document.activeElement
+        if (active instanceof HTMLElement && element.contains(active)
+          && active.matches('input:not([type="checkbox"]):not([type="file"]), textarea')) {
+          active.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+        }
+      })
+    }
+    update()
+    window.addEventListener('resize', update)
+    viewport?.addEventListener('resize', update)
+    element.addEventListener('focusin', update)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', update)
+      viewport?.removeEventListener('resize', update)
+      element.removeEventListener('focusin', update)
+    }
+  }, [useOverlayHost])
+
   const overlayMode: OverlayMode = quizActive
     ? 'modal'
     : step === 'join' || step === 'registered'
@@ -500,6 +614,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     ? ruletaStagePhase
     : gameType === 'BASKET'
     ? basketController.stagePhase
+    : gameType === 'STACK'
+    ? stackStagePhase
     : gameType === 'DRIVE'
     ? driveStagePhase
     : gameType === 'EMPAREJA2'
@@ -529,6 +645,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       setGameMeta((previous) => previous?.gameId === gameId
         ? { ...previous, prizeCatalog: meta.prizeCatalog, stackPrizeRules: meta.stackPrizeRules,
           stackPrizeState: meta.stackPrizeState, stackAutoCloseAt: meta.stackAutoCloseAt,
+          instagram: meta.instagram,
           ...(gameType === 'STACK' || gameType === 'DRIVE' ? { isActive: meta.isActive, lifecycleState: meta.lifecycleState } : {}) }
         : previous)
       setPrizeRefreshFailed(false)
@@ -673,7 +790,31 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       setStep('registered')
     } else if (isStackAssignment(assignment)) {
       setStackAssignment(assignment)
-      setStep('play')
+      const attempt = assignment.attempt
+      if (assignment.score != null || attempt?.status === 'finished') {
+        setStackResult({
+          score: assignment.score ?? 0,
+          rank: assignment.rank ?? null,
+        })
+        setOverlayDismissed(true)
+        setOverlayExiting(false)
+        setStep('result')
+      } else if (attempt?.status === 'excluded') {
+        setStackResult({ score: null, rank: null, excluded: true })
+        setOverlayDismissed(true)
+        setOverlayExiting(false)
+        setStep('result')
+      } else if (attempt?.status === 'started') {
+        setStackResult(null)
+        setOverlayDismissed(true)
+        setOverlayExiting(false)
+        setStep('play')
+      } else {
+        setStackResult(null)
+        setOverlayDismissed(false)
+        setOverlayExiting(false)
+        setStep('play')
+      }
     } else if (gt === 'T1MER' && 'displayName' in assignment && !isStackAssignment(assignment) && !isBasketAssignment(assignment) && !isDriveAssignment(assignment)) {
       const result = t1merResultFromAssignment(assignment)
       setT1merAssignment(assignment)
@@ -703,6 +844,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     setPrizeUnavailable([])
     setPrizeEmailOnly(false)
     setStackAssignment(null)
+    setStackResult(null)
+    setStackPlayerPrizes(null)
     setBasketAssignment(null)
     setDriveAssignment(null)
     setDriveResult(null)
@@ -774,6 +917,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
             throw new Error('El enlace o la sesión de participante no es válido.')
           }
           setDriveStackPrizes(player.stackPrizes ?? null)
+          setStackPlayerPrizes(player.stackPrizes ?? null)
+          setParticipantInstagram(player.instagram ?? null)
           setNativeAwards(player.nativePrizes ?? [])
           setPrizeUnavailable(player.prizeUnavailable ?? [])
           setPrizeEmailOnly(player.prizeNotification?.play === false)
@@ -829,6 +974,58 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               ? { ruleta: currentGameMeta.ruletaConfig ?? DEFAULT_RULETA_CONFIG }
               : gameType === 'BASKET'
               ? basketController.stageConfig
+              : gameType === 'STACK'
+              ? {
+                  stackConfig: stackController.view.activeConfig ?? currentGameMeta.stackConfig ?? DEFAULT_STACK_CONFIG,
+                  canStart:
+                    currentGameMeta.isActive === true
+                    && stackPrizeState === 'open'
+                    && currentGameMeta.stackStartSnapshot === true
+                    && currentGameMeta.stackFinishSupported === true
+                    && stackController.view.phase === 'ready',
+                  startLabel:
+                    stackController.view.phase === 'starting'
+                      ? t('Confirmando intento...')
+                      : stackController.view.canRetryStart
+                      ? t('Reintentar confirmación')
+                      : t('EMPEZAR'),
+                  retryLabel: stackController.view.canRetryFinish
+                    ? t('Reintentar guardado')
+                    : t('Reintentar confirmación'),
+                  statusMessage:
+                    stackController.view.phase === 'starting'
+                      ? t('Confirmando intento...')
+                      : stackController.view.phase === 'submitting'
+                      ? t('Validando y guardando resultado...')
+                      : stackController.view.errorMessage
+                      ? t(stackController.view.errorMessage)
+                      : stackPrizeState !== 'open'
+                      ? t('El juego se está cerrando o ya ha cerrado. No se admiten nuevos intentos.')
+                      : (currentGameMeta.stackStartSnapshot !== true || currentGameMeta.stackFinishSupported !== true)
+                      ? t('El backend necesita la actualización de Fase 3 antes de empezar. Tu intento no se ha consumido.')
+                      : null,
+                  warningMessage: stackController.view.storageWarning ? t(stackController.view.storageWarning) : null,
+                  labels: {
+                    blocksLabel: t('Bloques'),
+                    pauseLabel: t('Pausar'),
+                    resumeLabel: t('Reanudar'),
+                    pausedLabel: t('Partida pausada'),
+                    placeLabel: t('COLOCAR'),
+                    placingLabel: t('Colocando...'),
+                    tapHint: t('Toca para apilar'),
+                    startLabel: t('EMPEZAR'),
+                    retryLabel: t('Reintentar'),
+                    perfectLabel: 'PERFECT!',
+                    perfectSubLabel: t('Sin perder superficie'),
+                    sceneAriaLabel: t('Escena 3D de bloques apilados'),
+                    loadingLabel: t('Cargando escena 3D...'),
+                    webglUnavailableTitle: t('Vista 3D no disponible'),
+                    webglLostTitle: t('Vista 3D interrumpida'),
+                    webglNoticeBody: t('Esta experiencia necesita WebGL 3D. Tu partida se mantiene pausada sin consumir un nuevo intento.'),
+                    retry3dLabel: t('Reintentar 3D'),
+                    readyHint: t('Toca la pantalla, pulsa COLOCAR o usa Espacio para apilar.'),
+                  },
+                }
               : gameType === 'DRIVE'
               ? {
                   ...DRIVE_DEFAULT_CONFIG,
@@ -881,6 +1078,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               ? ruletaResult
               : gameType === 'BASKET'
               ? (basketResult ?? basketController.result)
+              : gameType === 'STACK'
+              ? (stackResult && stackResult.score != null
+                  ? { score: stackResult.score, placements: [] }
+                  : null)
               : gameType === 'DRIVE'
               ? (driveResult
                   ? {
@@ -918,6 +1119,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               ? ruletaSubmitError
               : gameType === 'BASKET'
               ? basketController.submissionError
+              : gameType === 'STACK'
+              ? (stackController.view.phase === 'error' ? (stackController.view.errorMessage ?? null) : null)
               : gameType === 'DRIVE'
               ? (driveController.view.errorMessage ?? null)
               : t1merSubmitError
@@ -927,6 +1130,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               void handleRuletaSpin()
             } else if (gameType === 'BASKET') {
               basketController.startOrRetry()
+            } else if (gameType === 'STACK') {
+              void stackController.startAttempt()
             } else if (gameType === 'DRIVE') {
               void driveController.startAttempt()
             } else {
@@ -938,6 +1143,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               void handleT1merComplete(attempt as Omit<T1merAttemptResult, 'rank'>)
             } else if (gameType === 'RULETA') {
               void handleRuletaAnimationComplete(attempt as RuletaResult)
+            } else if (gameType === 'STACK') {
+              void stackController.finishAttempt(attempt as StackStageResult)
             } else if (gameType === 'DRIVE') {
               void driveController.finishAttempt(attempt as DriveStageResult)
             }
@@ -947,6 +1154,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               ? (ruletaSubmitError ? () => void handleRuletaSpin() : undefined)
               : gameType === 'BASKET'
               ? (basketController.status === 'finish-error' ? basketController.retrySubmit : undefined)
+              : gameType === 'STACK'
+              ? ((stackController.view.canRetryFinish || stackController.view.canRetryStart)
+                  ? () => void stackController.retryAction()
+                  : undefined)
               : gameType === 'DRIVE'
               ? ((driveController.view.canRetryFinish || driveController.view.canRetryStart)
                   ? () => void driveController.retryAction()
@@ -956,7 +1167,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
           allowMinimizeResult={step === 'result'}
           exiting={overlayExiting}
           prizePromo={
-            ['BASKET', 'DRIVE'].includes(gameType) && currentGameMeta?.stackPrizeRules
+            ['STACK', 'BASKET', 'DRIVE'].includes(gameType) && currentGameMeta?.stackPrizeRules
               ? <StackPrizePromo rules={currentGameMeta.stackPrizeRules} closesAt={stackClosesAt} state={stackPrizeState} />
               : <ParticipantPrizePromo catalog={currentGameMeta?.prizeCatalog} stickers />
           }
@@ -985,12 +1196,12 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   {t('No se pudo guardar la foto; se muestra el avatar genérico.')}
                 </p>
               )}
-              {step === 'join' && ['BASKET', 'DRIVE'].includes(gameType) && stackPrizeState !== 'open' && (
+              {step === 'join' && ['STACK', 'BASKET', 'DRIVE'].includes(gameType) && stackPrizeState !== 'open' && (
                 <p role="status" className="text-center text-textSub">
                   {t('El juego se está cerrando o ya ha cerrado. No se admiten nuevos intentos.')}
                 </p>
               )}
-              {step === 'join' && gameMeta && (!['BASKET', 'DRIVE'].includes(gameType) || stackPrizeState === 'open') && (
+              {step === 'join' && gameMeta && (!['STACK', 'BASKET', 'DRIVE'].includes(gameType) || stackPrizeState === 'open') && (
                 <JoinForm
                   gameId={gameId}
                   gameMeta={gameMeta}
@@ -1015,14 +1226,25 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                     </div>
                   )}
                   {step === 'play' && !overlayDismissed && stagePlayer && (
-                    <OverlayPreplayCard
-                      player={stagePlayer}
-                      gameMeta={currentGameMeta}
-                      showValidationCode={overlayModule.showValidationCodeInOverlay}
-                      showRanking={overlayModule.showRankingInOverlay}
-                      hint={overlayModule.overlayHint}
-                      onPlay={handleDismissOverlay}
-                    />
+                    <>
+                      <OverlayPreplayCard
+                        player={stagePlayer}
+                        gameMeta={currentGameMeta}
+                        showValidationCode={overlayModule.showValidationCodeInOverlay}
+                        showRanking={overlayModule.showRankingInOverlay}
+                        hint={overlayModule.overlayHint}
+                        onPlay={handleDismissOverlay}
+                      />
+                      {['STACK', 'BASKET', 'DRIVE'].includes(gameType) && currentGameMeta?.instagram?.required && playerToken && (
+                        <ParticipantInstagramFollow
+                          gameId={gameId}
+                          playerToken={playerToken}
+                          username={currentGameMeta.instagram.username}
+                          state={participantInstagram}
+                          onChange={setParticipantInstagram}
+                        />
+                      )}
+                    </>
                   )}
                   {step === 'result' && t1merResult && (
                     <T1merParticipantResult
@@ -1058,6 +1280,36 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       expired={(basketResult ?? basketController.result)!.expired}
                     />
                   )}
+                  {step === 'result' && gameType === 'STACK' && stackResult && (
+                    <StackParticipantResult
+                      displayName={stackAssignment?.displayName || t('Jugador')}
+                      profilePicUrl={stackAssignment?.profilePicUrl}
+                      score={stackResult.score}
+                      rank={stackResult.rank}
+                      ranking={currentGameMeta?.ranking}
+                      excluded={stackResult.excluded}
+                      blocked={stackResult.blocked}
+                      submitting={stackController.view.phase === 'submitting'}
+                      errorMessage={stackController.view.errorMessage}
+                      storageWarning={stackController.view.storageWarning}
+                      canRetryFinish={stackController.view.canRetryFinish}
+                      onRetryFinish={() => void stackController.retryAction()}
+                    />
+                  )}
+                  {gameType === 'STACK' && step === 'result' && stackResult?.score != null && currentGameMeta?.kivlyReward && playerToken && (
+                    <KivlyRewardCard gameId={gameId} playerToken={playerToken} />
+                  )}
+                  {gameType === 'STACK' && step === 'result' && stackResult?.score != null && playerToken && (
+                    <StackResultPrizes
+                      gameId={gameId}
+                      playerToken={playerToken}
+                      prizeCatalog={currentGameMeta?.prizeCatalog}
+                      initialStackPrizes={stackPlayerPrizes}
+                      initialEmailOnly={prizeEmailOnly}
+                      onStackPrizesChange={setStackPlayerPrizes}
+                      onOutcomeChange={setPrizeOutcome}
+                    />
+                  )}
                   {step === 'result' && gameType === 'DRIVE' && driveResult && (
                     <DriveParticipantResult
                       displayName={driveAssignment?.displayName || t('Jugador')}
@@ -1091,7 +1343,16 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       />
                     </>
                   )}
-                  {playerToken && (!['BASKET', 'DRIVE'].includes(gameType) || (!driveStackPrizes && (!currentGameMeta?.lifecycleState || nativeAwards.length > 0 || step === 'result'))) && (
+                  {step === 'result' && ['STACK', 'BASKET', 'DRIVE'].includes(gameType) && currentGameMeta?.instagram?.required && playerToken && (
+                    <ParticipantInstagramFollow
+                      gameId={gameId}
+                      playerToken={playerToken}
+                      username={currentGameMeta.instagram.username}
+                      state={participantInstagram}
+                      onChange={setParticipantInstagram}
+                    />
+                  )}
+                  {playerToken && (!['STACK', 'BASKET', 'DRIVE'].includes(gameType) || (!(gameType === 'DRIVE' ? driveStackPrizes : gameType === 'STACK' ? stackPlayerPrizes : null) && (!currentGameMeta?.lifecycleState || nativeAwards.length > 0 || step === 'result'))) && (
                     <NativePrizeClaims
                       key={`${gameId}:${playerToken}:${nativePrizeVersion}`}
                       gameId={gameId}
