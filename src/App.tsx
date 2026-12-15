@@ -12,6 +12,8 @@ import GamePreviewPage from './pages/GamePreviewPage'
 import InputDebugOverlay from './core/input/InputDebugOverlay'
 import ParticipantShell from './core/participant/ParticipantShell'
 import ValidatorShell from './core/validator/ValidatorShell'
+import Duel3MobilePage from './games/duel3/Duel3MobilePage'
+import Duel3RankingPage from './games/duel3/Duel3RankingPage'
 
 function RootRedirect() {
   const { isAuthenticated, isInitializing } = useAuth()
@@ -33,6 +35,8 @@ function AppRoutes() {
       <Route path="/logout" element={<Logout />} />
       <Route path="/billing/checkout" element={<BillingCheckout />} />
       <Route path="/preview/:gameType" element={<GamePreviewPage />} />
+      <Route path="/duel3" element={<Duel3MobilePage />} />
+      <Route path="/duel3/ranking" element={<Duel3RankingPage />} />
       <Route
         path="/billing/success"
         element={
