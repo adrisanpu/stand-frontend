@@ -1343,21 +1343,21 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
     // Responsive framing so album + foreground sticker stay crisp above the dock on mobile & web preview
     if (aspect < 0.92) {
       camera.fov = aspect < 0.72 ? 45 : 42
-      camera.position.set(0, 1.05, aspect < 0.72 ? 8.3 : 7.55)
-      albumGroup.position.set(0, 1.02, -0.1)
-      albumGroup.scale.setScalar(aspect < 0.72 ? 0.92 : 0.96)
+      camera.position.set(0, 1.08, aspect < 0.72 ? 8.85 : 8.2)
+      albumGroup.position.set(0, 1.08, -0.1)
+      albumGroup.scale.setScalar(aspect < 0.72 ? 0.88 : 0.91)
     } else if (aspect < 1.2) {
       camera.fov = 39
-      camera.position.set(0, 1.15, 7.0)
-      albumGroup.position.set(0, 0.58, 0)
-      albumGroup.scale.setScalar(0.98)
+      camera.position.set(0, 1.15, 7.2)
+      albumGroup.position.set(0, 0.62, 0)
+      albumGroup.scale.setScalar(0.96)
     } else {
       camera.fov = 35
       camera.position.set(0, 1.25, 6.45)
       albumGroup.position.set(0, 0.36, 0)
       albumGroup.scale.setScalar(1.02)
     }
-    camera.lookAt(0, aspect < 0.92 ? 0.14 : 0.04, 0)
+    camera.lookAt(0, aspect < 0.92 ? 0.16 : 0.04, 0)
     camera.updateProjectionMatrix()
   }
 
@@ -1435,13 +1435,13 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
       const aspect = viewportW / Math.max(1, viewportH)
       const isPortraitFrame = aspect < 0.92
       const baseX = isPortraitFrame ? 0 : 1.72
-      const baseY = isPortraitFrame ? -0.58 : -0.64
+      const baseY = isPortraitFrame ? -0.38 : -0.64
       const baseZ = isPortraitFrame ? 1.55 : 1.38
       const bob = state.reducedMotion ? 0 : Math.sin(elapsed * 1.5) * 0.04
       const tiltY = state.reducedMotion ? -0.06 : Math.sin(elapsed * 0.85) * 0.1 - 0.05
       ownStickerMesh.position.set(baseX, baseY + bob, baseZ)
       ownStickerMesh.rotation.set(-0.11, tiltY, isPortraitFrame ? -0.035 : -0.07)
-      const ownScale = isPortraitFrame ? (aspect < 0.72 ? 0.86 : 0.82) : 0.96
+      const ownScale = isPortraitFrame ? (aspect < 0.72 ? 0.82 : 0.79) : 0.96
       ownStickerMesh.scale.setScalar(ownScale)
     }
 

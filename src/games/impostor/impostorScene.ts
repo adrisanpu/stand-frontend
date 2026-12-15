@@ -557,7 +557,7 @@ export function createImpostorScene(options: ImpostorSceneOptions): ImpostorScen
 
   // Investigation dossier assembly
   const dossierGroup = new Group()
-  dossierGroup.position.set(0, -0.06, 0)
+  dossierGroup.position.set(0, -0.22, 0)
   dossierGroup.rotation.set(-0.24, 0.04, 0)
   scene.add(dossierGroup)
 
@@ -735,7 +735,7 @@ export function createImpostorScene(options: ImpostorSceneOptions): ImpostorScen
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     const isNarrow = camera.aspect < 0.78
-    camera.position.z = isNarrow ? 6.25 : camera.aspect < 1.1 ? 5.5 : 4.9
+    camera.position.z = isNarrow ? 6.45 : camera.aspect < 1.1 ? 6.05 : 5.1
     camera.updateProjectionMatrix()
   }
   resize()
@@ -813,7 +813,7 @@ export function createImpostorScene(options: ImpostorSceneOptions): ImpostorScen
     hingeGroup.rotation.y = -openProgress * 2.52
     // Subtle lift & recenter as dossier opens so the interior card feels balanced
     dossierGroup.position.x = openProgress * 0.25
-    dossierGroup.position.y = -0.06 + openProgress * 0.055
+    dossierGroup.position.y = -0.22 + openProgress * 0.08
     const idleTilt = state.reducedMotion || state.paused ? 0 : Math.sin(elapsed * 0.85) * 0.026
     dossierGroup.rotation.y = 0.05 * (1 - openProgress) + idleTilt
     dossierGroup.rotation.x = -0.24 + openProgress * 0.145
