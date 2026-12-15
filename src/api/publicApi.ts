@@ -253,7 +253,7 @@ export type ImpostorAssignment = T1merAssignment & {
   impostor?: ImpostorParticipantState
 }
 
-export type MobileGameType = 'LETRAS' | 'SEMAFORO' | 'CUPIDO'
+export type MobileGameType = 'LETRAS'
 export type MobilePlayState = {
   revision: number
   phase: 'idle' | 'collecting' | 'expired' | 'quiz' | 'finished'
@@ -266,12 +266,6 @@ export type MobilePlayState = {
   lastCorrect?: boolean
   result?: 'won' | 'lost'
   participants?: string[]
-  turn?: {
-    guesser: string
-    target: string
-    ready: boolean
-    question?: { id: string; text: string; options: { title: string; payload: string }[] }
-  }
 }
 export type MobileAssignment = {
   gameType: MobileGameType
@@ -291,7 +285,7 @@ export type MobileMove = {
 }
 export function isMobileAssignment(assignment: PlayerAssignment | null): assignment is MobileAssignment {
   return Boolean(assignment && 'gameType' in assignment
-    && ['LETRAS', 'SEMAFORO', 'CUPIDO'].includes(assignment.gameType) && 'play' in assignment)
+    && assignment.gameType === 'LETRAS' && 'play' in assignment)
 }
 
 export type PlayerAssignment = Empareja2Assignment | T1merAssignment | StackAssignment | BasketAssignment | DriveAssignment | ImpostorAssignment | RuletaAssignment | MobileAssignment

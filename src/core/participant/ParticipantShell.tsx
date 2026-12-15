@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { ThemeProvider, resolveParticipantPalette } from '../theme'
 import { getGameById } from '../../games'
 import { normalizeGameType } from '../gameTypeMap'
-import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDriveAssignment, isMobileAssignment, type Empareja2Assignment, type LetrasAssignment, type MobileAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DriveAssignment, type ImpostorAssignment, type NativePrizeAward, type ParticipantInstagramState, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
+import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDriveAssignment, type Empareja2Assignment, type LetrasAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DriveAssignment, type ImpostorAssignment, type NativePrizeAward, type ParticipantInstagramState, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import type { StackPlayerPrizes } from '../../api/stackPrizes'
 import { getGameModule } from '../gameRuntime/registry'
 import OverlayGameHost, { OverlayPreplayCard, type OverlayMode } from '../gameRuntime/OverlayGameHost'
@@ -52,8 +52,6 @@ import LetrasParticipantResult from '../../games/letras/LetrasParticipantResult'
 import { isLetrasAssignment } from '../../games/letras/letrasAdapter'
 import { useLetrasController } from '../../games/letras/useLetrasController'
 import { DEFAULT_LETRAS_WORD, type LetrasGraphicsStatus } from '../../games/letras/letrasTypes'
-import SemaforoParticipantPlay from '../../games/semaforo/ParticipantPlay'
-import CupidoParticipantPlay from '../../games/cupido/ParticipantPlay'
 import { DEFAULT_RULETA_CONFIG, isRuletaAssignment, type RuletaAssignment, type RuletaResult } from '../../games/ruleta/ruletaLogic'
 import { ParticipantLanguageProvider, ParticipantLanguageSelector, useParticipantLanguage } from './participantLanguage'
 import type { ParticipantLanguage } from '../formConfig'
@@ -150,7 +148,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const letrasWebglHadFailureRef = useRef(false)
   const [nativePrizeVersion, setNativePrizeVersion] = useState(0)
   const ruletaSpinInFlight = useRef(false)
-  const [mobileAssignment, setMobileAssignment] = useState<MobileAssignment | null>(null)
   const [t1merAssignment, setT1merAssignment] = useState<T1merAssignment | null>(null)
   const [t1merResult, setT1merResult] = useState<{
     time: number
@@ -821,14 +818,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const applyAssignment = useCallback((meta: PublicGameResponse, token: string, assignment: PlayerAssignment | null) => {
     const gt = normalizeGameType(meta.gameType)
     if (!assignment) throw new Error('No se pudo recuperar tu participante. Solicita un nuevo enlace de participación.')
-    if (['SEMAFORO', 'CUPIDO'].includes(gt)) {
-      if (!isMobileAssignment(assignment) || assignment.gameType !== gt) throw new Error('No se pudo recuperar tu participante.')
-      savePlayerSession(gameId, token, assignment)
-      setPlayerToken(token)
-      setMobileAssignment(assignment)
-      setStep('play')
-      return
-    }
     if (gt === 'LETRAS') {
       if (!isLetrasAssignment(assignment)) throw new Error('No se pudo recuperar tu participante.')
       savePlayerSession(gameId, token, assignment)
@@ -1008,7 +997,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     letrasWebglHadFailureRef.current = false
     setNativePrizeVersion(0)
     ruletaSpinInFlight.current = false
-    setMobileAssignment(null)
     setT1merAssignment(null)
     setT1merPendingAttempt(null)
     setT1merSubmitError(null)
@@ -1716,12 +1704,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
             </div>
           )}
 
-          {step === 'play' && mobileAssignment && playerToken && (mobileAssignment.gameType === 'SEMAFORO' || mobileAssignment.gameType === 'CUPIDO') && (() => {
-            const Play = { SEMAFORO: SemaforoParticipantPlay,
-              CUPIDO: CupidoParticipantPlay }[mobileAssignment.gameType]
-            return <Play key={`${gameId}:${mobileAssignment.playerId}`} gameId={gameId}
-              playerToken={playerToken} initialAssignment={mobileAssignment} />
-          })()}
 
           {gameType === 'STACK' && step === 'play' && stackAssignment && playerToken && (
             <StackParticipantPlay key={`${gameId}:${stackAssignment.playerId}`} gameId={gameId} playerToken={playerToken} config={gameMeta?.stackConfig} assignment={stackAssignment} startSupported={gameMeta?.stackStartSnapshot === true} finishSupported={gameMeta?.stackFinishSupported === true} prizeCatalog={currentGameMeta?.prizeCatalog} showPrizePromo={false} kivlyRewardEnabled={Boolean(gameMeta?.kivlyReward)} prizeState={stackPrizeState} />

@@ -5,9 +5,10 @@
   min-height: 100%;
   overflow: hidden;
   user-select: none;
-  background-color: #7c5434;
+  background-color: #6b472b;
   background-image:
-    radial-gradient(circle at 38% 26%, rgba(255, 240, 210, 0.24), transparent 58%),
+    radial-gradient(circle at 38% 24%, rgba(255, 242, 214, 0.28), transparent 56%),
+    radial-gradient(ellipse at 50% 90%, rgba(24, 14, 6, 0.42), transparent 62%),
     url('/games/letras/letras-backdrop.webp');
   background-size: cover;
   background-position: center;

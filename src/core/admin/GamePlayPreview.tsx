@@ -2,7 +2,7 @@ import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { useEffect, useRef, useState } from 'react'
 import { normalizeGameType } from '../gameTypeMap'
 import { hasOverlayGameModule } from '../gameRuntime/registry'
-import PlayableGamePreview, { previewConfigurationError, type PreviewContent } from './PlayableGamePreview'
+import PlayableGamePreview, { previewConfigurationError } from './PlayableGamePreview'
 import ParticipantPhonePreview, { type ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
 import IconButton from '../ui/IconButton'
 import TimerDisplay from '../../games/t1mer/TimerDisplay'
@@ -11,15 +11,13 @@ export type GamePlayPreviewProps = {
   gameType: string
   /** Omit for the inert Home illustration; pass the editor draft to enable an isolated local game. */
   settings?: Record<string, unknown>
-  /** Only SEMAFORO uses this ID, to read its saved questionnaire when content is not supplied. */
   gameId?: string
-  content?: PreviewContent
   /** Participant look (theme, logo, banner, prizes) so the trial renders inside the real phone shell. */
   frame?: ParticipantPhoneFrame
   showReset?: boolean
 }
 
-export default function GamePlayPreview({ gameType, settings, gameId, content, frame, showReset = true }: GamePlayPreviewProps) {
+export default function GamePlayPreview({ gameType, settings, gameId, frame, showReset = true }: GamePlayPreviewProps) {
   const { language, t } = useOperatorLanguage()
   const [reset, setReset] = useState(0)
   const [hidden, setHidden] = useState(document.hidden)
@@ -66,7 +64,7 @@ export default function GamePlayPreview({ gameType, settings, gameId, content, f
         {...frame}
         label={t('Vista en el móvil del participante', 'Participant phone view')}>
         <PlayableGamePreview key={`${type}:${gameId ?? ''}:${signature}:${reset}`} gameType={type} settings={mechanics.current.settings ?? {}}
-          gameId={gameId} content={content} />
+          gameId={gameId} />
       </ParticipantPhonePreview>}
   </section>
 }
@@ -105,16 +103,6 @@ function StaticGamePlayPreview({ gameType }: { gameType: string }) {
         </div>
         <p className="text-sm text-white/85">{t('Reúne los códigos de tu grupo para completar el álbum.', 'Collect your group’s codes to complete the sticker album.')}</p>
         <button type="button" disabled className={actionClass}>{t('Pegar cromo', 'Stick sticker')}</button>
-      </div>
-    case 'SEMAFORO':
-    case 'CUPIDO':
-      return <div className="space-y-5 text-center">
-        <h2 className="text-xl font-bold">{gameType.toUpperCase()}</h2>
-        {gameType.toUpperCase() === 'CUPIDO' && <p>{t('En desarrollo', 'Under development')}</p>}
-        <p>{t('Tu código', 'Your code')}: <strong className="font-mono text-3xl text-primary">1234</strong></p>
-        <div className="rounded-xl border border-primary/30 p-4">{t('Código de tu pareja', 'Your partner’s code')}: 5678</div>
-        <button disabled className={actionClass}>{t('Validar pareja', 'Validate pair')}</button>
-        {gameType.toUpperCase() === 'SEMAFORO' && <p className="text-sm text-textSub">{t('Quiz cruzado por turnos en un móvil: 5 segundos por pregunta, máximo 3 fallos.', 'Take turns on one phone: 5 seconds per question, up to 3 mistakes.')}</p>}
       </div>
     case 'T1MER':
       return <div

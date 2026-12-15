@@ -204,23 +204,6 @@ describe('ParticipantShell STACK integration', () => {
     }
   })
 
-  it.each(['SEMAFORO', 'CUPIDO'] as const)('restores %s into its real mobile experience', async gameType => {
-    const restored: MobileAssignment = {
-      gameType, playerId: 1, displayName: 'Alex', validationCode: 1234, validated: false,
-      letter: 'S', play: { revision: 0, phase: 'idle', word: 'STAND', slots: [null, null, null, null, null] },
-    }
-    vi.mocked(publicApi.getGame).mockResolvedValue({
-      ok: true, gameId: 'GAME1234', gameType, isActive: true, playMode: 'mobile',
-      playerCount: 1, validatedCount: 0, recentPairs: [], joinUrl: '',
-    })
-    vi.mocked(publicApi.getPlayer).mockResolvedValue({
-      ok: true, gameId: 'GAME1234', gameType, playerToken: 'token', assignment: restored, prizes: [],
-    })
-    savePlayerSession('GAME1234', 'token', restored)
-    renderParticipant()
-    expect(await screen.findByRole('heading', { name: gameType })).toBeInTheDocument()
-    expect(screen.queryByText('Sigue las instrucciones del evento para jugar.')).not.toBeInTheDocument()
-  })
   it.each(['EMPAREJA2', 'STACK'] as const)('renders cutover native awards for legacy %s without lifecycle metadata or legacy prizes', async gameType => {
     vi.mocked(publicApi.getGame).mockResolvedValue({
       ok: true, gameId: 'GAME1234', gameType, isActive: true,
@@ -1259,7 +1242,7 @@ describe('ParticipantShell STACK integration', () => {
     }
   })
 
-  it.each(['EMPAREJA2', 'T1MER', 'STACK', 'LETRAS', 'RULETA', 'CUPIDO', 'SEMAFORO', 'IMPOSTOR'])(
+  it.each(['EMPAREJA2', 'T1MER', 'STACK', 'LETRAS', 'RULETA', 'IMPOSTOR'])(
     'routes %s legacy or missing access metadata to Web registration',
     async (gameType) => {
       vi.mocked(publicApi.getGame).mockResolvedValue({

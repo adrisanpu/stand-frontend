@@ -346,7 +346,6 @@ describe('unified game configuration save', () => {
     ['T1MER', T1merConfig],
     ['LETRAS', LetrasConfig],
     ['RULETA', RuletaConfig],
-    ['CUPIDO', undefined],
   ] as const)('renders a single footer save button for %s', async (id, Config) => {
     mount(definition(id, Config))
     await waitFor(() => expect(footer()).toBeEnabled())
@@ -377,7 +376,7 @@ describe('unified game configuration save', () => {
   })
 
   it('saves access for games without a custom config component', async () => {
-    const { onSaved } = mount(definition('CUPIDO'))
+    const { onSaved } = mount(definition('IMPOSTOR'))
     await waitFor(() => expect(footer()).toBeEnabled())
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({
@@ -388,7 +387,7 @@ describe('unified game configuration save', () => {
 
   it('blocks saving when access fails to load and allows retry', async () => {
     vi.mocked(api.get).mockRejectedValueOnce(new Error('Sin conexión'))
-    const { onSaved } = mount(definition('CUPIDO'))
+    const { onSaved } = mount(definition('IMPOSTOR'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión')
     expect(footer()).toBeDisabled()
     fireEvent.click(footer())

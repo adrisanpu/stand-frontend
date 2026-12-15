@@ -6,6 +6,11 @@ import { ThemeProvider } from '../core/theme'
 import { getGameById } from '../games'
 import { DEFAULT_STACK_CONFIG } from '../games/stack/stackLogic'
 
+const IMPOSTOR_DEMO_WORDS: Record<'es' | 'en', string[]> = {
+  es: ['Estadio', 'Pasaporte', 'Maleta', 'Faro', 'Volcán'],
+  en: ['Stadium', 'Passport', 'Suitcase', 'Lighthouse', 'Volcano'],
+}
+
 const DEMOS: Record<string, Record<string, unknown> | undefined> = {
   RULETA: {
     panels: [
@@ -20,14 +25,7 @@ const DEMOS: Record<string, Record<string, unknown> | undefined> = {
   DRIVE: {},
   LETRAS: { objectiveWord: 'STAND', primaryColor: '#1B7F5C', accentColor: '#D4A037' },
   EMPAREJA2: { numPairs: 3 },
-  CUPIDO: undefined,
-  SEMAFORO: {
-    quizMoment: 'after_registration',
-    questions: [
-      { id: 'demo-1', text: '¿Qué plan prefieres?', options: [{ title: 'Playa', payload: 'beach' }, { title: 'Montaña', payload: 'mountain' }] },
-      { id: 'demo-2', text: '¿Mañana o noche?', options: [{ title: 'Mañana', payload: 'morning' }, { title: 'Noche', payload: 'night' }] },
-    ],
-  },
+  IMPOSTOR: { maxPlayers: 5, words: IMPOSTOR_DEMO_WORDS.es },
 }
 
 export default function GamePreviewPage() {
@@ -37,7 +35,11 @@ export default function GamePreviewPage() {
   const language = params.get('lang') === 'en' ? 'en' : 'es'
   const supported = Object.prototype.hasOwnProperty.call(DEMOS, type)
   const game = supported ? getGameById(type) ?? null : null
-  const settings = supported ? DEMOS[type] : undefined
+  const settings = supported
+    ? type === 'IMPOSTOR'
+      ? { maxPlayers: 5, words: IMPOSTOR_DEMO_WORDS[language] }
+      : DEMOS[type]
+    : undefined
   const viewportRef = useRef<HTMLElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)

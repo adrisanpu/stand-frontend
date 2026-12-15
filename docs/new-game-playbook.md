@@ -32,7 +32,6 @@ Never mix these conventions. Most cross-repo bugs come from mismatched `id/type`
 
 Before writing code, pick the closest existing game and copy its structure:
 
-- Similar validation flow: start from `empareja2` or `cupido`
 - Similar timer/interaction flow: start from `t1mer`
 
 If you cannot name an existing game to copy from, stop and review current game folders first.

@@ -445,25 +445,6 @@ it('retains unchanged legacy options for presentation saves', async () => {
   expect(snapshot.questions).toEqual(previous)
 })
 
-it('configures a rating and restricts SEMAFORO to single choice', async () => {
-  await mount()
-  fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
-  fireEvent.change(screen.getByLabelText('Texto de la pregunta 1'), { target: { value: 'Rate us' } })
-  fireEvent.change(screen.getByLabelText('Tipo de respuesta'), { target: { value: 'rating' } })
-  expect(screen.getByLabelText('Mínimo')).toHaveValue(0)
-  expect(screen.getByLabelText('Máximo')).toHaveValue(10)
-  fireEvent.change(screen.getByLabelText('Mínimo'), { target: { value: '-5' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
-  await screen.findByText('Formulario guardado y confirmado.')
-  expect(snapshot.questions[0]).toMatchObject({ type: 'rating', min: -5, max: 10, options: [] })
-  cleanup()
-  snapshot.gameType = 'SEMAFORO'
-  snapshot.questions = [{ id: 'q1', text: 'Status', options: [{ title: 'Yes', payload: 'yes' }] }]
-  await mount()
-  const select = screen.getByLabelText('Tipo de respuesta')
-  expect(within(select).queryByRole('option', { name: 'Selección múltiple' })).not.toBeInTheDocument()
-  expect(within(select).queryByRole('option', { name: 'Puntuación' })).not.toBeInTheDocument()
-})
 
 it('registers library uploads without selecting a global logo and preserves legacy upload selection', async () => {
   const file = new File(['image'], 'logo.png', { type: 'image/png' })
@@ -567,7 +548,7 @@ it('preserves both drafts if another session changed a different edited section 
 })
 
 it('shows the light/dark overlay selector only for decoupled games, defaults to dark, and saves themeMode', async () => {
-  snapshot.gameType = 'SEMAFORO'
+  snapshot.gameType = 'LEGACY'
   const { unmount } = render(<GameFormSettings gameId="EVENT" section="client" />)
   await screen.findByRole('combobox', { name: 'Idioma por defecto' })
   expect(screen.queryByRole('radiogroup', { name: 'Modo de la capa común' })).not.toBeInTheDocument()

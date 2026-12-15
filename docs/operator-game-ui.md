@@ -98,7 +98,6 @@ Existing saved logo/banner/theme overrides remain in use for events not yet conf
 **Game** contains mechanics and an isolated playable preview. It uses loaded,
 unsaved mechanic drafts and local simulated opponents where appropriate, without
 registration, participant sessions, real scores, prize allocation or multiplayer
-rooms. All available games are supported; CUPIDO remains unavailable. SEMAFORO
 can read the saved questionnaire but never submits responses. EMPAREJA2 uses
 labeled sample characters. Switching away from Game stops its simulation.
 Every Game panel uses two columns on desktop: settings, inputs and saving on
@@ -134,7 +133,6 @@ Its preview renders the actual Play
 participant creation, uploads or session writes. The event palette is edited in
 Client and shared with the other previews.
 Questionnaire uses a compact editor for single choice, multiple choice and an
-integer rating slider (configurable from -100 to 100, default 0–10). SEMAFORO
 only accepts single choice because its pair game uses these answers. All
 questions are required; technical limits are 50 questions and 50 choices each.
 Selectable question cards display one question editor at a time and select newly

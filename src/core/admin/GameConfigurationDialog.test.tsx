@@ -122,7 +122,7 @@ it('keeps the settings navigation sticky and shows only the current panel action
   expect(screen.queryByRole('button', { name: 'Guardar premios' })).not.toBeInTheDocument()
 })
 
-it.each(['STACK', 'BASKET', 'T1MER', 'EMPAREJA2', 'RULETA', 'LETRAS', 'IMPOSTOR', 'SEMAFORO'])(
+it.each(['STACK', 'BASKET', 'T1MER', 'EMPAREJA2', 'RULETA', 'LETRAS', 'IMPOSTOR'])(
   'uses shared responsive configuration and preview columns for %s', async gameType => {
     snapshot.game.gameType = gameType
     snapshot.game.type = {}
@@ -557,16 +557,6 @@ it('assigns catalog prizes and ranking conditions together for a new T1MER event
   expect(api.put).toHaveBeenCalledTimes(1)
 })
 
-it('offers only native-compatible conditions and cannot add rules without catalog prizes', async () => {
-  snapshot.game.gameType = 'SEMAFORO'
-  snapshot.configuration = {}
-  mount()
-  fireEvent.click(await screen.findByRole('tab', { name: 'Premios' }))
-  expect(await screen.findByText('Añade premios en Administración > Premios antes de asignarlos a esta partida.')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Añadir regla' })).toBeDisabled()
-  expect(screen.queryByText('consiga una puntuación')).not.toBeInTheDocument()
-})
 
 it('retains LETRAS drafts across parent renders and allows correcting validation errors', async () => {
   snapshot.game.gameType = 'LETRAS'

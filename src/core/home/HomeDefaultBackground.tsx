@@ -8,8 +8,6 @@ import type { StackSceneController } from '../../games/stack/stackScene'
 const backgrounds: Record<string, { colors: [string, string, string]; motif: string }> = {
   EMPAREJA2: { colors: ['#30204e', '#123445', '#e88fae'], motif: '<rect x="580" y="215" width="220" height="300" rx="28"/><rect x="850" y="215" width="220" height="300" rx="28"/><path d="M650 320h80m-40-40v80m220-40h80m-40-40v80"/>' },
   LETRAS: { colors: ['#3A2416', '#1B7F5C', '#D4A037'], motif: '<rect x="570" y="260" width="150" height="150" rx="18"/><rect x="735" y="260" width="150" height="150" rx="18"/><rect x="900" y="260" width="150" height="150" rx="18"/><path d="M610 365v-60l35-22 35 22v60m-53-24h36m110-58v82h60m88 0 52-82m-52 0h52"/>' },
-  CUPIDO: { colors: ['#451936', '#2d1848', '#ff96b4'], motif: '<path d="M800 430 C540 270 650 150 800 260 C950 150 1060 270 800 430Z"/><path d="M570 460 1040 200m-35 5 35-5-15 33m-420 205-35 22 12-38"/>' },
-  SEMAFORO: { colors: ['#102f39', '#162035', '#7fe0bf'], motif: '<rect x="690" y="145" width="220" height="440" rx="65"/><circle cx="800" cy="235" r="44"/><circle cx="800" cy="365" r="44"/><circle cx="800" cy="495" r="44"/>' },
   IMPOSTOR: { colors: ['#251c3b', '#151e38', '#eea6a6'], motif: '<circle cx="800" cy="255" r="90"/><path d="M635 505c0-115 70-160 165-160s165 45 165 160M750 250h30m40 0h30m-55 45h10"/>' },
   STACK: { colors: ['#332117', '#202039', '#f3bd77'], motif: '<path d="M570 465 800 385l230 80-230 80-230-80ZM620 375l180-62 180 62-180 62-180-62ZM670 290l130-45 130 45-130 45-130-45Z"/>' },
 }

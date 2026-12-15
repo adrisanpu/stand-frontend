@@ -12,8 +12,6 @@ describe('normalizeGameType', () => {
     expect(normalizeGameType('timer')).toBe('T1MER')
     expect(normalizeGameType('RULETA')).toBe('RULETA')
     expect(normalizeGameType('empareja')).toBe('EMPAREJA2')
-    expect(normalizeGameType('semáforo')).toBe('SEMAFORO')
-    expect(normalizeGameType('semaforo')).toBe('SEMAFORO')
   })
 
   it('defaults to EMPAREJA2 when empty', () => {

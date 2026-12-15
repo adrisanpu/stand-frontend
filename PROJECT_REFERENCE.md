@@ -343,14 +343,12 @@ Configure the Home in event settings → Home: drag/resize non-overlapping compo
 | **t1mer**    | Stop a hidden timer at 10s; score by accuracy |
 | **l3tras**   | Word formation game |
 | **RULETA**   | Configurable roulette with server-selected outcomes and panel prizes |
-| **cupido**   | Quiz-based matching; traffic light + couple validation (backend stats/validate) |
-| **semaforo** | Groups by social interest (e.g. red/yellow/green); backend stats |
 | **STACK** | Mobile 3D block stacking (blocks, pizza or pistachio baklava skin): one server-started attempt, validated results and event ranking |
 | **BASKET** | Swipe-based basketball game |
 | **DRIVE** | Driving game |
 | **IMPOSTOR** | Social deduction |
 
-Backend APIs used by games (e.g. validate, score, stats) are implemented in [stand-backend](https://github.com/adrisanpu/stand-backend). CUPIDO is registered in the frontend but backend availability depends on the deployed version. RULETA replaces RULET4 and requires the coordinated backend and data cutover described in the backend README.
+Backend APIs used by games (e.g. validate, score, stats) are implemented in [stand-backend](https://github.com/adrisanpu/stand-backend). RULETA replaces RULET4 and requires the coordinated backend and data cutover described in the backend README.
 
 Logo, profile photo and home background uploads request a signed form from `POST /v1/user/media?action=upload-url`, submit its fields and file with multipart `POST`, and only register or select media after a successful upload. Deploy the matching backend and frontend together.
 

@@ -67,7 +67,6 @@ describe('letrasAdapter & letrasTypes', () => {
   it('identifies LETRAS assignments and sanitizes play state including lastStuckIndex', () => {
     const resp = makePlayerResponse()
     expect(isLetrasAssignment(resp.assignment)).toBe(true)
-    expect(isLetrasAssignment({ gameType: 'SEMAFORO' } as never)).toBe(false)
 
     const sanitized = sanitizeLetrasPlayState(
       { revision: 2, phase: 'collecting', word: 'AA', slots: ['A', null] },

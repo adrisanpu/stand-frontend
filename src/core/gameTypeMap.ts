@@ -1,8 +1,6 @@
 const ALIASES: Record<string, string> = {
   TIMER: 'T1MER',
   EMPAREJA: 'EMPAREJA2',
-  SEMAFORO: 'SEMAFORO',
-  'SEMÁFORO': 'SEMAFORO',
 }
 
 /** Map backend / human game type strings to canonical uppercase game ids */

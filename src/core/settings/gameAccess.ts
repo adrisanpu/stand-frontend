@@ -14,8 +14,6 @@ export const GAME_ACCESS_CAPABILITIES: Record<string, {
   DRIVE: { playModes: ['mobile'], joinChannels: ['web'] },
   LETRAS: { playModes: ['mobile'], joinChannels: ['web'] },
   RULETA: { playModes: ['mobile'], joinChannels: ['web'] },
-  CUPIDO: { playModes: ['mobile'], joinChannels: ['web'] },
-  SEMAFORO: { playModes: ['mobile'], joinChannels: ['web'] },
   IMPOSTOR: { playModes: ['mobile'], joinChannels: ['web'] },
 }
 

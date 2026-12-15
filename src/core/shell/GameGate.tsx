@@ -80,7 +80,6 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
     return () => window.removeEventListener('user-media-updated', onMediaUpdate)
   }, [])
 
-  // Fetch user games when a game is selected (API expects gameType = game id, e.g. SEMAFORO)
   useEffect(() => {
     if (selectedGame && user && !createOnly) {
       fetchUserGames(selectedGame.id)

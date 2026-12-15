@@ -68,7 +68,6 @@ const region = (name = 'Validación / participación') => within(screen.getByRol
 it.each([
   ['EMPAREJA2', true, 'event', ['Validación / participación', 'Ranking', 'Sorteo']],
   ['T1MER', true, 'free', ['Ranking']],
-  ['CUPIDO', false, 'free', ['Validación / participación']],
 ] as const)('shows assignable slots for %s / %s / %s', async (id, showRanking, plan, names) => {
   const game = { ...definition, id, showRanking }
   await mount({ game, plan })
@@ -92,7 +91,7 @@ it('assigns a shared prize while keeping limits and ranking conditions per event
   }))
 })
 
-it.each(['EMPAREJA2', 'T1MER', 'CUPIDO'])('saves the raffle sub-stock for %s', async id => {
+it.each(['EMPAREJA2', 'T1MER'])('saves the raffle sub-stock for %s', async id => {
   await mount({ game: { ...definition, id } })
   fireEvent.change(region('Sorteo').getByRole('textbox', { name: 'Substock reservado' }), { target: { value: '12' } })
   await save()

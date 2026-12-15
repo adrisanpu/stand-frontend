@@ -447,8 +447,6 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
                     setAnswers(current => { const next = { ...current }; delete next[question.id]; return next })
                   }}>
                   <option value="single">{t('Selección única', 'Single choice')}</option>
-                  {confirmed.gameType !== 'SEMAFORO' && <option value="multiple">{t('Selección múltiple', 'Multiple choice')}</option>}
-                  {confirmed.gameType !== 'SEMAFORO' && <option value="rating">{t('Puntuación', 'Rating')}</option>}
                 </select>
               </label>
               {question.type === 'rating' && <div className="grid grid-cols-2 gap-2">

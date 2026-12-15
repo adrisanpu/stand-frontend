@@ -7,7 +7,6 @@ import { DEFAULT_RULETA_CONFIG } from '../../games/ruleta/ruletaLogic'
 import GamePlayPreview from './GamePlayPreview'
 import { previewConfigurationError } from './PlayableGamePreview'
 import { getGameForm } from '../../api/gameForms'
-import type { GameFormResponse } from '../formConfig'
 
 vi.mock('../../api/gameForms', () => ({ getGameForm: vi.fn() }))
 
@@ -128,7 +127,7 @@ describe('isolated playable previews', () => {
   })
 
   it('renders the trial inside the participant phone shell with the event look', () => {
-    const { rerender } = render(<GamePlayPreview gameType="T1MER" settings={{}} frame={{
+    render(<GamePlayPreview gameType="T1MER" settings={{}} frame={{
       appearance: { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } },
       logoUrl: '/event-logo.png', bannerUrl: '/event-banner.png',
     }} />)
@@ -141,14 +140,6 @@ describe('isolated playable previews', () => {
     expect(reset.querySelector('svg')).toBeInTheDocument()
     expect(phone).not.toContainElement(reset)
 
-    // Legacy non-overlay games keep the card shell with event banner and logo
-    rerender(<GamePlayPreview gameType="SEMAFORO" settings={{}} frame={{
-      appearance: { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } },
-      logoUrl: '/event-logo.png', bannerUrl: '/event-banner.png',
-    }} />)
-    const legacyPhone = screen.getByRole('group', { name: 'Vista en el móvil del participante' })
-    expect(legacyPhone.querySelector('.play-shell .play-card img[src="/event-banner.png"]')).not.toBeNull()
-    expect(legacyPhone.querySelector('.play-logo')).toHaveAttribute('src', '/event-logo.png')
   })
 
   it('plays T1MER with the real target, hidden clock and local result; resets', () => {
@@ -237,79 +228,6 @@ describe('isolated playable previews', () => {
     expect(screen.getByLabelText(/Código de cromo/i)).toBeInTheDocument()
   })
 
-  it('plays the SEMAFORO partner quiz for both local participants and resets', () => {
-    render(<GamePlayPreview gameType="SEMAFORO" settings={{}} />)
-    fireEvent.change(screen.getByLabelText('Código de tu pareja'), { target: { value: '1001' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
-    for (let turn = 0; turn < 4; turn++) {
-      fireEvent.click(screen.getByRole('button', { name: 'Estoy listo: empezar turno' }))
-      fireEvent.click(screen.getByRole('button', { name: turn % 2 ? 'Montaña' : 'Playa' }))
-    }
-    expect(screen.getByText('¡Pareja validada!')).toBeInTheDocument()
-    reset()
-    expect(screen.getByLabelText('Código de tu pareja')).toBeInTheDocument()
-  })
-
-  it('counts SEMAFORO timeouts as mistakes and releases its timer on unmount', () => {
-    const view = render(<GamePlayPreview gameType="SEMAFORO" settings={{}} />)
-    fireEvent.change(screen.getByLabelText('Código de tu pareja'), { target: { value: '1001' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
-    for (let turn = 0; turn < 3; turn++) {
-      fireEvent.click(screen.getByRole('button', { name: 'Estoy listo: empezar turno' }))
-      act(() => vi.advanceTimersByTime(5200))
-    }
-    expect(screen.getByText(/Habéis llegado a tres fallos/)).toBeInTheDocument()
-    view.unmount()
-    expect(vi.getTimerCount()).toBe(0)
-  })
-
-  it('uses the configured SEMAFORO questionnaire and simulated participant answers', () => {
-    render(<GamePlayPreview gameType="SEMAFORO" settings={{}} content={{
-      quizMoment: 'after_registration',
-      questions: [
-        { id: 'q1', text: 'Estado', options: [{ title: 'Verde', payload: 'green' }] },
-        { id: 'q2', text: '¿Café o té?', options: [{ title: 'Café', payload: 'coffee' }, { title: 'Té', payload: 'tea' }] },
-      ],
-    }} />)
-    fireEvent.change(screen.getByLabelText('Código de tu pareja'), { target: { value: '1001' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Estoy listo: empezar turno' }))
-    expect(screen.getByRole('heading', { name: '¿Café o té?' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Café' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Estoy listo: empezar turno' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Té' }))
-    expect(screen.getByText('¡Pareja validada!')).toBeInTheDocument()
-    expect(getGameForm).not.toHaveBeenCalled()
-  })
-
-  it('loads SEMAFORO content through only the existing read-only form service when gameId is provided', async () => {
-    vi.mocked(getGameForm).mockResolvedValue({
-      questions: [], formConfig: { quizMoment: 'disabled' },
-    } as unknown as GameFormResponse)
-    render(<GamePlayPreview gameType="SEMAFORO" settings={{}} gameId="DEMO" />)
-    expect(screen.getByText('Cargando cuestionario de SEMAFORO…')).toBeInTheDocument()
-    await act(async () => {})
-    expect(getGameForm).toHaveBeenCalledOnce()
-    expect(getGameForm).toHaveBeenCalledWith('DEMO')
-    fireEvent.change(screen.getByLabelText('Código de tu pareja'), { target: { value: '1001' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
-    expect(screen.getByText('¡Pareja validada!')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Estoy listo: empezar turno' })).not.toBeInTheDocument()
-  })
-
-  it('does not silently replace unavailable SEMAFORO content with sample questions and allows read retry', async () => {
-    vi.mocked(getGameForm).mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({
-      questions: [], formConfig: { quizMoment: 'disabled' },
-    } as unknown as GameFormResponse)
-    render(<GamePlayPreview gameType="SEMAFORO" settings={{}} gameId="DEMO" />)
-    await act(async () => {})
-    expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar')
-    expect(screen.queryByLabelText('Código de tu pareja')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }))
-    await act(async () => {})
-    expect(screen.getByLabelText('Código de tu pareja')).toBeInTheDocument()
-  })
-
   it('plays an IMPOSTOR local round with the configured word/player count, dossier privacy, votes, next round and resets', () => {
     render(<GamePlayPreview gameType="IMPOSTOR" settings={{ words: ['Conferencia'], maxPlayers: 3 }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Empezar ronda' }))
@@ -338,15 +256,6 @@ describe('isolated playable previews', () => {
     view.rerender(<GamePlayPreview gameType="LETRAS" settings={{ objectiveWord: '' }} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Revisa la palabra')
     expect(screen.queryByLabelText(/Código de cromo/i)).not.toBeInTheDocument()
-  })
-
-  it('shows WebGL errors and keeps CUPIDO unavailable', () => {
-    scenes.fail = true
-    const view = render(<GamePlayPreview gameType="STACK" settings={DEFAULT_STACK_CONFIG} />)
-    expect(screen.getByRole('alert')).toHaveTextContent(/Vista 3D no disponible|WebGL/)
-    expect(screen.getByRole('button', { name: 'Reintentar 3D' })).toBeInTheDocument()
-    view.rerender(<GamePlayPreview gameType="CUPIDO" settings={{}} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('en desarrollo')
   })
 
   it('unmounts timers and scenes when leaving the browser tab and restarts on return', () => {

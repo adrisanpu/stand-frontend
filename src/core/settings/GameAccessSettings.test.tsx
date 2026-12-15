@@ -39,7 +39,7 @@ describe('fixed mobile and Web access presentation', () => {
   })
 
   it('normalizes legacy values for every supported game', async () => {
-    for (const type of ['LETRAS', 'RULETA', 'CUPIDO', 'SEMAFORO', 'IMPOSTOR', 'STACK']) {
+    for (const type of ['LETRAS', 'RULETA', 'IMPOSTOR', 'STACK']) {
       vi.mocked(api.get).mockResolvedValueOnce({ ok: true, game: { playMode: 'old', joinChannel: 'old' } })
       const { onLoaded } = mount(type)
       await waitFor(() => expect(onLoaded).toHaveBeenCalledWith({ playMode: 'mobile', joinChannel: 'web' }))

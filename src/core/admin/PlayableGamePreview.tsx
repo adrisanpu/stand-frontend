@@ -19,7 +19,6 @@ import {
   type LetrasPlayState,
   type LetrasStageResult,
 } from '../../games/letras/letrasTypes'
-import { PairPlayView } from '../../games/semaforo/ParticipantPlay'
 import ImpostorStage from '../../games/impostor/ImpostorStage'
 import ImpostorParticipantResult from '../../games/impostor/ImpostorParticipantResult'
 import type { ImpostorPhase, ImpostorRole, ImpostorRoundView } from '../../games/impostor/impostorTypes'
@@ -31,12 +30,10 @@ import Empareja2Stage from '../../games/empareja2/Empareja2Stage'
 import { createLocalEmpareja2PreviewAdapter, type LocalEmpareja2PreviewSimulation } from '../../games/empareja2/empareja2Adapter'
 import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS, type Empareja2CatalogPair, type Empareja2StageResult, type Empareja2ValidationFeedback } from '../../games/empareja2/empareja2Types'
 import { mobileActionClass } from '../participant/useMobilePlay'
-import { localPairAnswer, localPairQuestions, useLocalMobilePreview, type PreviewSettings } from './localMobilePreview'
-import { getGameForm } from '../../api/gameForms'
-import { isFormQuestions, type FormQuestion, type QuizMoment } from '../formConfig'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 
-export type PreviewContent = { questions: FormQuestion[]; quizMoment?: QuizMoment }
+export type PreviewSettings = Record<string, unknown>
+
 
 const buttonClass = mobileActionClass
 
@@ -44,7 +41,7 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
   const integer = (value: unknown, min: number, max: number) =>
     typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
   switch (gameType) {
-    case 'T1MER': case 'SEMAFORO': case 'BASKET': case 'DRIVE': return null
+    case 'T1MER': case 'BASKET': case 'DRIVE': return null
     case 'STACK': return isStackConfig(settings) ? null : t('Revisa la configuración de STACK antes de probar.', 'Check the STACK settings before playing.')
     case 'RULETA': return isRuletaConfig(settings) ? null : t('Revisa los paneles y pesos de RULETA antes de probar.', 'Check the RULETA panels and weights before playing.')
     case 'LETRAS':
@@ -58,7 +55,6 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
       return integer(settings.maxPlayers, 3, 25) && Array.isArray(settings.words) && settings.words.length > 0
         && settings.words.every(word => typeof word === 'string' && word.trim().length > 0)
         ? null : t('Revisa los jugadores y las palabras de IMPOSTOR antes de probar.', 'Check the IMPOSTOR players and words before playing.')
-    case 'CUPIDO': return t('CUPIDO sigue en desarrollo.', 'CUPIDO is still under development.')
     default: return t('Este juego no tiene una prueba disponible.', 'No preview is available for this game.')
   }
 }
@@ -521,48 +517,6 @@ function LetrasPreview({ settings }: { settings: PreviewSettings }) {
   )
 }
 
-function MobilePreview({ gameType, settings }: { gameType: 'SEMAFORO'; settings: PreviewSettings }) {
-  const { t } = useOperatorLanguage()
-  const runtime = useLocalMobilePreview(gameType, settings)
-  return <div className="space-y-4">
-    <p className="text-sm">{t('Sam es tu pareja local: código 1001. 5 s por pregunta y máximo 3 fallos. Las respuestas de ambos jugadores son simuladas.', 'Sam is your local partner: code 1001. 5 s per question and at most 3 mistakes. Both players’ answers are simulated.')}</p>
-    <details><summary>{t('Respuestas de los jugadores simulados', 'Simulated player answers')}</summary>
-      <ul>{localPairQuestions(settings).map(question => <li key={question.id}>{question.text}: Sam → {localPairAnswer(question, 0).title}; Alex → {localPairAnswer(question, 1).title}</li>)}</ul>
-    </details>
-    <PairPlayView runtime={runtime} />
-  </div>
-}
-
-function SemaforoPreview({ settings, gameId, content }: { settings: PreviewSettings; gameId?: string; content?: PreviewContent }) {
-  const { t } = useOperatorLanguage()
-  const [remote, setRemote] = useState<PreviewContent | null>(null)
-  const [error, setError] = useState('')
-  const [retry, setRetry] = useState(0)
-  useEffect(() => {
-    if (content || !gameId) return
-    let active = true
-    setRemote(null)
-    setError('')
-    void getGameForm(gameId).then(form => {
-      if (active) setRemote({ questions: form.questions, quizMoment: form.formConfig.quizMoment })
-    }).catch(() => {
-      if (active) setError('No se pudo cargar el cuestionario de SEMAFORO. Reintenta la carga.')
-    })
-    return () => { active = false }
-  }, [gameId, content, retry])
-  const configured = content ?? remote
-  if (gameId && !configured) return <div className="space-y-3">
-    {error ? <><p role="alert">{t(error, 'Could not load the SEMAFORO questionnaire. Retry loading.')}</p><button className={buttonClass} onClick={() => setRetry(value => value + 1)}>{t('Reintentar carga', 'Retry loading')}</button></>
-      : <p role="status">{t('Cargando cuestionario de SEMAFORO…', 'Loading the SEMAFORO questionnaire…')}</p>}
-  </div>
-  if (configured && !isFormQuestions(configured.questions)) return <p role="alert">{t('Revisa las preguntas de SEMAFORO antes de probar.', 'Check the SEMAFORO questions before playing.')}</p>
-  return <div className="space-y-3">
-    {!configured && <p className="text-sm">{t('Cuestionario de ejemplo: no se ha proporcionado el contenido de una partida.', 'Sample questionnaire: no game content was provided.')}</p>}
-    {configured && configured.quizMoment !== undefined && configured.quizMoment !== 'after_registration' && <p className="text-sm">{t('La pareja se valida sin quiz cruzado porque el cuestionario no se completa antes del juego.', 'The pair is validated without a cross-quiz because the questionnaire is not completed before playing.')}</p>}
-    <MobilePreview key={JSON.stringify(configured)} gameType="SEMAFORO" settings={{ ...settings, ...configured }} />
-  </div>
-}
-
 function Empareja2Preview({ settings }: { settings: PreviewSettings }) {
   const { language, t } = useOperatorLanguage()
   const count = Math.max(1, Number(settings.numPairs) || 1)
@@ -750,7 +704,7 @@ function ImpostorPreview({ settings }: { settings: PreviewSettings }) {
 
   return (
     <div className="relative flex h-full w-full flex-col">
-      <div className="relative flex-1 min-h-[340px] w-full">
+      <div className="relative flex-1 min-h-[260px] w-full">
         <ImpostorStage
           contractVersion={GAME_MODULE_CONTRACT_VERSION}
           phase={phase === 'result' ? 'finished' : 'playing'}
@@ -774,7 +728,7 @@ function ImpostorPreview({ settings }: { settings: PreviewSettings }) {
         />
       </div>
 
-      <div className="relative z-10 space-y-2.5 border-t border-white/10 bg-[#0c0f14]/95 px-4 py-3 text-center text-xs text-white backdrop-blur-md">
+      <div className="relative z-10 max-h-[58%] overflow-y-auto space-y-2.5 border-t border-white/10 bg-[#0c0f14]/95 px-4 py-3 text-center text-xs text-white backdrop-blur-md">
         <p className="text-white/75">
           {count} {t('jugadores locales; el resto se simula. No hay moderación ni votación real.', 'local players; the others are simulated. No real moderation or voting.')}
         </p>
@@ -1049,15 +1003,14 @@ function DrivePreview() {
   )
 }
 
-export default function PlayableGamePreview({ gameType, settings, gameId, content }: {
-  gameType: string; settings: PreviewSettings; gameId?: string; content?: PreviewContent
+export default function PlayableGamePreview({ gameType, settings }: {
+  gameType: string; settings: PreviewSettings; gameId?: string
 }) {
   switch (gameType) {
     case 'T1MER': return <TimerPreview />
     case 'STACK': return <StackPreview config={settings as StackConfig} />
     case 'RULETA': return <RoulettePreview config={settings as RuletaSettings} />
     case 'LETRAS': return <LetrasPreview settings={settings} />
-    case 'SEMAFORO': return <SemaforoPreview settings={settings} gameId={gameId} content={content} />
     case 'EMPAREJA2': return <Empareja2Preview settings={settings} />
     case 'IMPOSTOR': return <ImpostorPreview settings={settings} />
     case 'BASKET': return <BasketPreview />
