@@ -367,10 +367,6 @@ html.dark-mode .admin-shell {
   color: var(--color-text-main);
 }
 
-.admin-brand-mark {
-  filter: brightness(0) invert(1);
-}
-
 .admin-nav-link {
   border: 1px solid transparent;
   border-radius: 8px;
