@@ -18,6 +18,7 @@ const DEMOS: Record<string, Record<string, unknown> | undefined> = {
   STACK: { ...DEFAULT_STACK_CONFIG },
   BASKET: {},
   DRIVE: {},
+  SUDORIN: {},
   L3TRAS: { objectiveWord: 'STAND', validationTimeLimitSeconds: 60 },
   INFOCARDS: {
     cards: [

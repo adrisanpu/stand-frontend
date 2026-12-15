@@ -10,6 +10,7 @@ import { impostorDefinition } from './impostor/config'
 import { stackDefinition } from './stack/config'
 import { basketDefinition } from './basket/config'
 import { driveDefinition } from './drive/config'
+import { sudorinDefinition } from './sudorin/config'
 import './t1mer/module'
 import './ruleta/module'
 import './basket/module'
@@ -17,7 +18,7 @@ import './drive/module'
 import './empareja2/module'
 import './stack/module'
 
-export const games: GameDefinition[] = [empareja2Definition, t1merDefinition, ruletaDefinition, l3trasDefinition, cupidoDefinition, semaforoDefinition, infocardsDefinition, impostorDefinition, stackDefinition, basketDefinition, driveDefinition]
+export const games: GameDefinition[] = [empareja2Definition, t1merDefinition, ruletaDefinition, l3trasDefinition, cupidoDefinition, semaforoDefinition, infocardsDefinition, impostorDefinition, stackDefinition, basketDefinition, driveDefinition, sudorinDefinition]
 
 export function getGameById(id: string): GameDefinition | undefined {
   const upper = id.toUpperCase()

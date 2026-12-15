@@ -17,6 +17,9 @@ import BasketStage from '../../games/basket/BasketStage'
 import { useLocalBasketPreviewController } from '../../games/basket/useBasketController'
 import DriveStage from '../../games/drive/DriveStage'
 import { useLocalDrivePreviewController } from '../../games/drive/useDriveController'
+import SudorinGameStage from '../../games/sudorin/SudorinGameStage'
+import { DEFAULT_CHARACTER_ID, getCharacterById } from '../../games/sudorin/characterCatalog'
+import '../../games/sudorin/sudorin.css'
 import Empareja2Stage from '../../games/empareja2/Empareja2Stage'
 import { createLocalEmpareja2PreviewAdapter, type LocalEmpareja2PreviewSimulation } from '../../games/empareja2/empareja2Adapter'
 import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS, type Empareja2CatalogPair, type Empareja2StageResult, type Empareja2ValidationFeedback } from '../../games/empareja2/empareja2Types'
@@ -35,7 +38,7 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
   const integer = (value: unknown, min: number, max: number) =>
     typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
   switch (gameType) {
-    case 'T1MER': case 'SEMAFORO': case 'BASKET': case 'DRIVE': return null
+    case 'T1MER': case 'SEMAFORO': case 'BASKET': case 'DRIVE': case 'SUDORIN': return null
     case 'STACK': return isStackConfig(settings) ? null : t('Revisa la configuración de STACK antes de probar.', 'Check the STACK settings before playing.')
     case 'RULETA': return isRuletaConfig(settings) ? null : t('Revisa los paneles y pesos de RULETA antes de probar.', 'Check the RULETA panels and weights before playing.')
     case 'L3TRAS':
@@ -750,6 +753,59 @@ function DrivePreview() {
   )
 }
 
+function SudorinPreview() {
+  const { t } = useOperatorLanguage()
+  const character = useMemo(() => getCharacterById(DEFAULT_CHARACTER_ID), [])
+  const [phase, setPhase] = useState<'playing' | 'finished'>('playing')
+  const [distance, setDistance] = useState(0)
+  const [firstMoveSeen, setFirstMoveSeen] = useState(false)
+  const [resetNonce, setResetNonce] = useState(0)
+
+  const handleReset = () => {
+    setDistance(0)
+    setPhase('playing')
+    setResetNonce(n => n + 1)
+  }
+
+  return (
+    <div className="relative flex h-[540px] w-full flex-col overflow-hidden rounded-xl bg-[#231120]">
+      <div className="relative min-h-0 flex-1 w-full">
+        {phase === 'playing' ? (
+          <SudorinGameStage
+            key={resetNonce}
+            character={character}
+            reducedMotion={false}
+            showFirstTimeHint={!firstMoveSeen}
+            onFirstMoveAccepted={() => setFirstMoveSeen(true)}
+            onRunFinished={(meters) => {
+              setDistance(meters)
+              setPhase('finished')
+            }}
+            onVoluntaryExit={handleReset}
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center text-white">
+            <p className="text-xs font-bold uppercase tracking-widest text-amber-300">SUDORÍN</p>
+            <p role="status" className="text-2xl font-extrabold">
+              {t('Resultado simulado', 'Simulated result')}: {distance} m
+            </p>
+            <p className="text-xs text-white/75">
+              {t('Prueba local, sin ranking ni premios.', 'Local preview, no leaderboard or prizes.')}
+            </p>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="mt-1 rounded-full bg-amber-400 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300"
+            >
+              {t('Jugar otra vez', 'Play again')}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function PlayableGamePreview({ gameType, settings, gameId, content }: {
   gameType: string; settings: PreviewSettings; gameId?: string; content?: PreviewContent
 }) {
@@ -763,6 +819,7 @@ export default function PlayableGamePreview({ gameType, settings, gameId, conten
     case 'IMPOSTOR': return <ImpostorPreview settings={settings} />
     case 'BASKET': return <BasketPreview />
     case 'DRIVE': return <DrivePreview />
+    case 'SUDORIN': return <SudorinPreview />
     default: return null
   }
 }

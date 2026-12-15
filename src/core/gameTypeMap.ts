@@ -3,6 +3,7 @@ const ALIASES: Record<string, string> = {
   EMPAREJA: 'EMPAREJA2',
   SEMAFORO: 'SEMAFORO',
   'SEMÁFORO': 'SEMAFORO',
+  'SUDORÍN': 'SUDORIN',
 }
 
 /** Map backend / human game type strings to canonical uppercase game ids */
