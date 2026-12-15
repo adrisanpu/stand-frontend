@@ -164,7 +164,7 @@ Kivly identity checks; the new optional fields do not change Kivly customer data
 The survey has at most five single-choice questions and three options each,
 without scoring. Select one placement: disabled, after registration, after the
 game, to receive a prize, or to enter a raffle. After-game placement is unavailable
-for INFOCARDS and IMPOSTOR, which lack a final participant event for this flow.
+for IMPOSTOR, which lacks a final participant event for this flow.
 After-registration placement blocks gameplay until submission; prize and raffle
 placement do not. Submission is durable and requested only once per participant.
 Raffle entry is automatic after completing the raffle survey.
@@ -666,8 +666,8 @@ All games use **∞ móviles** for gameplay and **Web** for participant access;
 master-screen and Instagram game-access options are not available. The config
 panel no longer shows the fixed "Modo de juego" / "Acceso del participante"
 labels; the values are still normalized and saved silently.
-Use two columns for short rule parameters (STACK speeds/tolerance, L3TRAS word/time,
-INFOCARDS generation counts); a lone short field such as IMPOSTOR's player limit
+Use two columns for short rule parameters (STACK speeds/tolerance, L3TRAS word/time);
+a lone short field such as IMPOSTOR's player limit
 occupies one column. Long text, word editors and descriptions retain their full
 editing width; EMPAREJA2's difficulty slider stays wide and RULET4's existing
 label/count pair stays in two columns. Keep drafts and the single final

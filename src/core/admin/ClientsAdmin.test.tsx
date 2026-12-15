@@ -34,7 +34,7 @@ beforeEach(() => {
       joinedAt: null, name: 'Ana', phone: client.phone,
       awards: [
         {
-          id: 'award_kivly', name: 'Membresía', imageUrl: 'https://example.com/prize.png', source: 'kivly', condition: null,
+          id: 'award_kivly', name: 'Membresía', modelId: 'vale_descuento', imageUrl: 'https://example.com/prize.png', source: 'kivly', condition: null,
           awardedAt: null, awardState: 'confirmed', kivlyAssignmentState: 'confirmed',
           emailState: 'accepted', deliveryChannel: 'wallet', collected: false, collectedAt: null,
         },
@@ -67,7 +67,7 @@ it('shows verified contact details and keeps prize, Kivly, email and collection 
   expect(within(historyPanel).queryByText(client.phone)).not.toBeInTheDocument()
   expect(within(historyPanel).queryByText(client.name)).not.toBeInTheDocument()
   expect(within(historyPanel).queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument()
-  expect(historyPanel.querySelector('img[src="https://example.com/prize.png"]')).toBeInTheDocument()
+  expect(historyPanel.querySelector('img[src="/prizes/previews/vale_descuento.png"]')).toBeInTheDocument()
   expect(historyPanel.querySelector('img.h-8')).toBeInTheDocument()
   expect(kivlyStatus.closest('tr')).not.toHaveTextContent('Recogido')
   expect(screen.getAllByText('Premio ganado')).toHaveLength(2)

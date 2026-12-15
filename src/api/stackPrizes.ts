@@ -1,4 +1,5 @@
 import { api } from './api'
+import type { PrizeModelId } from '../core/prizeModels'
 
 export type StackPrizeCondition = 'completed' | 'top_finish' | 'top_final' | 'raffle' | 'score'
 export type StackAutoCloseDuration = { hours: number; minutes: number }
@@ -9,6 +10,7 @@ export type StackPrizeItem = {
   source: 'stand' | 'kivly'
   name: string
   sharedPrizeId?: string
+  modelId?: PrizeModelId | null
   imageKey?: string | null
   imageUrl?: string | null
   limit?: number | null
@@ -34,7 +36,7 @@ export type StackPrizePromotion = {
   scoreMaxValue?: number
   requireInstagramFollow?: boolean
   names: string[]
-  prizes?: { id: string; name: string; imageUrl?: string | null }[]
+  prizes?: { id: string; name: string; modelId?: PrizeModelId | null; imageUrl?: string | null }[]
 }
 export type StackPrizeProgram = {
   version: 3
@@ -47,6 +49,7 @@ export type StackAward = {
   id: string
   source: 'stand' | 'kivly'
   name: string
+  modelId?: PrizeModelId | null
   imageUrl?: string | null
   condition: StackPrizeCondition
   state: 'available' | 'delivered' | 'queued' | 'sending' | 'confirmed' | 'reconciliation_required' | 'connection_required'

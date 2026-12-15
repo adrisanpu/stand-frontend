@@ -17,6 +17,8 @@ export const catalogEnglish: Record<string, string> = {
   'Encuentra a tu pareja asignada.': 'Find your assigned partner.',
   'Juego de precisión temporal.': 'A game of timing precision.',
   'Forma la palabra objetivo con las letras de los códigos.': 'Form the target word using the letters in the codes.',
+  'Reúne los cromos de otros asistentes y completa la palabra en el álbum.': 'Collect cards from other attendees and complete the word in the album.',
+  'Cada participante recibe una letra en el reverso de un cromo de fútbol con su código de 4 dígitos. Reunid los códigos del grupo en un móvil para pegar cada cromo en el álbum y validar la palabra objetivo todos juntos, sin límite de tiempo.': 'Each participant receives a letter on the back of a football card with their 4-digit code. Gather the group codes on one phone to add each card to the album and validate the target word together, with no time limit.',
   'Encuentra personas con gustos afines.': 'Meet people with similar interests.',
   'Adivina quién no conoce la palabra.': 'Guess who does not know the word.',
   'Rojo, amarillo o verde. Tú decides...': 'Red, yellow or green. You decide...',

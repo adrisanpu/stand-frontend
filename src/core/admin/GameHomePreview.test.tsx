@@ -53,7 +53,7 @@ it('uses the selected portrait draft and does not populate an intentionally empt
 })
 it.each([
   ['T1MER', '00:00.0'], ['STACK', 'Bloques:'], ['RULETA', 'RULETA'],
-  ['EMPAREJA2', 'Tu misión: encuentra a Luna'], ['IMPOSTOR', 'Tu palabra'],
+  ['EMPAREJA2', 'Tu misión: encuentra a Luna'], ['IMPOSTOR', 'Expediente cerrado'],
 ])('shows a safe mobile representation for %s without sessions or actions', (gameType, text) => {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)

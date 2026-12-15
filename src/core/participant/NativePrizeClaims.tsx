@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { publicApi, type NativePrizeAward, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import { inventoryReasonText } from '../inventoryReason'
+import { PrizeImage } from '../widgets/PrizePresentation'
 import QRCode from '../widgets/QRCode'
 import { useParticipantLanguage } from './participantLanguage'
 import PrizeEmailNotice from './PrizeEmailNotice'
@@ -42,7 +43,7 @@ export default function NativePrizeClaims({ gameId, playerToken, initialAwards, 
       {[...new Set(unavailable.map(item => inventoryReasonText(item.reason, language)))].join(' ')}
     </p>}
     {awards.map(award => <article key={award.id} className="flex flex-col items-center gap-2 rounded-xl border border-current/20 p-3 text-center">
-      {award.imageUrl && <img src={award.imageUrl} alt="" className="h-16 w-16 object-contain" />}
+      <PrizeImage prize={award} animated className="h-32 w-32" />
       <h3 className="w-full font-semibold break-words">{award.name}</h3>
       {award.state === 'available' && emailOnly
         ? <PrizeEmailNotice />

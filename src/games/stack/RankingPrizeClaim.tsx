@@ -132,7 +132,7 @@ export function StackResultPrizes({
         <div className="flex w-full items-center justify-center gap-4 rounded-xl border border-white/10 bg-black/25 p-3">
           {rankingPrize && (
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
-              <PrizeImage prize={rankingPrize} className="h-20 w-full object-contain" />
+              <PrizeImage prize={rankingPrize} animated className="h-24 w-24" />
               <p className="w-full text-sm font-semibold break-words [overflow-wrap:anywhere]">{rankingPrize.name}</p>
             </div>
           )}
@@ -250,7 +250,7 @@ export default function RankingPrizeClaim({ gameId, playerToken, prizeCatalog, c
               <div className="flex w-full max-w-sm shrink-0 items-center justify-center gap-4">
                 {rankingPrize && (
                   <div className="flex w-[clamp(100px,18vh,180px)] max-w-[calc(50%-0.5rem)] min-w-0 flex-col items-center gap-2 text-center">
-                    <PrizeImage prize={rankingPrize} className="h-[clamp(48px,12vh,112px)] w-full object-contain" />
+                    <PrizeImage prize={rankingPrize} animated className="h-[clamp(64px,14vh,124px)] w-[clamp(64px,14vh,124px)]" />
                     <p className="w-full font-semibold break-words [overflow-wrap:anywhere]">{rankingPrize.name}</p>
                   </div>
                 )}

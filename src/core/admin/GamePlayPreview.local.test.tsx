@@ -15,6 +15,8 @@ const scenes = vi.hoisted(() => ({ dispose: vi.fn(), fail: false }))
 const basketScenes = vi.hoisted(() => ({ dispose: vi.fn() }))
 const ruletaScenes = vi.hoisted(() => ({ dispose: vi.fn(), complete: null as null | (() => void) }))
 const empareja2Scenes = vi.hoisted(() => ({ dispose: vi.fn() }))
+const letrasScenes = vi.hoisted(() => ({ dispose: vi.fn() }))
+const impostorScenes = vi.hoisted(() => ({ dispose: vi.fn() }))
 vi.mock('../../games/stack/stackScene', async () => {
   const { StackEngine: Engine } = await import('../../games/stack/stackLogic')
   return {
@@ -68,6 +70,28 @@ vi.mock('../../games/empareja2/empareja2Scene', () => ({
     }
   },
 }))
+vi.mock('../../games/letras/letrasScene', () => ({
+  createLetrasScene: (options: {
+    onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+  }) => {
+    options.onStatus?.('ready')
+    return {
+      updateState: vi.fn(),
+      dispose: letrasScenes.dispose,
+    }
+  },
+}))
+vi.mock('../../games/impostor/impostorScene', () => ({
+  createImpostorScene: (options: {
+    onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+  }) => {
+    options.onStatus?.('ready')
+    return {
+      updateState: vi.fn(),
+      dispose: impostorScenes.dispose,
+    }
+  },
+}))
 
 describe('isolated playable previews', () => {
   beforeEach(() => {
@@ -118,7 +142,7 @@ describe('isolated playable previews', () => {
     expect(phone).not.toContainElement(reset)
 
     // Legacy non-overlay games keep the card shell with event banner and logo
-    rerender(<GamePlayPreview gameType="L3TRAS" settings={{ objectiveWord: 'STAND', validationTimeLimitSeconds: 15 }} frame={{
+    rerender(<GamePlayPreview gameType="SEMAFORO" settings={{}} frame={{
       appearance: { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } },
       logoUrl: '/event-logo.png', bannerUrl: '/event-banner.png',
     }} />)
@@ -202,16 +226,15 @@ describe('isolated playable previews', () => {
     expect(screen.getByLabelText('Código de tu pareja')).toHaveValue('')
   })
 
-  it('collects repeated letters from different local players in the real L3TRAS presentation; resets', async () => {
-    render(<GamePlayPreview gameType="L3TRAS" settings={{ objectiveWord: 'AA', validationTimeLimitSeconds: 15 }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Añadir letra' }))
+  it('collects repeated letters from different local players in the real LETRAS stage; resets', async () => {
+    render(<GamePlayPreview gameType="LETRAS" settings={{ objectiveWord: 'AA' }} />)
+    fireEvent.click(screen.getByRole('button', { name: /Tú: A · 1001/ }))
     await act(async () => {})
-    fireEvent.change(screen.getByLabelText('Código de participante'), { target: { value: '1001' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Añadir letra' }))
+    fireEvent.click(screen.getByRole('button', { name: /J2: A · 1002/ }))
     await act(async () => {})
-    expect(screen.getByText('¡Palabra completada!')).toBeInTheDocument()
+    expect(screen.getByText(/Palabra completada/)).toBeInTheDocument()
     reset()
-    expect(screen.getByRole('button', { name: 'Añadir letra' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Código de cromo/i)).toBeInTheDocument()
   })
 
   it('plays the SEMAFORO partner quiz for both local participants and resets', () => {
@@ -287,37 +310,34 @@ describe('isolated playable previews', () => {
     expect(screen.getByLabelText('Código de tu pareja')).toBeInTheDocument()
   })
 
-  it('navigates the configured INFOCARDS with the real presentation without writing progress', () => {
-    render(<GamePlayPreview gameType="INFOCARDS" settings={{ cards: [
-      { id: 'a', title: 'Primera', body: 'Contenido uno' }, { id: 'b', title: 'Segunda', body: 'Contenido dos' },
-    ] }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
-    expect(screen.getByRole('heading', { name: 'Segunda' })).toBeInTheDocument()
-    reset()
-    expect(screen.getByRole('heading', { name: 'Primera' })).toBeInTheDocument()
-  })
-
-  it('plays an IMPOSTOR local round with the configured word/player count, votes and resets', () => {
+  it('plays an IMPOSTOR local round with the configured word/player count, dossier privacy, votes, next round and resets', () => {
     render(<GamePlayPreview gameType="IMPOSTOR" settings={{ words: ['Conferencia'], maxPlayers: 3 }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Empezar ronda' }))
+    expect(screen.queryByText('Conferencia')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir expediente' }))
     expect(screen.getByText('Conferencia')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar expediente' }))
+    expect(screen.queryByText('Conferencia')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'He dicho mi palabra' }))
     fireEvent.click(screen.getByRole('button', { name: 'Simular siguiente jugador' }))
     fireEvent.click(screen.getByRole('button', { name: 'Simular siguiente jugador' }))
     fireEvent.click(screen.getByRole('button', { name: 'Señalar al impostor' }))
-    expect(screen.getByText('Ganan los jugadores')).toBeInTheDocument()
+    expect(screen.getAllByText('Ganan los jugadores').length).toBeGreaterThanOrEqual(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente ronda' }))
+    expect(screen.queryByText('Ganan los jugadores')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abrir expediente' })).toBeInTheDocument()
     reset()
     expect(screen.getByRole('button', { name: 'Empezar ronda' })).toBeInTheDocument()
   })
 
   it('restarts on unsaved rule changes and rejects invalid rules without silently using defaults', () => {
-    const view = render(<GamePlayPreview gameType="L3TRAS" settings={{ objectiveWord: 'ABC' }} />)
-    view.rerender(<GamePlayPreview gameType="L3TRAS" settings={{ objectiveWord: 'XYZ' }} />)
+    const view = render(<GamePlayPreview gameType="LETRAS" settings={{ objectiveWord: 'ABC' }} />)
+    view.rerender(<GamePlayPreview gameType="LETRAS" settings={{ objectiveWord: 'XYZ' }} />)
     expect(screen.getByText(/La configuración ha cambiado/)).toBeInTheDocument()
-    expect(screen.getByText('XYZ')).toBeInTheDocument()
-    view.rerender(<GamePlayPreview gameType="L3TRAS" settings={{ objectiveWord: '' }} />)
+    expect(view.container.querySelector('[data-letras-word="XYZ"]')).not.toBeNull()
+    view.rerender(<GamePlayPreview gameType="LETRAS" settings={{ objectiveWord: '' }} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Revisa la palabra')
-    expect(screen.queryByRole('button', { name: 'Añadir letra' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Código de cromo/i)).not.toBeInTheDocument()
   })
 
   it('shows WebGL errors and keeps CUPIDO unavailable', () => {
@@ -345,8 +365,8 @@ describe('isolated playable previews', () => {
   })
 
   it.each([
-    ['STACK', {}], ['RULETA', { panels: [] }], ['L3TRAS', { objectiveWord: 'A', validationTimeLimitSeconds: 0 }],
-    ['IMPOSTOR', { maxPlayers: 2, words: [] }], ['EMPAREJA2', { numPairs: -1 }], ['INFOCARDS', { cards: [] }],
+    ['STACK', {}], ['RULETA', { panels: [] }], ['LETRAS', { objectiveWord: '' }],
+    ['IMPOSTOR', { maxPlayers: 2, words: [] }], ['EMPAREJA2', { numPairs: -1 }],
   ])('rejects invalid %s mechanics', (type, settings) => {
     expect(previewConfigurationError(type as string, settings as Record<string, unknown>)).toBeTruthy()
   })

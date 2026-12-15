@@ -93,14 +93,18 @@ function StaticGamePlayPreview({ gameType }: { gameType: string }) {
         <p className="text-sm text-white/85">{t('Recorre la costa de Barcelona esquivando tráfico y obras con el volante.', 'Cruise the Barcelona coast dodging traffic and roadworks with the steering wheel.')}</p>
         <button type="button" disabled className={actionClass}>{t('EMPEZAR', 'START')}</button>
       </div>
-    case 'L3TRAS':
-      return <div className="space-y-5 text-center">
-        <h2 className="text-xl font-bold">L3TRAS</h2>
-        <p>{t('Tu letra', 'Your letter')}: <strong className="text-3xl text-primary">S</strong></p>
-        <p className="text-3xl tracking-widest text-accent">S T — — —</p>
-        <p className="font-digital text-3xl">01:45</p>
-        <p className="text-sm text-textSub">{t('Reúne los códigos de tu grupo en este móvil.', 'Collect your group’s codes on this phone.')}</p>
-        <button disabled className={actionClass}>{t('Añadir letra', 'Add letter')}</button>
+    case 'LETRAS':
+      return <div
+        className="relative flex min-h-[380px] flex-col items-center justify-between overflow-hidden rounded-2xl bg-[#1E140E] bg-cover bg-center p-6 text-center text-white"
+        style={{ backgroundImage: 'linear-gradient(180deg, rgba(30,20,14,0.34), rgba(20,13,9,0.78)), url("/games/letras/letras-backdrop.webp")' }}
+      >
+        <h2 className="text-xl font-bold tracking-wider">LETRAS</h2>
+        <div className="space-y-2">
+          <p className="text-sm text-white/90">{t('Tu cromo', 'Your sticker')}: <strong className="text-3xl text-amber-300">S</strong> · <span className="font-mono">1000</span></p>
+          <p className="text-2xl font-bold tracking-[0.25em] text-amber-100">S T _ _ _</p>
+        </div>
+        <p className="text-sm text-white/85">{t('Reúne los códigos de tu grupo para completar el álbum.', 'Collect your group’s codes to complete the sticker album.')}</p>
+        <button type="button" disabled className={actionClass}>{t('Pegar cromo', 'Stick sticker')}</button>
       </div>
     case 'SEMAFORO':
     case 'CUPIDO':
@@ -111,15 +115,6 @@ function StaticGamePlayPreview({ gameType }: { gameType: string }) {
         <div className="rounded-xl border border-primary/30 p-4">{t('Código de tu pareja', 'Your partner’s code')}: 5678</div>
         <button disabled className={actionClass}>{t('Validar pareja', 'Validate pair')}</button>
         {gameType.toUpperCase() === 'SEMAFORO' && <p className="text-sm text-textSub">{t('Quiz cruzado por turnos en un móvil: 5 segundos por pregunta, máximo 3 fallos.', 'Take turns on one phone: 5 seconds per question, up to 3 mistakes.')}</p>}
-      </div>
-    case 'INFOCARDS':
-      return <div className="space-y-5">
-        <article className="space-y-3 rounded-xl border border-primary/30 p-6">
-          <h2 className="text-xl font-bold">{t('Bienvenido al evento', 'Welcome to the event')}</h2>
-          <p className="text-textSub">{t('Desliza las tarjetas para descubrir las actividades.', 'Swipe the cards to discover the activities.')}</p>
-        </article>
-        <p className="text-center text-sm">1 / 3</p>
-        <button disabled className={actionClass}>{t('Siguiente', 'Next')}</button>
       </div>
     case 'T1MER':
       return <div
@@ -186,14 +181,21 @@ function StaticGamePlayPreview({ gameType }: { gameType: string }) {
         <button type="button" disabled className={actionClass}>{t('Validar pareja', 'Validate pair')}</button>
       </div>
     case 'IMPOSTOR':
-      return <div className="space-y-6 text-center">
-        <p className="text-sm text-textSub">{t('Tu código', 'Your code')}</p>
-        <p className="text-4xl font-bold tracking-widest text-primary">1234</p>
-        <div className="rounded-xl border border-accent/30 bg-accent/10 p-6">
-          <p className="text-sm text-textSub">{t('Tu palabra', 'Your word')}</p>
-          <p className="mt-3 text-2xl font-bold text-accent">{t('Playa', 'Beach')}</p>
+      return <div
+        className="relative flex min-h-[380px] flex-col items-center justify-between overflow-hidden rounded-2xl bg-[#12151a] bg-cover bg-center p-6 text-center text-[#f4efe6]"
+        style={{ backgroundImage: 'linear-gradient(180deg, rgba(16,19,24,0.42), rgba(12,14,18,0.78)), url("/games/impostor/impostor-backdrop.webp")' }}
+      >
+        <div className="space-y-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#d9d0c1]">IMPOSTOR</p>
+          <p className="text-xs text-[#cfc5b3]">{t('Tu código', 'Your code')}: <strong className="font-mono tracking-widest text-[#f4efe6]">1234</strong></p>
         </div>
-        <p className="text-sm text-textSub">{t('No enseñes tu pantalla a los demás jugadores.', 'Do not show your screen to other players.')}</p>
+        <div className="my-4 w-full max-w-[230px] rounded-xl border border-[#cfc4b0]/40 bg-[#22252b]/90 px-5 py-6 shadow-2xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d9d0c1]">{t('Expediente cerrado', 'Closed dossier')}</p>
+          <p className="mt-2 text-xs text-[#cfc5b3]">{t('Toca para consultar tu palabra o rol en privado.', 'Tap to check your word or role in private.')}</p>
+        </div>
+        <button type="button" disabled className="w-full rounded-full bg-[#f4eee2] py-3 font-bold text-[#16191e] disabled:opacity-100">
+          {t('Abrir expediente', 'Open dossier')}
+        </button>
       </div>
     default:
       return <div className="space-y-4 text-center">

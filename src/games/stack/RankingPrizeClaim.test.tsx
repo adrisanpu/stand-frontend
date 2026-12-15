@@ -13,7 +13,7 @@ const response: PlayerResponse = {
   ok: true, gameId: 'GAME1', gameType: 'STACK', playerToken: 'session',
   assignment: { gameType: 'STACK', playerId: 1, displayName: 'Winner', attempt: null, score: 7, rank: 1 },
   prizes: [{ kind: 'ranking', token: 'signed-prize-token', delivered: false }],
-  prizeCatalog: { ranking: { name: 'Consola', limit: 3, topX: 3, imageUrl: '/prize.png' } },
+  prizeCatalog: { ranking: { name: 'Consola', limit: 3, topX: 3, modelId: 'entrada' } },
 }
 
 beforeEach(() => {
@@ -26,7 +26,7 @@ it('shows the server-issued ranking claim and generates its QR locally', async (
   render(<RankingPrizeClaim gameId="GAME1" playerToken="session" />)
   const qr = await screen.findByRole('img', { name: 'QR Premio del ranking' })
   expect(qr).toHaveAttribute('src', expect.stringContaining('data:image/gif;base64,'))
-  expect(screen.getByRole('img', { name: 'Consola' })).toHaveAttribute('src', '/prize.png')
+  expect(screen.getByRole('img', { name: 'Consola' })).toHaveAttribute('src', '/prizes/previews/entrada.png')
   expect(publicApi.getPlayer).toHaveBeenCalledWith('session', 'GAME1')
   expect(screen.queryByText(/Muestra este QR/)).not.toBeInTheDocument()
 })

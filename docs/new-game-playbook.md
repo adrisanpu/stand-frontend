@@ -34,7 +34,6 @@ Before writing code, pick the closest existing game and copy its structure:
 
 - Similar validation flow: start from `empareja2` or `cupido`
 - Similar timer/interaction flow: start from `t1mer`
-- Similar content cards/list flow: start from `infocards`
 
 If you cannot name an existing game to copy from, stop and review current game folders first.
 

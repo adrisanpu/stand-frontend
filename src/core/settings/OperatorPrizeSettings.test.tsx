@@ -14,12 +14,12 @@ const definition: GameDefinition = {
   id: 'EMPAREJA2', name: 'EMPAREJA2', colors, showRanking: true,
 }
 const shared = [
-  { id: 'welcome', name: 'Mi premio', imageKey: 'prizes/owner/welcome.png', imageUrl: 'https://images/welcome.png' },
-  { id: 'podium', name: 'Podium', imageKey: null, imageUrl: null },
-  { id: 'surprise', name: 'Sorpresa', imageKey: null, imageUrl: null },
+  { id: 'welcome', name: 'Mi premio', modelId: 'chupito' as const, imageKey: 'prizes/owner/welcome.png', imageUrl: 'https://images/welcome.png' },
+  { id: 'podium', name: 'Podium', modelId: null, imageKey: null, imageUrl: null },
+  { id: 'surprise', name: 'Sorpresa', modelId: null, imageKey: null, imageUrl: null },
 ]
 const initialCatalog: PrizeCatalog = {
-  validation: { name: 'Mi premio', limit: 4, sharedPrizeId: 'welcome', imageKey: shared[0].imageKey, imageUrl: shared[0].imageUrl },
+  validation: { name: 'Mi premio', limit: 4, sharedPrizeId: 'welcome', modelId: 'chupito', imageKey: shared[0].imageKey, imageUrl: shared[0].imageUrl },
   ranking: { name: 'Podium', limit: null, topX: 3, sharedPrizeId: 'podium' },
   raffle: { name: 'Sorpresa', limit: 2, sharedPrizeId: 'surprise' },
 }
@@ -108,7 +108,7 @@ it('uses the master name and image as read-only details in an event assignment',
   await mount()
   expect(region().getByLabelText('Premio compartido')).toHaveValue('welcome')
   expect(screen.getByRole('region', { name: 'Validación / participación' }).querySelector('img'))
-    .toHaveAttribute('src', 'https://images/welcome.png')
+    .toHaveAttribute('src', '/prizes/previews/chupito.png')
   expect(region().queryByLabelText('Premio')).not.toBeInTheDocument()
   expect(screen.getByText('La condición top se edita en Configurar partida > Condiciones.')).toBeInTheDocument()
   expect(api.get).toHaveBeenCalledWith('/v1/prizes/catalog')
@@ -161,9 +161,8 @@ it('reports missing inventory data instead of silently showing invented stock', 
 it.each([
   ['EMPAREJA2', false, 'event', ['valide su participación', 'gane un sorteo']],
   ['T1MER', true, 'event', ['esté en el top del ranking', 'gane un sorteo']],
-  ['L3TRAS', false, 'free', ['valide su participación']],
+  ['LETRAS', false, 'free', ['valide su participación']],
   ['RULETA', false, 'event', ['gane un sorteo']],
-  ['INFOCARDS', false, 'event', ['gane un sorteo']],
   ['IMPOSTOR', false, 'event', ['gane un sorteo']],
 ] as const)('shows Stack-style native rules compatible with %s and %s on %s', async (id, showRanking, plan, conditions) => {
   await mount({ game: { ...definition, id, showRanking }, plan, editConditions: true })

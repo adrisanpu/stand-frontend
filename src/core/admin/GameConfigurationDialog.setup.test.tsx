@@ -113,6 +113,7 @@ it('unlocks valid panels in order without changing tabs and only then allows pla
   const { close } = mount(true)
   fireEvent.click(screen.getByRole('button', { name: 'Create test event' }))
   await screen.findByRole('tab', { name: 'Home' })
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
   expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('id'))).toEqual([
     'event-tab-appearance', 'event-tab-client', 'event-tab-form', 'event-tab-configuration',
     'event-tab-questionnaire', 'event-tab-conditions', 'event-tab-prizes',

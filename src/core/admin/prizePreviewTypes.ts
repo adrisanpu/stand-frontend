@@ -1,7 +1,10 @@
+import type { PrizeModelId } from '../prizeModels'
+
 export type PreviewPrize = {
   id: string
   source: 'stand' | 'kivly'
   name: string
+  modelId?: PrizeModelId | null
   imageUrl?: string | null
 }
 

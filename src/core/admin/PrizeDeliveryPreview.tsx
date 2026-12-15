@@ -1,7 +1,9 @@
 import { useEffect, useId, useState } from 'react'
 import { fetchUserMedia, resolveUserSelectedLogoUrl } from '../../api/userMedia'
+import { prizeModelPreviewUrl, resolvePrizeModelId } from '../prizeModels'
 import ParticipantPhonePreview, { type ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
 import PrizeEmailNotice from '../participant/PrizeEmailNotice'
+import { PrizeImage } from '../widgets/PrizePresentation'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import type { PrizeNotification } from './PrizeNotificationSettings'
 import type { PrizePreviewState, PreviewPrize } from './prizePreviewTypes'
@@ -14,6 +16,7 @@ function ExampleQr() {
 }
 
 function EmailPreview({ prize, logoUrl }: { prize: PreviewPrize; logoUrl?: string | null }) {
+  const modelId = resolvePrizeModelId(prize.modelId)
   return <div style={{ background: '#f4f1ed', color: '#171717', fontFamily: 'Arial, Helvetica, sans-serif', padding: '24px 12px' }}>
     <div style={{ maxWidth: 440, margin: 'auto', background: '#fff', border: '1px solid #e8e3dd', borderRadius: 16, textAlign: 'center' }}>
       <div style={{ padding: '28px 24px' }}>
@@ -22,7 +25,7 @@ function EmailPreview({ prize, logoUrl }: { prize: PreviewPrize; logoUrl?: strin
         <p style={{ fontSize: 14, margin: '0 0 20px' }}>Hola, [nombre].</p>
         <div style={{ background: '#f7f3ed', padding: '22px 14px', borderRadius: 12 }}>
           <p style={{ fontSize: 11, letterSpacing: 2, color: '#666', margin: '0 0 10px' }}>TU PREMIO</p>
-          {prize.imageUrl && <img src={prize.imageUrl} alt="" style={{ display: 'block', width: 180, maxWidth: '100%', margin: '0 auto 14px' }} />}
+          {modelId && <img src={prizeModelPreviewUrl(modelId)} alt="" style={{ display: 'block', width: 180, maxWidth: '100%', margin: '0 auto 14px' }} />}
           <p style={{ fontSize: 24, fontWeight: 'bold', margin: 0 }}>{prize.name}</p>
         </div>
         <p style={{ fontSize: 14, lineHeight: 1.6, margin: '18px 0 0' }}>Muestra este QR al personal del evento para recoger tu premio.</p>
@@ -123,7 +126,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
                   <article className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center ${
                     ['STACK', 'BASKET', 'DRIVE'].includes(gameType) ? 'border-white/10 bg-black/20' : 'border-current/20'
                   }`}>
-                    {prize.imageUrl && <img src={prize.imageUrl} alt="" className="h-16 w-16 object-contain" />}
+                    <PrizeImage prize={prize} animated className="h-28 w-28" />
                     <h3 className="w-full break-words font-semibold">{prize.name}</h3>
                     {channels.play ? <ExampleQr /> : <PrizeEmailNotice />}
                   </article>

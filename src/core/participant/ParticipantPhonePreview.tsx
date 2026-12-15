@@ -72,7 +72,7 @@ function PhoneShell({
   const { language, t } = useParticipantLanguage()
   const game = getGameById(gameType)
   const registeredModule = getGameModule(gameType)
-  const logo = logoUrl || game?.assets?.logo
+  const logo = gameType === 'IMPOSTOR' ? undefined : logoUrl || game?.assets?.logo
   const showLogo = !!logo && !(screen === 'form' && (logoUrl || bannerUrl))
 
   if (registeredModule) {
@@ -98,7 +98,7 @@ function PhoneShell({
           textMain: palette.variables['--color-text-main'] ?? '#f8fafc',
           textSub: palette.variables['--color-text-sub'] ?? '#cbd5e1',
           mode: palette.dark ? 'dark' : 'light',
-          clientLogoUrl: logoUrl ?? null,
+          clientLogoUrl: gameType === 'IMPOSTOR' ? null : (logoUrl ?? null),
           gameName: game?.name ?? gameType,
         }}
         player={null}
@@ -109,6 +109,11 @@ function PhoneShell({
               catalogStatus: 'ready',
               hostHandlesWebglBlocker: false,
             }
+          : gameType === 'IMPOSTOR'
+          ? {
+              roundState: null,
+              hostHandlesWebglBlocker: false,
+            }
           : {}}
         result={null}
         prizeOutcome={screen === 'play' ? 'won' : 'pending'}
@@ -116,7 +121,7 @@ function PhoneShell({
         prizePromo={<ParticipantPrizePromo catalog={prizeCatalog} stickers />}
         overlayContent={
           <>
-            {screen === 'play' && bannerUrl && <img src={bannerUrl} alt="" className="max-h-44 w-full rounded-xl object-cover" />}
+            {screen === 'play' && gameType !== 'IMPOSTOR' && bannerUrl && <img src={bannerUrl} alt="" className="max-h-44 w-full rounded-xl object-cover" />}
             {showLogo && <img src={logo} alt={logoUrl ? t('Logo del cliente') : game?.name}
               className="play-logo mx-auto w-auto max-w-full object-contain" />}
             {children}

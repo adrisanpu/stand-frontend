@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import type { SharedPrize } from '../../api/sharedPrizeCatalog'
 import type { PrizeInventory } from '../../api/prizeInventory'
+import { prizeModelPreviewUrl, resolvePrizeModelId, type PrizeModelId } from '../prizeModels'
 import type { PrizeSlot } from '../prizes'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import IconButton from '../ui/IconButton'
@@ -10,6 +11,7 @@ export type NativePrizeDraft = {
   name: string
   limit: string
   topX: string
+  modelId: PrizeModelId | null
   imageKey: string | null
   imageUrl: string | null
   sharedPrizeId: string
@@ -18,7 +20,7 @@ export type NativePrizeDraft = {
 const field = 'h-9 min-w-0 rounded-md border border-current/20 bg-surface px-2 text-sm text-textMain'
 const slotOrder: PrizeSlot[] = ['validation', 'ranking', 'raffle']
 const emptyPrize = (): NativePrizeDraft => ({
-  name: '', limit: '', topX: '3', imageKey: null, imageUrl: null, sharedPrizeId: '',
+  name: '', limit: '', topX: '3', modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '',
 })
 
 export default function NativePrizeRuleEditor({ slots, drafts, available, inventory, onChange, onMove, errors, onValidityChange, onRulesChange, headerAside }: {
@@ -125,12 +127,15 @@ export default function NativePrizeRuleEditor({ slots, drafts, available, invent
                   <tbody><tr className="border-t border-current/10">
                     <td className="p-2">
                       <div className="flex items-center gap-2">
-                        {draft.imageUrl && <img src={draft.imageUrl} alt="" className="h-9 w-9 shrink-0 rounded-md object-contain" />}
+                        {resolvePrizeModelId(draft.modelId) && (
+                          <img src={prizeModelPreviewUrl(resolvePrizeModelId(draft.modelId)!)} alt="" className="h-9 w-9 shrink-0 rounded-md object-contain" />
+                        )}
                         <select aria-label={`${t('Premio de la regla', 'Rule prize')} ${index + 1}`}
                           className={`${field} w-full min-w-[10rem]`} value={draft.sharedPrizeId || (draft.name ? 'legacy' : '')}
                           onChange={event => {
                             const prize = available.find(item => item.id === event.target.value)
                             onChange(slot, { sharedPrizeId: prize?.id ?? '', name: prize?.name ?? '',
+                              modelId: prize?.modelId ?? null,
                               imageKey: prize?.imageKey ?? null, imageUrl: prize?.imageUrl ?? null })
                           }}>
                           <option value="">{t('Sin premio asignado', 'No prize assigned')}</option>

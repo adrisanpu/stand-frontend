@@ -4,10 +4,9 @@ import { api } from '../api/api'
 import T1merGameConfig from './t1mer/GameConfig'
 import StackGameConfig from './stack/GameConfig'
 import RuletaGameConfig from './ruleta/GameConfig'
-import L3trasGameConfig from './l3tras/GameConfig'
+import LetrasGameConfig from './letras/GameConfig'
 import Empareja2GameConfig from './empareja2/GameConfig'
 import ImpostorGameConfig from './impostor/GameConfig'
-import InfocardsGameConfig from './infocards/GameConfig'
 import { DEFAULT_STACK_CONFIG } from './stack/stackLogic'
 import { DEFAULT_RULETA_CONFIG } from './ruleta/ruletaLogic'
 
@@ -52,17 +51,16 @@ describe('mechanics drafts are distinct from save notifications', () => {
     })
   })
 
-  it('emits L3TRAS word/time drafts without silently replacing invalid values', () => {
-    render(<L3trasGameConfig {...props} settings={{ objectiveWord: 'UNO', validationTimeLimitSeconds: 30 }} />)
-    expect(onDraftChange).toHaveBeenLastCalledWith({ objectiveWord: 'UNO', validationTimeLimitSeconds: 30 })
+  it('emits LETRAS word/color drafts without silently replacing invalid values', () => {
+    render(<LetrasGameConfig {...props} settings={{ objectiveWord: 'UNO', primaryColor: '#1B7F5C', accentColor: '#D4A037' }} />)
+    expect(onDraftChange).toHaveBeenLastCalledWith({ objectiveWord: 'UNO', primaryColor: '#1B7F5C', accentColor: '#D4A037' })
     fireEvent.change(screen.getByLabelText('Palabra objetivo'), { target: { value: '' } })
-    fireEvent.change(screen.getByLabelText('Tiempo para completar la palabra (segundos)'), { target: { value: '0' } })
-    expect(onDraftChange).toHaveBeenLastCalledWith({ objectiveWord: '', validationTimeLimitSeconds: 0 })
+    expect(onDraftChange).toHaveBeenLastCalledWith({ objectiveWord: '', primaryColor: '#1B7F5C', accentColor: '#D4A037' })
   })
 
-  it('preserves the existing L3TRAS empty-word save validation', () => {
+  it('preserves the existing LETRAS empty-word save validation', () => {
     const registerSave = vi.fn()
-    render(<L3trasGameConfig {...props} settings={{ objectiveWord: '' }} registerSave={registerSave} />)
+    render(<LetrasGameConfig {...props} settings={{ objectiveWord: '' }} registerSave={registerSave} />)
     expect(registerSave.mock.lastCall?.[0].validate()).toBe('La palabra objetivo no puede estar vacía')
   })
 
@@ -95,23 +93,9 @@ describe('mechanics drafts are distinct from save notifications', () => {
     expect(onDraftChange).toHaveBeenLastCalledWith({ words: [], maxPlayers: 4 })
   })
 
-  it('emits loaded INFOCARDS content and unsaved edits from the existing read-only load', async () => {
-    vi.mocked(api.get).mockResolvedValue({ ok: true, gameId: 'DEMO', cards: [{ id: 'a', title: 'Inicial', body: 'Texto' }] })
-    render(<InfocardsGameConfig {...props} settings={{}} />)
-    expect(onDraftChange).toHaveBeenCalledWith(null)
-    await screen.findByDisplayValue('Inicial')
-    expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({
-      cards: [expect.objectContaining({ id: 'a', title: 'Inicial', body: 'Texto' })],
-    }))
-    fireEvent.change(screen.getByDisplayValue('Inicial'), { target: { value: 'Sin guardar' } })
-    expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({
-      cards: [expect.objectContaining({ title: 'Sin guardar' })],
-    }))
-  })
-
   it('emits null during loading and does not publish fallback defaults after a failed load', async () => {
     vi.mocked(api.get).mockRejectedValue(new Error('Sin conexión'))
-    render(<L3trasGameConfig {...props} settingsLoaded={false} settings={{}} />)
+    render(<LetrasGameConfig {...props} settingsLoaded={false} settings={{}} />)
     expect(onDraftChange).toHaveBeenLastCalledWith(null)
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Sin conexión'))
     expect(onDraftChange).toHaveBeenCalledTimes(1)

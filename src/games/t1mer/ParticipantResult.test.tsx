@@ -8,9 +8,9 @@ afterEach(() => { cleanup(); sessionStorage.clear() })
 describe('T1MER shared result presentation', () => {
   it('advertises the ranking prize without claiming that an unranked player has won', () => {
     render(<T1merParticipantResult gameId="GAME1" time={10.125} rank={null} prizeCatalog={{
-      ranking: { name: 'Auriculares', limit: 10, topX: 3, imageUrl: '/headphones.png' },
+      ranking: { name: 'Auriculares', limit: 10, topX: 3, modelId: 'camiseta' },
     }} />)
-    expect(screen.getByRole('img', { name: 'Auriculares' })).toHaveAttribute('src', '/headphones.png')
+    expect(screen.getByRole('img', { name: 'Auriculares' })).toHaveAttribute('src', '/prizes/previews/camiseta.png')
     expect(screen.getByText('Premio del ranking · Top 3')).toBeInTheDocument()
     expect(screen.queryByText(/Has ganado/)).not.toBeInTheDocument()
   })

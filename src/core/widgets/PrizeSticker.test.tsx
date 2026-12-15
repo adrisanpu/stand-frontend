@@ -7,10 +7,10 @@ import { prizeText } from '../../test/prizeText'
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals() })
 
 it.each([true, false])('shows large contained artwork in a theme-colored circle (compact=%s)', (compact) => {
-  render(<PrizeSticker prize={{ name: 'Copa', limit: 5, imageUrl: '/cup.png' }} label="Copa" current={2} max={5} compact={compact} />)
+  render(<PrizeSticker prize={{ name: 'Copa', limit: 5, modelId: 'cubata' }} label="Copa" current={2} max={5} compact={compact} />)
   const image = screen.getByRole('img', { name: 'Copa' })
   expect(image).toHaveClass('object-contain', 'h-full', 'w-full')
-  expect(image.parentElement).toHaveClass('rounded-full', 'bg-primary', 'h-full', 'aspect-square')
+  expect(screen.getByTestId('prize-sticker-art')).toHaveClass('rounded-full', 'bg-primary', 'h-full', 'aspect-square')
   expect(screen.getByText(prizeText('PREMIO: Copa'))).toHaveAttribute('title', 'Copa')
   expect(screen.getByText('2/5')).toHaveClass('tabular-nums', 'rounded-full')
   const sticker = screen.getByTestId('prize-sticker')
@@ -22,7 +22,7 @@ it.each([true, false])('shows large contained artwork in a theme-colored circle 
 })
 
 const items = [
-  { id: 'pizza', name: 'Pizza', limit: null, imageUrl: '/pizza.png', heading: '' },
+  { id: 'pizza', name: 'Pizza', limit: null, modelId: 'chupito' as const, heading: '' },
   { id: 'drink', name: 'Bebida', limit: null, heading: '' },
 ]
 it('slides prize content in one stable sticker and supports pause and manual next', () => {
@@ -31,11 +31,11 @@ it('slides prize content in one stable sticker and supports pause and manual nex
   const sticker = screen.getByTestId('prize-sticker')
   expect(screen.queryByText(/PREMIO/)).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Pausar premios' }).parentElement).toHaveClass('sr-only')
-  expect(screen.getByRole('img', { name: 'Pizza' })).toHaveAttribute('src', '/pizza.png')
+  expect(screen.getByRole('img', { name: 'Pizza' })).toHaveAttribute('src', '/prizes/previews/chupito.png')
   act(() => { vi.advanceTimersByTime(4000) })
   expect(screen.getByTestId('prize-sticker')).toBe(sticker)
   expect(screen.queryByRole('img')).not.toBeInTheDocument()
-  expect(screen.getByTestId('prize-sticker-art').querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.queryByTestId('prize-sticker-art')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Pausar premios' }))
   act(() => { vi.advanceTimersByTime(8000) })
   expect(screen.getByText('Bebida')).toBeInTheDocument()
@@ -76,9 +76,9 @@ it('hides unlimited counters and empty prizes, without synthesizing artwork', ()
   expect(container).toBeEmptyDOMElement()
 })
 
-it('supports image-only prizes and updates the language without translating the custom name', () => {
-  const { rerender } = render(<PrizeSticker prize={{ name: '', limit: 4, imageUrl: '/cup.png' }} current={1} max={4} />)
-  expect(screen.getByAltText('')).toHaveAttribute('src', '/cup.png')
+it('supports model-only prizes and updates the language without translating the custom name', () => {
+  const { rerender } = render(<PrizeSticker prize={{ name: '', limit: 4, modelId: 'cubata' }} current={1} max={4} />)
+  expect(screen.getByAltText('')).toHaveAttribute('src', '/prizes/previews/cubata.png')
   expect(screen.getByText('1/4')).toBeInTheDocument()
   rerender(
     <OperatorLanguageProvider>

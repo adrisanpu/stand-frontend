@@ -70,6 +70,12 @@ export type PublicRankingEntry = {
   rank: number
 }
 
+export type LetrasConfig = {
+  objectiveWord: string
+  primaryColor?: string
+  accentColor?: string
+}
+
 export type PublicGameResponse = {
   ok: boolean
   gameId: string
@@ -100,6 +106,7 @@ export type PublicGameResponse = {
   basketConfig?: BasketConfig
   driveConfig?: DriveConfig
   ruletaConfig?: RuletaSettings
+  letrasConfig?: LetrasConfig
   kivlyReward?: { name: string }
   stackStartSnapshot?: boolean
   stackFinishSupported?: boolean
@@ -246,15 +253,25 @@ export type ImpostorAssignment = T1merAssignment & {
   impostor?: ImpostorParticipantState
 }
 
-export type MobileGameType = 'L3TRAS' | 'SEMAFORO' | 'CUPIDO' | 'INFOCARDS'
-export type InfoCard = {
-  id: string
-  title: string
-  body: string
-  imageUrl?: string | null
-  videoUrl?: string | null
-  imagePositionX?: number
-  imagePositionY?: number
+export type MobileGameType = 'LETRAS' | 'SEMAFORO' | 'CUPIDO'
+export type MobilePlayState = {
+  revision: number
+  phase: 'idle' | 'collecting' | 'expired' | 'quiz' | 'finished'
+  word?: string
+  slots?: (string | null)[]
+  expiresAt?: number
+  serverNow?: number
+  strikes?: number
+  roundIndex?: number
+  lastCorrect?: boolean
+  result?: 'won' | 'lost'
+  participants?: string[]
+  turn?: {
+    guesser: string
+    target: string
+    ready: boolean
+    question?: { id: string; text: string; options: { title: string; payload: string }[] }
+  }
 }
 export type MobileAssignment = {
   gameType: MobileGameType
@@ -264,27 +281,9 @@ export type MobileAssignment = {
   validated: boolean
   letter?: string
   statusLabel?: string
-  cards?: InfoCard[]
-  play: {
-    revision: number
-    phase: 'idle' | 'collecting' | 'expired' | 'quiz' | 'finished'
-    word?: string
-    slots?: (string | null)[]
-    expiresAt?: number
-    serverNow?: number
-    strikes?: number
-    roundIndex?: number
-    lastCorrect?: boolean
-    result?: 'won' | 'lost'
-    participants?: string[]
-    turn?: {
-      guesser: string
-      target: string
-      ready: boolean
-      question?: { id: string; text: string; options: { title: string; payload: string }[] }
-    }
-  }
+  play: MobilePlayState
 }
+export type LetrasAssignment = MobileAssignment & { gameType: 'LETRAS' }
 export type MobileMove = {
   move: 'code' | 'reset' | 'pair' | 'ready' | 'answer'
   code?: string
@@ -292,7 +291,7 @@ export type MobileMove = {
 }
 export function isMobileAssignment(assignment: PlayerAssignment | null): assignment is MobileAssignment {
   return Boolean(assignment && 'gameType' in assignment
-    && ['L3TRAS', 'SEMAFORO', 'CUPIDO', 'INFOCARDS'].includes(assignment.gameType) && 'play' in assignment)
+    && ['LETRAS', 'SEMAFORO', 'CUPIDO'].includes(assignment.gameType) && 'play' in assignment)
 }
 
 export type PlayerAssignment = Empareja2Assignment | T1merAssignment | StackAssignment | BasketAssignment | DriveAssignment | ImpostorAssignment | RuletaAssignment | MobileAssignment
@@ -503,6 +502,7 @@ export type PrizeOutcome = 'pending' | 'won' | 'lost' | 'not_applicable'
 export type NativePrizeAward = {
   id: string
   name: string
+  modelId?: import('../core/prizeModels').PrizeModelId | null
   imageUrl?: string | null
   state: 'available' | 'delivered'
   token?: string | null

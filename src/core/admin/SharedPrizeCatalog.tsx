@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { fetchSharedPrizeCatalog, saveSharedPrizeCatalog, uploadSharedPrizeImage, type SharedPrize } from '../../api/sharedPrizeCatalog'
-import { validatePrizeImage } from '../../api/prizeMedia'
+import { fetchSharedPrizeCatalog, saveSharedPrizeCatalog, type SharedPrize } from '../../api/sharedPrizeCatalog'
+import PrizeModelPicker from '../widgets/PrizeModelPicker'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
-import { AdminIcon, AdminIconButton } from './AdminIcon'
+import { AdminIconButton } from './AdminIcon'
 
 const fieldClass = 'h-9 min-w-0 rounded-lg border border-current/20 bg-surface px-3 text-sm'
 
@@ -49,7 +49,7 @@ export default function SharedPrizeCatalog({ onSaved, children, disabled = false
   const edit = (prize?: SharedPrize) => {
     setError('')
     setMessage('')
-    setDraft(prize ? { ...prize } : { id: crypto.randomUUID(), name: '', imageKey: null, imageUrl: null })
+    setDraft(prize ? { ...prize } : { id: crypto.randomUUID(), name: '', modelId: null, imageKey: null, imageUrl: null })
   }
 
   const save = async () => {
@@ -132,40 +132,25 @@ export default function SharedPrizeCatalog({ onSaved, children, disabled = false
     </>
   }
 
-  const editor = draft && <form className="flex flex-wrap items-end gap-2 py-2"
+  const editor = draft && <form className="space-y-3 py-2"
     aria-label={t('Ficha del premio', 'Prize details')}
     onSubmit={event => { event.preventDefault(); void save() }}>
-    <label className="min-w-[12rem] flex-1">
-      <span className="sr-only">{t('Nombre del premio', 'Prize name')}</span>
-      <input autoFocus className={`w-full ${fieldClass}`} value={draft.name} maxLength={120}
-        placeholder={t('Nombre del premio', 'Prize name')} disabled={busy}
-        onChange={event => setDraft(value => value ? { ...value, name: event.target.value } : value)} />
-    </label>
-    {draft.imageUrl && <img src={draft.imageUrl} alt="" className="h-9 w-9 object-contain" />}
-    <label title={draft.imageUrl ? t('Cambiar imagen', 'Change image') : t('Añadir imagen PNG', 'Add PNG image')}
-      className={`relative inline-flex cursor-pointer items-center justify-center rounded-xl border border-current/20 p-2 ${busy ? 'opacity-50' : ''}`}>
-      <AdminIcon name="image" className="h-5 w-5" />
-      <input className="absolute inset-0 w-full cursor-pointer opacity-0" type="file" accept=".png,image/png"
-        aria-label={t('Imagen PNG', 'PNG image')} disabled={busy}
-        onChange={async event => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          if (!file) return
-          setBusy(true)
-          setError('')
-          try {
-            await validatePrizeImage(file)
-            const imageKey = await uploadSharedPrizeImage(file)
-            setDraft(value => value ? { ...value, imageKey, imageUrl: URL.createObjectURL(file) } : value)
-          } catch {
-            setError(t('La imagen debe ser un PNG válido de hasta 5 MB.', 'Image must be a valid PNG no larger than 5 MB.'))
-          } finally {
-            setBusy(false)
-          }
-        }} />
-    </label>
-    <AdminIconButton type="submit" icon="confirm" tone="primary" small label={t('Guardar', 'Save')} disabled={busy} />
-    <AdminIconButton icon="cancel" small label={t('Cancelar', 'Cancel')} disabled={busy} onClick={() => setDraft(null)} />
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="min-w-[12rem] flex-1">
+        <span className="sr-only">{t('Nombre del premio', 'Prize name')}</span>
+        <input autoFocus className={`w-full ${fieldClass}`} value={draft.name} maxLength={120}
+          placeholder={t('Nombre del premio', 'Prize name')} disabled={busy}
+          onChange={event => setDraft(value => value ? { ...value, name: event.target.value } : value)} />
+      </label>
+      <AdminIconButton type="submit" icon="confirm" tone="primary" small label={t('Guardar', 'Save')} disabled={busy} />
+      <AdminIconButton icon="cancel" small label={t('Cancelar', 'Cancel')} disabled={busy} onClick={() => setDraft(null)} />
+    </div>
+    <PrizeModelPicker
+      value={draft.modelId ?? null}
+      disabled={busy}
+      showPreview
+      onChange={modelId => setDraft(value => value ? { ...value, modelId } : value)}
+    />
   </form>
 
   return <section aria-label={t('Catálogo e inventario de premios', 'Prize catalog and inventory')} className="mt-6">

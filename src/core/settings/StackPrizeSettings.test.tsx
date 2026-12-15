@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { stackPrizeApi, type StackPrizeSettingsResponse } from '../../api/stackPrizes'
 import { kivlyApi } from '../../api/kivlyApi'
-import { uploadPrizeImage, validatePrizeImage } from '../../api/prizeMedia'
 import { fetchSharedPrizeCatalog } from '../../api/sharedPrizeCatalog'
 import StackPrizeSettings from './StackPrizeSettings'
 
@@ -220,7 +219,7 @@ it('creates a Kivly reward with minimal required details and refreshes the catal
     title: 'Tea', description: 'A cup of tea', rewardType: 'discount_fixed',
     value: 5, pointsRequired: 20,
   }))
-  expect(await screen.findByText('Premio creado en Kivly. Guarda para aplicar el límite por evento y la imagen.')).toBeInTheDocument()
+  expect(await screen.findByText('Premio creado en Kivly. Guarda para aplicar el límite por evento y el modelo 3D.')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Crear premio' })).not.toBeInTheDocument()
   await waitFor(() => expect(kivlyApi.listRewards).toHaveBeenCalledTimes(2))
   expect(stackPrizeApi.save).not.toHaveBeenCalled()
@@ -234,7 +233,7 @@ it('opens a STAND prize card in the populated edit form and stages its local cha
   expect(within(form).getByLabelText('Premio del catálogo general')).toHaveValue('shared-pizza')
   expect(within(form).getByLabelText('Premio del catálogo general')).toBeDisabled()
   expect(within(form).queryByLabelText('Nombre')).not.toBeInTheDocument()
-  expect(within(form).getByText('Imagen del catálogo general')).toBeInTheDocument()
+  expect(within(form).getByText('Modelo 3D del catálogo general')).toBeInTheDocument()
   expect(within(form).getByLabelText('Substock reservado')).toHaveValue(100)
 
   fireEvent.change(within(form).getByLabelText('Substock reservado'), { target: { value: '75' } })
@@ -301,7 +300,7 @@ it('loads and updates every editable Kivly field from the prize card', async () 
     validUntil: new Date('2030-04-01T10:00').toISOString(),
     maxRedemptions: 150, maxRedemptionsPerUser: 3,
   }))
-  expect(await screen.findByText('Premio actualizado en Kivly. Guarda para aplicar el límite por evento y la imagen.'))
+  expect(await screen.findByText('Premio actualizado en Kivly. Guarda para aplicar el límite por evento y el modelo 3D.'))
     .toBeInTheDocument()
   save()
   await waitFor(() => expect(stackPrizeApi.save).toHaveBeenCalled())
@@ -452,11 +451,10 @@ it('keeps edits and retry available after a failed save', async () => {
   expect(onPersist).not.toHaveBeenCalled()
 })
 
-it('does not expose per-event image editing for a shared STAND prize', async () => {
+it('does not expose per-event 3D model editing for a shared STAND prize', async () => {
   mount()
   await screen.findByRole('article', { name: 'Pizza' })
-  expect(screen.queryByLabelText('Imagen de Pizza')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Opciones de imagen para Pizza' })).toBeDisabled()
+  expect(screen.queryByLabelText('Modelo 3D de Pizza')).not.toBeInTheDocument()
   expect(stackPrizeApi.save).not.toHaveBeenCalled()
 })
 
@@ -512,30 +510,21 @@ it('places the delivery policy after the catalog and gives every dropdown readab
   })
 })
 
-it('uploads a Kivly image locally and keeps its durable key when saving', async () => {
-  vi.stubGlobal('URL', class extends URL {
-    static createObjectURL = vi.fn(() => 'blob:kivly-preview')
-    static revokeObjectURL = vi.fn()
-  })
-  vi.mocked(uploadPrizeImage).mockResolvedValue('staged/kivly.png')
+it('selects a Kivly 3D model locally and keeps its modelId when saving', async () => {
   mount()
   await openCreate('kivly')
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Substock reservado' }), { target: { value: '42' } })
   fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Tea' } })
   fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'A cup of tea' } })
   fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '5' } })
-  const file = new File(['png'], 'tea.png', { type: 'image/png' })
-  fireEvent.change(screen.getByLabelText('Imagen del nuevo premio Kivly'), { target: { files: [file] } })
-  await screen.findByRole('img', { name: 'Vista previa del nuevo premio' })
+  fireEvent.click(screen.getByRole('button', { name: 'Cubata' }))
   fireEvent.click(screen.getByRole('button', { name: 'Crear en Kivly' }))
   const card = await screen.findByRole('article', { name: 'New reward' })
-  expect(within(card).getByRole('img', { name: 'Vista previa del premio New reward' })).toHaveAttribute('src', 'blob:kivly-preview')
-  expect(validatePrizeImage).toHaveBeenCalledWith(file)
-  expect(uploadPrizeImage).toHaveBeenCalledWith('ABC123', 'ranking', file)
+  expect(within(card).getByRole('img', { name: 'Vista previa del premio New reward' })).toHaveAttribute('src', '/prizes/previews/cubata.png')
   expect(kivlyApi.createReward).toHaveBeenCalledWith('ABC123', expect.not.objectContaining({ image: expect.anything() }))
   save()
   await waitFor(() => expect(stackPrizeApi.save).toHaveBeenCalledWith('ABC123', expect.objectContaining({
-    catalog: expect.arrayContaining([expect.objectContaining({ source: 'kivly', rewardId: 'new-reward', imageKey: 'staged/kivly.png', stockTotal: 42 })]),
+    catalog: expect.arrayContaining([expect.objectContaining({ source: 'kivly', rewardId: 'new-reward', modelId: 'cubata', stockTotal: 42 })]),
   })))
 })
 
@@ -561,25 +550,17 @@ it('validates optional event caps for both creation sources and uses footer logo
   const kivly = within(screen.getByRole('article', { name: 'Coffee' })).getByRole('img', { name: 'Kivly' })
   expect(stand).toHaveAttribute('src', '/images/stand-logo-dot.png')
   expect(kivly).toHaveAttribute('src', '/images/logo-kivly-footer.png')
-  expect(screen.getByRole('button', { name: 'Opciones de imagen para Pizza' }).parentElement).toHaveClass('bg-transparent')
 })
 
-it('uploads an image from an unconfigured Kivly card and adds it to the game inventory', async () => {
-  vi.stubGlobal('URL', class extends URL {
-    static createObjectURL = vi.fn(() => 'blob:coffee')
-    static revokeObjectURL = vi.fn()
-  })
-  vi.mocked(uploadPrizeImage).mockResolvedValue('staged/coffee.png')
+it('selects a 3D model from an unconfigured Kivly card and adds it to the game inventory', async () => {
   mount()
-  fireEvent.click(await screen.findByRole('button', { name: 'Opciones de imagen para Coffee' }))
-  expect(screen.getByRole('button', { name: 'Opciones de imagen para Coffee' })).toHaveAttribute('aria-expanded', 'true')
-  fireEvent.change(screen.getByLabelText('Imagen de Coffee'), {
-    target: { files: [new File(['png'], 'coffee.png', { type: 'image/png' })] },
+  fireEvent.change(await screen.findByLabelText('Modelo 3D de Coffee'), {
+    target: { value: 'chupito' },
   })
   await screen.findByLabelText('Límite por evento de Coffee')
   save()
   await waitFor(() => expect(stackPrizeApi.save).toHaveBeenCalledWith('ABC123', expect.objectContaining({
-    catalog: expect.arrayContaining([expect.objectContaining({ source: 'kivly', rewardId: 'coffee', imageKey: 'staged/coffee.png' })]),
+    catalog: expect.arrayContaining([expect.objectContaining({ source: 'kivly', rewardId: 'coffee', modelId: 'chupito' })]),
   })))
   expect(kivlyApi.createReward).not.toHaveBeenCalled()
 })

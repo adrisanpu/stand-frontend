@@ -1,4 +1,5 @@
 import { api } from './api'
+import type { PrizeModelId } from '../core/prizeModels'
 
 export type ClientSummary = {
   id: string
@@ -10,6 +11,7 @@ export type ClientSummary = {
 
 export type ClientAward = {
   id: string
+  modelId?: PrizeModelId | null
   imageUrl?: string | null
   name: string | null
   source: string | null
@@ -56,6 +58,7 @@ function isClientSummary(value: unknown): value is ClientSummary {
 function isClientAward(value: unknown): value is ClientAward {
   return typeof value === 'object' && value !== null
     && 'id' in value && typeof value.id === 'string'
+    && (!('modelId' in value) || isTextOrNull(value.modelId))
     && (!('imageUrl' in value) || isTextOrNull(value.imageUrl))
     && 'name' in value && isTextOrNull(value.name)
     && 'source' in value && isTextOrNull(value.source)

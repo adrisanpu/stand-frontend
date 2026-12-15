@@ -9,10 +9,20 @@ import { GAME_MODULE_CONTRACT_VERSION, type PrizeOutcome } from '../gameRuntime/
 import T1merBombStage from '../../games/t1mer/T1merBombStage'
 import { timerDifference } from '../../games/t1mer/timerLogic'
 import type { T1merAttemptResult } from '../../games/t1mer/t1merEngine'
-import { L3trasPlayView } from '../../games/l3tras/ParticipantPlay'
+import LetrasStage from '../../games/letras/LetrasStage'
+import { createLocalLetrasPreviewAdapter } from '../../games/letras/letrasAdapter'
+import {
+  DEFAULT_LETRAS_ACCENT_COLOR,
+  DEFAULT_LETRAS_PRIMARY_COLOR,
+  normalizeHexColor,
+  type LetrasFeedback,
+  type LetrasPlayState,
+  type LetrasStageResult,
+} from '../../games/letras/letrasTypes'
 import { PairPlayView } from '../../games/semaforo/ParticipantPlay'
-import { InfocardsPlayView } from '../../games/infocards/ParticipantPlay'
-import { ImpostorRound } from '../../games/impostor/ParticipantPlay'
+import ImpostorStage from '../../games/impostor/ImpostorStage'
+import ImpostorParticipantResult from '../../games/impostor/ImpostorParticipantResult'
+import type { ImpostorPhase, ImpostorRole, ImpostorRoundView } from '../../games/impostor/impostorTypes'
 import BasketStage from '../../games/basket/BasketStage'
 import { useLocalBasketPreviewController } from '../../games/basket/useBasketController'
 import DriveStage from '../../games/drive/DriveStage'
@@ -20,7 +30,6 @@ import { useLocalDrivePreviewController } from '../../games/drive/useDriveContro
 import Empareja2Stage from '../../games/empareja2/Empareja2Stage'
 import { createLocalEmpareja2PreviewAdapter, type LocalEmpareja2PreviewSimulation } from '../../games/empareja2/empareja2Adapter'
 import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS, type Empareja2CatalogPair, type Empareja2StageResult, type Empareja2ValidationFeedback } from '../../games/empareja2/empareja2Types'
-import type { ImpostorParticipantState } from '../../api/publicApi'
 import { mobileActionClass } from '../participant/useMobilePlay'
 import { localPairAnswer, localPairQuestions, useLocalMobilePreview, type PreviewSettings } from './localMobilePreview'
 import { getGameForm } from '../../api/gameForms'
@@ -38,10 +47,9 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
     case 'T1MER': case 'SEMAFORO': case 'BASKET': case 'DRIVE': return null
     case 'STACK': return isStackConfig(settings) ? null : t('Revisa la configuración de STACK antes de probar.', 'Check the STACK settings before playing.')
     case 'RULETA': return isRuletaConfig(settings) ? null : t('Revisa los paneles y pesos de RULETA antes de probar.', 'Check the RULETA panels and weights before playing.')
-    case 'L3TRAS':
+    case 'LETRAS':
       return typeof settings.objectiveWord === 'string' && /^[A-Z]{1,40}$/.test(settings.objectiveWord)
-        && (settings.validationTimeLimitSeconds === undefined || integer(settings.validationTimeLimitSeconds, 15, 3600))
-        ? null : t('Revisa la palabra (A-Z) y el tiempo de L3TRAS antes de probar.', 'Check the L3TRAS word (A-Z) and time limit before playing.')
+        ? null : t('Revisa la palabra (A-Z, 1 a 40 letras) de LETRAS antes de probar.', 'Check the LETRAS word (A-Z, 1 to 40 letters) before playing.')
     case 'EMPAREJA2':
       return integer(settings.numPairs, 1, 10000)
         && (settings.catalogPairCount == null || (typeof settings.catalogPairCount === 'number' && Number(settings.numPairs) <= settings.catalogPairCount))
@@ -50,11 +58,6 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
       return integer(settings.maxPlayers, 3, 25) && Array.isArray(settings.words) && settings.words.length > 0
         && settings.words.every(word => typeof word === 'string' && word.trim().length > 0)
         ? null : t('Revisa los jugadores y las palabras de IMPOSTOR antes de probar.', 'Check the IMPOSTOR players and words before playing.')
-    case 'INFOCARDS':
-      return Array.isArray(settings.cards) && settings.cards.length > 0 && settings.cards.every(card =>
-        card && typeof card === 'object' && typeof card.id === 'string' && typeof card.title === 'string'
-        && card.title.trim() && typeof card.body === 'string')
-        ? null : t('Carga o crea tarjetas válidas en el editor antes de probar INFOCARDS.', 'Load or create valid cards in the editor before playing INFOCARDS.')
     case 'CUPIDO': return t('CUPIDO sigue en desarrollo.', 'CUPIDO is still under development.')
     default: return t('Este juego no tiene una prueba disponible.', 'No preview is available for this game.')
   }
@@ -361,25 +364,172 @@ function RoulettePreview({ config }: { config: RuletaSettings }) {
   )
 }
 
-function MobilePreview({ gameType, settings }: { gameType: 'L3TRAS' | 'SEMAFORO' | 'INFOCARDS'; settings: PreviewSettings }) {
+function LetrasPreview({ settings }: { settings: PreviewSettings }) {
+  const { language, t } = useOperatorLanguage()
+  const objectiveWord = typeof settings.objectiveWord === 'string' && /^[A-Z]{1,40}$/.test(settings.objectiveWord)
+    ? settings.objectiveWord
+    : 'STAND'
+  const primaryColor = normalizeHexColor(settings.primaryColor, DEFAULT_LETRAS_PRIMARY_COLOR)
+  const accentColor = normalizeHexColor(settings.accentColor, DEFAULT_LETRAS_ACCENT_COLOR)
+  const adapter = useMemo(() => createLocalLetrasPreviewAdapter(objectiveWord), [objectiveWord])
+  const [play, setPlay] = useState<LetrasPlayState>(() => adapter.getState())
+  const [feedback, setFeedback] = useState<LetrasFeedback | null>(null)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  useEffect(() => {
+    setPlay(adapter.getState())
+    setFeedback(null)
+    setSimulatedOutcome('not_applicable')
+  }, [adapter])
+
+  const validated = play.phase === 'finished'
+  const stageResult: LetrasStageResult | null = validated
+    ? {
+        validated: true,
+        objectiveWord,
+        slots: play.slots.map((slot, index) => slot ?? objectiveWord[index] ?? ''),
+      }
+    : null
+
+  const handleSubmitCode = (code: string) => {
+    const outcome = adapter.submitCode(code, language)
+    setPlay(outcome.state)
+    if (outcome.ok) {
+      setFeedback(
+        outcome.completed
+          ? {
+              kind: 'finished',
+              message: t('¡Álbum completado!', 'Album complete!'),
+            }
+          : {
+              kind: 'added',
+              message: t('¡Cromo pegado en el álbum!', 'Sticker placed in the album!'),
+            },
+      )
+    } else {
+      setFeedback(outcome.feedback)
+    }
+  }
+
+  const handleResetWord = () => {
+    const next = adapter.reset()
+    setPlay(next)
+    setFeedback(null)
+    setSimulatedOutcome('not_applicable')
+  }
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <LetrasStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={validated ? 'finished' : 'playing'}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: primaryColor,
+            accent: accentColor,
+            background: '#1E140E',
+            surface: 'rgba(28, 19, 13, 0.72)',
+            textMain: '#FAF3E7',
+            textSub: '#E6D6C2',
+            mode: 'dark',
+            gameName: 'LETRAS',
+          }}
+          player={{ displayName: 'Alex', validationCode: adapter.ownCode }}
+          config={{
+            objectiveWord,
+            stageColors: { primaryColor, accentColor },
+            ownLetter: adapter.ownLetter,
+            play,
+            feedback,
+            showPlayDock: !validated,
+            onSubmitCode: handleSubmitCode,
+            onResetWord: handleResetWord,
+            onRecoverStatus: () => {
+              setPlay(adapter.getState())
+              setFeedback(null)
+            },
+          }}
+          result={stageResult}
+          prizeOutcome={validated ? simulatedOutcome : 'not_applicable'}
+          onStart={() => {}}
+          onComplete={() => {}}
+        />
+      </div>
+      <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#140e0a]/92 px-3 py-2.5 text-center text-white backdrop-blur-md">
+        <details open>
+          <summary className="cursor-pointer text-[11px] font-semibold text-white/85">
+            {t('Jugadores simulados (pulsa para pegar cromo)', 'Simulated players (tap to stick sticker)')}
+          </summary>
+          <ul className="mt-1.5 flex flex-wrap justify-center gap-1.5 text-[11px]">
+            {adapter.roster.map((sim, index) => {
+              const alreadyUsed = play.slots[index] !== null
+              return (
+                <li key={sim.code}>
+                  <button
+                    type="button"
+                    disabled={validated || alreadyUsed}
+                    onClick={() => handleSubmitCode(sim.code)}
+                    className={`rounded-full border px-2 py-0.5 font-mono transition ${
+                      alreadyUsed
+                        ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                        : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+                    }`}
+                  >
+                    {sim.isOwn ? t('Tú', 'You') : `J${index + 1}`}: {sim.letter} · {sim.code}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </details>
+        {validated && (
+          <div className="space-y-1.5 pt-1">
+            <p role="status" className="text-xs font-semibold text-emerald-200">
+              {t('Palabra completada (simulación local, sin premios reales)', 'Word completed (local preview, no real prizes)')}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5 text-[11px]" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+              {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+                <button
+                  key={outcome}
+                  type="button"
+                  onClick={() => setSimulatedOutcome(outcome)}
+                  className={`rounded-full border px-2.5 py-0.5 ${simulatedOutcome === outcome ? 'border-white bg-white font-semibold text-black' : 'border-white/20 text-white/75'}`}
+                >
+                  {outcome === 'won'
+                    ? t('Premio', 'Won')
+                    : outcome === 'lost'
+                    ? t('Sin premio', 'Lost')
+                    : outcome === 'pending'
+                    ? t('Pendiente', 'Pending')
+                    : t('Neutral', 'Neutral')}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleResetWord}
+              className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25"
+            >
+              {t('Jugar otra vez', 'Play again')}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function MobilePreview({ gameType, settings }: { gameType: 'SEMAFORO'; settings: PreviewSettings }) {
   const { t } = useOperatorLanguage()
   const runtime = useLocalMobilePreview(gameType, settings)
   return <div className="space-y-4">
-    {gameType === 'L3TRAS' && <>
-      <details open><summary>{t('Jugadores simulados', 'Simulated players')}</summary>
-        <ul className="flex flex-wrap gap-3 text-sm">{Array.from(String(settings.objectiveWord), (letter, index) =>
-          <li key={index}>{index === 0 ? t('Tú', 'You') : `${t('Jugador', 'Player')} ${index + 1}`}: {letter} · {1000 + index}</li>)}</ul>
-      </details>
-      <L3trasPlayView runtime={runtime} />
-    </>}
-    {gameType === 'SEMAFORO' && <>
-      <p className="text-sm">{t('Sam es tu pareja local: código 1001. 5 s por pregunta y máximo 3 fallos. Las respuestas de ambos jugadores son simuladas.', 'Sam is your local partner: code 1001. 5 s per question and at most 3 mistakes. Both players’ answers are simulated.')}</p>
-      <details><summary>{t('Respuestas de los jugadores simulados', 'Simulated player answers')}</summary>
-        <ul>{localPairQuestions(settings).map(question => <li key={question.id}>{question.text}: Sam → {localPairAnswer(question, 0).title}; Alex → {localPairAnswer(question, 1).title}</li>)}</ul>
-      </details>
-      <PairPlayView runtime={runtime} />
-    </>}
-    {gameType === 'INFOCARDS' && <InfocardsPlayView runtime={runtime} />}
+    <p className="text-sm">{t('Sam es tu pareja local: código 1001. 5 s por pregunta y máximo 3 fallos. Las respuestas de ambos jugadores son simuladas.', 'Sam is your local partner: code 1001. 5 s per question and at most 3 mistakes. Both players’ answers are simulated.')}</p>
+    <details><summary>{t('Respuestas de los jugadores simulados', 'Simulated player answers')}</summary>
+      <ul>{localPairQuestions(settings).map(question => <li key={question.id}>{question.text}: Sam → {localPairAnswer(question, 0).title}; Alex → {localPairAnswer(question, 1).title}</li>)}</ul>
+    </details>
+    <PairPlayView runtime={runtime} />
   </div>
 }
 
@@ -564,38 +714,187 @@ function Empareja2Preview({ settings }: { settings: PreviewSettings }) {
 
 function ImpostorPreview({ settings }: { settings: PreviewSettings }) {
   const { t } = useOperatorLanguage()
-  const [phase, setPhase] = useState<ImpostorParticipantState['phase']>('lobby')
+  const [validated, setValidated] = useState(true)
+  const [inRound, setInRound] = useState(true)
+  const [round, setRound] = useState(1)
+  const [phase, setPhase] = useState<ImpostorPhase>('lobby')
   const [turn, setTurn] = useState(0)
-  const [role, setRole] = useState<'crew' | 'impostor'>('crew')
-  const [winner, setWinner] = useState<'crew' | 'impostor'>('crew')
+  const [role, setRole] = useState<ImpostorRole>('crew')
+  const [winner, setWinner] = useState<ImpostorRole>('crew')
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
   const words = settings.words as string[]
-  const [word] = useState(() => words[Math.floor(Math.random() * words.length)])
+  const [wordIndex, setWordIndex] = useState(() => Math.floor(Math.random() * words.length))
+  const word = words[wordIndex % words.length]
   const count = Number(settings.maxPlayers)
-  const state: ImpostorParticipantState = {
-    phase, round: 1, inRound: true, role, word: role === 'crew' ? word : null,
-    currentTurn: phase === 'word_round' ? { isMine: turn === 0, name: turn === 0 ? 'Alex' : `${t('Jugador', 'Player')} ${turn + 1} ${t('(simulado)', '(simulated)')}` } : null,
-    winner: phase === 'result' ? winner : null, won: phase === 'result' ? winner === role : null,
+
+  const roundState: ImpostorRoundView = {
+    validated,
+    phase,
+    round: phase === 'lobby' ? 0 : round,
+    inRound: validated && phase !== 'lobby' && inRound,
+    role: validated && phase !== 'lobby' && inRound ? role : null,
+    word: validated && phase !== 'lobby' && inRound && role === 'crew' ? word : null,
+    currentTurn: validated && phase === 'word_round' && inRound
+      ? {
+          isMine: turn === 0,
+          name: turn === 0 ? 'Alex' : `${t('Jugador', 'Player')} ${turn + 1} ${t('(simulado)', '(simulated)')}`,
+        }
+      : null,
+    winner: phase === 'result' ? winner : null,
+    won: phase === 'result' && inRound ? winner === role : null,
   }
-  return <div className="space-y-4">
-    <p>{count} {t('jugadores locales; el resto se simula. No hay moderación ni votación real.', 'local players; the others are simulated. No real moderation or voting.')}</p>
-    {phase === 'lobby' && <label className="block">{t('Tu papel', 'Your role')}
-      <select className="ml-3 rounded border border-primary/30 bg-surface p-2" value={role} onChange={event => setRole(event.target.value as typeof role)}>
-        <option value="crew">{t('Jugador', 'Player')}</option><option value="impostor">{t('Impostor', 'Impostor')}</option>
-      </select>
-    </label>}
-    <ImpostorRound state={state} />
-    {phase === 'lobby' && <button className={buttonClass} onClick={() => setPhase('word_round')}>{t('Empezar ronda', 'Start round')}</button>}
-    {phase === 'word_round' && <button className={buttonClass} onClick={() => {
-      if (turn + 1 >= count) setPhase('voting')
-      else setTurn(turn + 1)
-    }}>{turn === 0 ? t('He dicho mi palabra', 'I said my word') : t('Simular siguiente jugador', 'Simulate next player')}</button>}
-    {phase === 'voting' && <div className="space-y-3">
-      <p>{t('Voto local (los demás jugadores votan automáticamente):', 'Local vote (the other players vote automatically):')}</p>
-      <button className={buttonClass} onClick={() => { setWinner('crew'); setPhase('result') }}>{t('Señalar al impostor', 'Vote for the impostor')}</button>
-      <button className={buttonClass} onClick={() => { setWinner('impostor'); setPhase('result') }}>{t('Señalar a otro jugador', 'Vote for another player')}</button>
-    </div>}
-    {phase === 'result' && <p role="status">{t('Resultado simulado. Palabra de la ronda:', 'Simulated result. Round word:')} {word}</p>}
-  </div>
+
+  const stageResult = phase === 'result' && validated && inRound
+    ? { round, inRound: true, role, winner, won: winner === role }
+    : null
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-[340px] w-full">
+        <ImpostorStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={phase === 'result' ? 'finished' : 'playing'}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#E6DCCB',
+            accent: '#C9A66B',
+            background: '#12151A',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#F4EFE6',
+            textSub: '#B7AEA0',
+            mode: 'dark',
+            gameName: 'IMPOSTOR',
+          }}
+          player={{ displayName: 'Alex', validationCode: 1234 }}
+          config={{ roundState, hostHandlesWebglBlocker: false }}
+          result={stageResult}
+          prizeOutcome={simulatedOutcome}
+          onComplete={() => {}}
+        />
+      </div>
+
+      <div className="relative z-10 space-y-2.5 border-t border-white/10 bg-[#0c0f14]/95 px-4 py-3 text-center text-xs text-white backdrop-blur-md">
+        <p className="text-white/75">
+          {count} {t('jugadores locales; el resto se simula. No hay moderación ni votación real.', 'local players; the others are simulated. No real moderation or voting.')}
+        </p>
+
+        {phase === 'lobby' && (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <label className="inline-flex items-center gap-1.5">
+              <span>{t('Tu papel', 'Your role')}</span>
+              <select
+                className="rounded border border-white/20 bg-[#181c24] px-2 py-1 text-white"
+                value={role}
+                onChange={(event) => setRole(event.target.value as ImpostorRole)}
+              >
+                <option value="crew">{t('Jugador', 'Player')}</option>
+                <option value="impostor">{t('Impostor', 'Impostor')}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => setValidated((v) => !v)}
+              className="rounded-full border border-white/20 px-2.5 py-1 text-white/85"
+            >
+              {validated ? t('Simular sin validar', 'Simulate unvalidated') : t('Validar jugador', 'Validate player')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setInRound((v) => !v)}
+              className="rounded-full border border-white/20 px-2.5 py-1 text-white/85"
+            >
+              {inRound ? t('Simular fuera de ronda', 'Simulate waiting') : t('Incluir en ronda', 'Include in round')}
+            </button>
+          </div>
+        )}
+
+        {phase === 'lobby' && validated && (
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => {
+              setTurn(0)
+              setPhase('word_round')
+            }}
+          >
+            {t('Empezar ronda', 'Start round')}
+          </button>
+        )}
+
+        {phase === 'word_round' && (
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => {
+              if (!inRound || turn + 1 >= count) setPhase('voting')
+              else setTurn(turn + 1)
+            }}
+          >
+            {turn === 0 && inRound
+              ? t('He dicho mi palabra', 'I said my word')
+              : t('Simular siguiente jugador', 'Simulate next player')}
+          </button>
+        )}
+
+        {phase === 'voting' && (
+          <div className="space-y-2">
+            <p className="text-white/80">
+              {t('Voto local (los demás jugadores votan automáticamente):', 'Local vote (the other players vote automatically):')}
+            </p>
+            <div className="grid grid-cols-1 gap-2">
+              <button type="button" className={buttonClass} onClick={() => { setWinner('crew'); setPhase('result') }}>
+                {t('Señalar al impostor', 'Vote for the impostor')}
+              </button>
+              <button type="button" className={buttonClass} onClick={() => { setWinner('impostor'); setPhase('result') }}>
+                {t('Señalar a otro jugador', 'Vote for another player')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'result' && stageResult && (
+          <div className="space-y-2.5">
+            <ImpostorParticipantResult result={stageResult} prizeOutcome={simulatedOutcome} />
+            <p role="status" className="text-white/75">
+              {t('Resultado simulado. Palabra de la ronda:', 'Simulated result. Round word:')} {word}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+              {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+                <button
+                  key={outcome}
+                  type="button"
+                  onClick={() => setSimulatedOutcome(outcome)}
+                  className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+                >
+                  {outcome === 'won'
+                    ? t('Premio', 'Won')
+                    : outcome === 'lost'
+                    ? t('Sin premio', 'Lost')
+                    : outcome === 'pending'
+                    ? t('Pendiente', 'Pending')
+                    : t('Neutral', 'Neutral')}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => {
+                setRound((r) => r + 1)
+                setWordIndex((idx) => idx + 1)
+                setTurn(0)
+                setInRound(true)
+                setPhase('word_round')
+              }}
+            >
+              {t('Siguiente ronda', 'Next round')}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function BasketPreview() {
@@ -757,7 +1056,7 @@ export default function PlayableGamePreview({ gameType, settings, gameId, conten
     case 'T1MER': return <TimerPreview />
     case 'STACK': return <StackPreview config={settings as StackConfig} />
     case 'RULETA': return <RoulettePreview config={settings as RuletaSettings} />
-    case 'L3TRAS': case 'INFOCARDS': return <MobilePreview gameType={gameType} settings={settings} />
+    case 'LETRAS': return <LetrasPreview settings={settings} />
     case 'SEMAFORO': return <SemaforoPreview settings={settings} gameId={gameId} content={content} />
     case 'EMPAREJA2': return <Empareja2Preview settings={settings} />
     case 'IMPOSTOR': return <ImpostorPreview settings={settings} />

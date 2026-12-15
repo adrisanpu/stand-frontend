@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import SaveButton from '../ui/SaveButton'
 import ConfigurationActions from '../ui/ConfigurationActions'
 import type { GameDefinition } from '../types'
+import { prizeModelPreviewUrl, resolvePrizeModelId } from '../prizeModels'
 import type { GamePrize, PrizeCatalog, PrizeSlot } from '../prizes'
 import type { Plan } from '../../auth/featureFlags'
 import { getFeaturesByPlan } from '../../auth/featureFlags'
@@ -48,7 +49,8 @@ function draftsFrom(catalog: PrizeCatalog): Record<PrizeSlot, Draft> {
     const prize = catalog[slot]
     return [slot, {
       name: prize?.name ?? '', limit: prize?.limit == null ? '' : String(prize.limit),
-      topX: String(prize?.topX ?? 3), imageKey: prize?.imageKey ?? null,
+      topX: String(prize?.topX ?? 3), modelId: prize?.modelId ?? null,
+      imageKey: prize?.imageKey ?? null,
       imageUrl: prize?.imageUrl ?? null, sharedPrizeId: prize?.sharedPrizeId ?? '',
     }]
   })) as Record<PrizeSlot, Draft>
@@ -197,7 +199,8 @@ export function LegacyPrizeSettings({
         const draft = drafts[slot]
         const prize: GamePrize = {
           name: draft.name.trim(), limit: draft.limit.trim() === '' ? null : Number(draft.limit),
-          sharedPrizeId: draft.sharedPrizeId || undefined, imageKey: draft.imageKey,
+          sharedPrizeId: draft.sharedPrizeId || undefined, modelId: draft.modelId ?? null,
+          imageKey: draft.imageKey,
           imageUrl: draft.imageUrl,
           ...(slot === 'ranking' ? { topX: Number(draft.topX) } : {}),
         }
@@ -265,7 +268,7 @@ export function LegacyPrizeSettings({
       const id = draft.sharedPrizeId || `legacy:${slot}`
       if (seen.has(id)) continue
       seen.add(id)
-      prizes.push({ id, source: 'stand', name: draft.name, imageUrl: draft.imageUrl })
+      prizes.push({ id, source: 'stand', name: draft.name, modelId: draft.modelId ?? null, imageUrl: draft.imageUrl })
     }
     previewCallback.current({ status: loadError ? 'error' : loading ? 'loading' : 'ready', prizes })
   }, [loading, loadError, activeRules, drafts])
@@ -299,7 +302,7 @@ export function LegacyPrizeSettings({
           onRulesChange={setActiveRules}
           onMove={(from, to) => {
             setDrafts(current => ({ ...current, [to]: { ...current[from] },
-              [from]: { name: '', limit: '', topX: '3', imageKey: null, imageUrl: null, sharedPrizeId: '' } }))
+              [from]: { name: '', limit: '', topX: '3', modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '' } }))
             setSaved(false)
             onDirtyChange?.(true)
           }} /> : slotNames.filter(slot => slots[slot]).map(slot => {
@@ -309,6 +312,7 @@ export function LegacyPrizeSettings({
           const title = slot === 'validation' ? t('Validación / participación', 'Validation / participation')
             : slot === 'ranking' ? t('Ranking', 'Ranking') : t('Sorteo', 'Raffle')
           const id = `op-prize-${slot}`
+          const draftModelId = resolvePrizeModelId(draft.modelId)
           return (
             <section key={slot} aria-labelledby={`${id}-title`} className="space-y-1.5 rounded-lg border border-white/10 p-2.5">
               <h3 id={`${id}-title`} className="text-xs font-semibold text-gray-300">{title}</h3>
@@ -316,12 +320,13 @@ export function LegacyPrizeSettings({
                 <div className="min-w-0">
                   <label className={labelClass} htmlFor={`${id}-shared-prize`}>{t('Premio compartido', 'Shared prize')}</label>
                   <div className="flex min-w-0 items-center gap-2">
-                    {draft.imageUrl && <img src={draft.imageUrl} alt="" className="h-9 w-9 shrink-0 rounded-md object-contain" />}
+                    {draftModelId && <img src={prizeModelPreviewUrl(draftModelId)} alt="" className="h-9 w-9 shrink-0 rounded-md object-contain" />}
                     <select id={`${id}-shared-prize`} className={inputClass} value={draft.sharedPrizeId}
                       onChange={event => {
                         const selected = sharedCatalog.find(prize => prize.id === event.target.value)
                         changeDraft(slot, {
                           sharedPrizeId: selected?.id ?? '', name: selected?.name ?? '',
+                          modelId: selected?.modelId ?? null,
                           imageKey: selected?.imageKey ?? null, imageUrl: selected?.imageUrl ?? null,
                         })
                       }}>

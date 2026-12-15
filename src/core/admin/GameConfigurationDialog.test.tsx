@@ -122,14 +122,10 @@ it('keeps the settings navigation sticky and shows only the current panel action
   expect(screen.queryByRole('button', { name: 'Guardar premios' })).not.toBeInTheDocument()
 })
 
-it.each(['STACK', 'BASKET', 'T1MER', 'EMPAREJA2', 'RULETA', 'L3TRAS', 'IMPOSTOR', 'SEMAFORO', 'INFOCARDS'])(
+it.each(['STACK', 'BASKET', 'T1MER', 'EMPAREJA2', 'RULETA', 'LETRAS', 'IMPOSTOR', 'SEMAFORO'])(
   'uses shared responsive configuration and preview columns for %s', async gameType => {
     snapshot.game.gameType = gameType
     snapshot.game.type = {}
-    const originalGet = vi.mocked(api.get).getMockImplementation()!
-    vi.mocked(api.get).mockImplementation(path => path.startsWith('/v1/game/infocards?')
-      ? Promise.resolve({ ok: true, gameId: 'SELECTED', cards: [] })
-      : originalGet(path))
     mount()
     const preview = await screen.findByRole('complementary', { name: 'Prueba del juego' })
     const grid = preview.parentElement!
@@ -300,7 +296,7 @@ it('saves only mechanics, verifies persistence and leaves conditions and registr
 
 it('previews assigned prizes and unsaved delivery channels without awarding or saving', async () => {
   prizes.program.catalog.push(
-    { id: 'cake', source: 'stand', name: 'Tarta', imageUrl: 'https://example.test/cake.png', stockTotal: 5 },
+    { id: 'cake', source: 'stand', name: 'Tarta', modelId: 'camiseta', stockTotal: 5 },
     { id: 'club', source: 'kivly', name: 'Club', rewardId: 'club', locationId: 'loc', stockTotal: null },
     { id: 'unused', source: 'stand', name: 'No asignado', stockTotal: 1 },
   )
@@ -314,7 +310,7 @@ it('previews assigned prizes and unsaved delivery channels without awarding or s
   expect(within(selector).queryByRole('option', { name: 'No asignado' })).not.toBeInTheDocument()
   expect(within(preview).getByRole('heading', { name: 'Pizza' })).toBeInTheDocument()
   fireEvent.change(selector, { target: { value: 'stand:cake' } })
-  expect(preview.querySelector('img[src="https://example.test/cake.png"]')).toBeInTheDocument()
+  expect(preview.querySelector('img[src="/prizes/previews/camiseta.png"]')).toBeInTheDocument()
   fireEvent.change(selector, { target: { value: 'kivly:club' } })
   expect(within(preview).getByText(/vista previa de premios Kivly no está disponible/)).toBeInTheDocument()
   fireEvent.change(selector, { target: { value: 'stand:cake' } })
@@ -572,10 +568,10 @@ it('offers only native-compatible conditions and cannot add rules without catalo
   expect(screen.queryByText('consiga una puntuación')).not.toBeInTheDocument()
 })
 
-it('retains L3TRAS drafts across parent renders and allows correcting validation errors', async () => {
-  snapshot.game.gameType = 'L3TRAS'
+it('retains LETRAS drafts across parent renders and allows correcting validation errors', async () => {
+  snapshot.game.gameType = 'LETRAS'
   snapshot.game.type = {}
-  snapshot.configuration = { objectiveWord: 'ORIGINAL', validationTimeLimitSeconds: 60 }
+  snapshot.configuration = { objectiveWord: 'ORIGINAL', primaryColor: '#1B7F5C', accentColor: '#D4A037' }
   mount()
   fireEvent.click(await screen.findByRole('tab', { name: 'Juego' }))
   const word = await screen.findByPlaceholderText('STAND')
@@ -614,40 +610,6 @@ it('traps keyboard focus, restores the trigger and blocks background interaction
   trigger.remove()
 })
 
-it.each([true, false])('guards INFOCARDS generation and custom interactions with active=%s', async active => {
-  snapshot.game.gameType = 'INFOCARDS'
-  snapshot.game.type = {}
-  snapshot.game.isActive = active
-  snapshot.game.lifecycleState = active ? 'active' : 'inactive'
-  snapshot.configuration = {}
-  vi.mocked(api.get).mockImplementation(async url => structuredClone(
-    url.startsWith('/v1/game/infocards') ? { ok: true, gameId: 'SELECTED', cards: [] } : snapshot,
-  ))
-  let finish!: (value: unknown) => void
-  vi.mocked(api.post).mockImplementation(() => new Promise(resolve => { finish = resolve }))
-  const onClose = mount()
-  const text = await screen.findByPlaceholderText('Describe tu producto, servicio o marca aquí...')
-  await screen.findByText(/Aún no hay tarjetas/)
-  const generate = screen.getByRole('button', { name: 'Generar tarjetas' })
-  if (!active) {
-    expect(text).toBeDisabled()
-    expect(generate).toBeDisabled()
-    const pdf = screen.getByRole('button', { name: /PDF/ })
-    expect(pdf).toHaveAttribute('aria-disabled', 'true')
-    fireEvent.drop(pdf, { dataTransfer: { files: [new File(['pdf'], 'a.pdf', { type: 'application/pdf' })] } })
-    expect(api.post).not.toHaveBeenCalled()
-    return
-  }
-  fireEvent.change(text, { target: { value: 'Product description' } })
-  fireEvent.click(generate)
-  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
-  expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
-  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-  expect(onClose).not.toHaveBeenCalled()
-  await act(async () => finish({ ok: true, gameId: 'SELECTED', cards: [] }))
-  expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeEnabled()
-  expect(onClose).not.toHaveBeenCalled()
-})
 
 it('blocks closing throughout the persistence confirmation', async () => {
   const onClose = mount()

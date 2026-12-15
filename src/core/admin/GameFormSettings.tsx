@@ -407,7 +407,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
                 disabled={!features.playerForms && confirmed.formConfig.quizMoment === 'disabled'}
                 value={config.quizMoment} onChange={event => changeConfig({ quizMoment: event.target.value as GameFormConfig['quizMoment'] })}>
                 {momentLabels.map(([value, label]) => <option key={value} value={value}
-                  disabled={(value === 'after_game' && ['INFOCARDS', 'IMPOSTOR'].includes(confirmed.gameType))
+                  disabled={(value === 'after_game' && confirmed.gameType === 'IMPOSTOR')
                     || (value !== 'disabled' && (
                       (!features.playerForms && value !== confirmed.formConfig.quizMoment)
                       || (confirmed.locked && value !== (confirmed.formConfig.quizMoment === 'disabled'
@@ -415,7 +415,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
                     ))}>{label}</option>)}
               </select>
             </label>
-            {['INFOCARDS', 'IMPOSTOR'].includes(confirmed.gameType) && <p className="text-xs">
+            {confirmed.gameType === 'IMPOSTOR' && <p className="text-xs">
               {t('Este juego no tiene un final individual verificable. El cuestionario después del juego no está disponible.', 'This game has no verifiable individual finish. The after-game questionnaire is unavailable.')}
             </p>}
             {draft.questions.length > 0 && <div role="group" aria-label={t('Seleccionar pregunta', 'Select question')}

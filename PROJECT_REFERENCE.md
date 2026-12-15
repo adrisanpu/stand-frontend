@@ -142,7 +142,7 @@ border override. Navigation and game-catalog selectors are transparent; save
 actions share their own style. Destructive/red actions use a red border and
 background in both themes.
 Cross-only close/remove buttons use the same shared red icon control, including
-dialogs, settings, quiz/raffle overlays and INFOCARDS media controls.
+dialogs, settings and quiz/raffle overlays.
 
 Integrations reuses the existing account-wide Kivly connection UI as a page.
 Connection/disconnection, club website and the existing STACK integration
@@ -173,10 +173,9 @@ victory-rule engine. T1MER's registration-only component is not mounted here.
 
 The selected event is loaded from the owner API, never from the browser's
 selected event. Only active events are editable; inactive/closing events
-are read-only, including INFOCARDS generation, media and custom interactions.
+are read-only, including custom interactions.
 Mechanics and conditions have independent saves, errors and draft guards.
 Closing warns before discarding drafts and is blocked during writes.
-INFOCARDS card layouts now persist with cards in the existing server blob.
 Server settings take precedence; the new editor does not import historical
 browser-only RULET4 settings automatically.
 
@@ -186,8 +185,8 @@ does not mount or save mechanics, prize catalogs or raffles. Prize catalogs and
 manual raffles are managed through the event administration panels described
 in delivery 1C. The catalog no longer edits conditions; catalog saves preserve
 server-side rules.
-Publish the matching game/shared-layer and INFOCARDS/quiz backend changes before
-this frontend. These local changes do not perform a deployment.
+Publish the matching game/shared-layer and quiz backend changes before this
+frontend. These local changes do not perform a deployment.
 
 Delivery **1C** adds prize assignment and raffle administration and a unified
 participant delivery flow. On an available STAND award, the verified email
@@ -349,7 +348,7 @@ Configure the Home in event settings → Home: drag/resize non-overlapping compo
 | **STACK** | Mobile 3D block stacking (blocks, pizza or pistachio baklava skin): one server-started attempt, validated results and event ranking |
 | **BASKET** | Swipe-based basketball game |
 | **DRIVE** | Driving game |
-| **INFOCARDS** / **IMPOSTOR** | Interactive cards / social deduction |
+| **IMPOSTOR** | Social deduction |
 
 Backend APIs used by games (e.g. validate, score, stats) are implemented in [stand-backend](https://github.com/adrisanpu/stand-backend). CUPIDO is registered in the frontend but backend availability depends on the deployed version. RULETA replaces RULET4 and requires the coordinated backend and data cutover described in the backend README.
 

@@ -5,6 +5,7 @@ import type { StackAward, StackPlayerPrizes } from '../../api/stackPrizes'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
 import { inventoryReasonText } from '../../core/inventoryReason'
 import PrizeEmailNotice from '../../core/participant/PrizeEmailNotice'
+import { PrizeImage } from '../../core/widgets/PrizePresentation'
 
 function AwardQR({ award }: { award: StackAward }) {
   const source = useMemo(() => {
@@ -97,7 +98,7 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
     {data.awards.map((award) => <article key={award.id} className="relative rounded-xl border border-white/10 bg-black/20 p-3">
       <div className={`space-y-2 ${locked ? 'opacity-30' : ''}`}>
       <div className="flex flex-col items-center gap-2 text-center">
-        {award.imageUrl && <img src={award.imageUrl} alt="" className="w-14 h-14 object-contain" />}
+        <PrizeImage prize={award} animated={!locked} className="h-32 w-32" />
         <h3 className="w-full min-w-0 font-semibold break-words">{award.name}</h3>
       </div>
       <div className="flex flex-col items-center gap-4">

@@ -7,7 +7,6 @@ import JoinForm from './JoinForm'
 import ParticipantPrizePromo from './ParticipantPrizePromo'
 import { ParticipantLanguageProvider, ParticipantLanguageSelector } from './participantLanguage'
 import type { PrizeCatalog } from '../prizes'
-import { prizeText } from '../../test/prizeText'
 
 vi.mock('../../api/publicApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../api/publicApi')>(),
@@ -49,9 +48,9 @@ afterEach(() => {
 })
 
 const catalog: PrizeCatalog = {
-  validation: { name: 'Mochila', limit: 20, imageKey: 'validation.png', imageUrl: '/prizes/backpack.png' },
-  ranking: { name: 'Auriculares', limit: null, topX: 3, imageKey: 'ranking.png', imageUrl: '/prizes/headphones.png' },
-  raffle: { name: 'Sorteo secreto', limit: 1, imageUrl: '/prizes/raffle.png' },
+  validation: { name: 'Mochila', limit: 20, modelId: 'camiseta', imageKey: 'validation.png', imageUrl: '/prizes/backpack.png' },
+  ranking: { name: 'Auriculares', limit: null, topX: 3, modelId: 'entrada', imageKey: 'ranking.png', imageUrl: '/prizes/headphones.png' },
+  raffle: { name: 'Sorteo secreto', limit: 1, modelId: 'chupito', imageUrl: '/prizes/raffle.png' },
 }
 
 it('collects only enabled optional fields after the email step and binds them to verification', async () => {
@@ -431,28 +430,28 @@ describe('Kivly club registration', () => {
 })
 
 describe('participant prize promotion', () => {
-  it('shows validation and ranking before registration fields, never the raffle', async () => {
+  it('shows validation and ranking spotlight cards before registration fields, never the raffle', async () => {
     render(<>
       <ParticipantPrizePromo catalog={catalog} stickers />
       <JoinForm gameId="ABC123" gameMeta={{ ...meta, prizeCatalog: catalog }} onJoined={vi.fn()} />
     </>)
-    expect(screen.getByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/prizes/backpack.png')
-    expect(screen.getByRole('img', { name: 'Auriculares' })).toHaveAttribute('src', '/prizes/headphones.png')
+    expect(screen.getByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/prizes/previews/camiseta.png')
+    expect(screen.getByRole('img', { name: 'Auriculares' })).toHaveAttribute('src', '/prizes/previews/entrada.png')
     expect(screen.queryByText('Sorteo secreto')).not.toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'Sorteo secreto' })).not.toBeInTheDocument()
     const heading = screen.getByLabelText('Premios en juego')
     expect(heading.compareDocumentPosition(screen.getByLabelText('Email *')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(heading).toHaveClass('-mb-8', 'items-start')
-    expect(screen.getByText(prizeText('PREMIO: Mochila')).closest('.rounded-full')).toHaveClass('self-start', 'h-16', 'border-primary')
+    expect(screen.getAllByTestId('prize-spotlight-card')).toHaveLength(2)
     expect(screen.queryByText('0/20')).not.toBeInTheDocument()
   })
 
   it('keeps text-only prizes and hides slots with zero availability', async () => {
     render(<ParticipantPrizePromo catalog={{
-      validation: { name: 'Sin existencias', limit: 0, imageUrl: '/out.png' },
+      validation: { name: 'Sin existencias', limit: 0, modelId: 'chupito', imageUrl: '/out.png' },
       ranking: { name: 'Entrada', limit: null, topX: 3 },
     }} stickers />)
-    expect(screen.getByText(prizeText('PREMIO TOP 3: Entrada'))).toBeInTheDocument()
+    expect(screen.getByText('Premio del ranking · Top 3')).toBeInTheDocument()
+    expect(screen.getByText('Entrada')).toBeInTheDocument()
     expect(screen.queryByText('Sin existencias')).not.toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
@@ -473,8 +472,10 @@ describe('participant prize promotion', () => {
     fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'player@example.com' } })
     fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
     expect(screen.getByLabelText('Prizes to play for')).toBeInTheDocument()
-    expect(screen.getByText(prizeText('PRIZE: Mochila'))).toBeInTheDocument()
-    expect(screen.getByText(prizeText('TOP PRIZE 3: Auriculares'))).toBeInTheDocument()
+    expect(screen.getByText('Pair prize')).toBeInTheDocument()
+    expect(screen.getByText('Mochila')).toBeInTheDocument()
+    expect(screen.getByText('Leaderboard prize · Top 3')).toBeInTheDocument()
+    expect(screen.getByText('Auriculares')).toBeInTheDocument()
     expect(screen.getByLabelText('Email *')).toHaveValue('player@example.com')
   })
 })

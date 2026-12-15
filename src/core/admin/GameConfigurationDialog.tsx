@@ -262,7 +262,6 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
       const confirmed = await getOperatorGameConfiguration(gameId)
       const patch = readSavedPatch()
       if (!patch || Object.entries(patch).some(([key, value]) =>
-        (data?.game.gameType !== 'INFOCARDS' || key === 'cardLayouts') &&
         !['processed', 'cardsCount', 'close'].includes(key)
         && JSON.stringify(confirmed.configuration[key]) !== JSON.stringify(value))) {
         throw new Error('Configuration update not confirmed')

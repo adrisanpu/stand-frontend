@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { ThemeProvider, resolveParticipantPalette } from '../theme'
 import { getGameById } from '../../games'
 import { normalizeGameType } from '../gameTypeMap'
-import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDriveAssignment, isMobileAssignment, type Empareja2Assignment, type MobileAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DriveAssignment, type ImpostorAssignment, type NativePrizeAward, type ParticipantInstagramState, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
+import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDriveAssignment, isMobileAssignment, type Empareja2Assignment, type LetrasAssignment, type MobileAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DriveAssignment, type ImpostorAssignment, type NativePrizeAward, type ParticipantInstagramState, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import type { StackPlayerPrizes } from '../../api/stackPrizes'
 import { getGameModule } from '../gameRuntime/registry'
 import OverlayGameHost, { OverlayPreplayCard, type OverlayMode } from '../gameRuntime/OverlayGameHost'
@@ -38,17 +38,22 @@ import { DRIVE_DEFAULT_CONFIG } from '../../games/drive/driveLogic'
 import type { DriveFinishReason, DriveStageResult } from '../../games/drive/driveTypes'
 import StackPrizePromo from '../../games/stack/StackPrizePromo'
 import StackAwardList, { StackWallet } from '../../games/stack/StackAwardList'
-import ImpostorParticipantPlay from '../../games/impostor/ParticipantPlay'
+import ImpostorParticipantResult from '../../games/impostor/ImpostorParticipantResult'
+import { isImpostorAssignment, toImpostorRoundView, toImpostorStageResult } from '../../games/impostor/impostorAdapter'
+import { useImpostorController } from '../../games/impostor/useImpostorController'
+import type { ImpostorGraphicsStatus } from '../../games/impostor/impostorTypes'
 import RuletaParticipantResult from '../../games/ruleta/RuletaParticipantResult'
 import { refreshRuletaPlayerState, requestRuletaSpin } from '../../games/ruleta/ruletaAdapter'
 import Empareja2ParticipantResult from '../../games/empareja2/Empareja2ParticipantResult'
 import { isEmpareja2Assignment } from '../../games/empareja2/empareja2Adapter'
 import { useEmpareja2Controller } from '../../games/empareja2/useEmpareja2Controller'
 import type { Empareja2GraphicsStatus } from '../../games/empareja2/empareja2Types'
-import L3trasParticipantPlay from '../../games/l3tras/ParticipantPlay'
+import LetrasParticipantResult from '../../games/letras/LetrasParticipantResult'
+import { isLetrasAssignment } from '../../games/letras/letrasAdapter'
+import { useLetrasController } from '../../games/letras/useLetrasController'
+import { DEFAULT_LETRAS_WORD, type LetrasGraphicsStatus } from '../../games/letras/letrasTypes'
 import SemaforoParticipantPlay from '../../games/semaforo/ParticipantPlay'
 import CupidoParticipantPlay from '../../games/cupido/ParticipantPlay'
-import InfocardsParticipantPlay from '../../games/infocards/ParticipantPlay'
 import { DEFAULT_RULETA_CONFIG, isRuletaAssignment, type RuletaAssignment, type RuletaResult } from '../../games/ruleta/ruletaLogic'
 import { ParticipantLanguageProvider, ParticipantLanguageSelector, useParticipantLanguage } from './participantLanguage'
 import type { ParticipantLanguage } from '../formConfig'
@@ -126,6 +131,9 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   } | null>(null)
   const [driveStackPrizes, setDriveStackPrizes] = useState<StackPlayerPrizes | null>(null)
   const [impostorAssignment, setImpostorAssignment] = useState<ImpostorAssignment | null>(null)
+  const [impostorWebglStatus, setImpostorWebglStatus] = useState<ImpostorGraphicsStatus>('loading')
+  const [impostorWebglRetryKey, setImpostorWebglRetryKey] = useState(0)
+  const impostorWebglHadFailureRef = useRef(false)
   const [ruletaAssignment, setRuletaAssignment] = useState<RuletaAssignment | null>(null)
   const [ruletaResult, setRuletaResult] = useState<RuletaResult | null>(null)
   const [ruletaSubmitError, setRuletaSubmitError] = useState<string | null>(null)
@@ -134,6 +142,12 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const [empareja2WebglStatus, setEmpareja2WebglStatus] = useState<Empareja2GraphicsStatus>('loading')
   const [empareja2WebglRetryKey, setEmpareja2WebglRetryKey] = useState(0)
   const empareja2WebglHadFailureRef = useRef(false)
+  const [letrasAssignment, setLetrasAssignment] = useState<LetrasAssignment | null>(null)
+  const [letrasWebglStatus, setLetrasWebglStatus] = useState<LetrasGraphicsStatus>('loading')
+  const [letrasWebglRetryKey, setLetrasWebglRetryKey] = useState(0)
+  const [letrasWebglResetPending, setLetrasWebglResetPending] = useState(false)
+  const [letrasWebglResetError, setLetrasWebglResetError] = useState<string | null>(null)
+  const letrasWebglHadFailureRef = useRef(false)
   const [nativePrizeVersion, setNativePrizeVersion] = useState(0)
   const ruletaSpinInFlight = useRef(false)
   const [mobileAssignment, setMobileAssignment] = useState<MobileAssignment | null>(null)
@@ -157,7 +171,9 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const currentGameMeta = gameMeta?.gameId === gameId ? gameMeta : null
   const gameType = currentGameMeta ? normalizeGameType(currentGameMeta.gameType) : ''
   const game = getGameById(gameType)
-  const logo = currentGameMeta ? currentGameMeta.formLogoUrl || currentGameMeta.clientLogoUrl || game?.assets?.logo : undefined
+  const logo = gameType === 'IMPOSTOR'
+    ? undefined
+    : currentGameMeta ? currentGameMeta.formLogoUrl || currentGameMeta.clientLogoUrl || game?.assets?.logo : undefined
   const isMobile = gameMeta && WEB_PLAY_TYPES.has(gameType)
     ? resolveGameAccess(gameType, gameMeta).playMode === 'mobile' : false
   const overlayModule = isMobile ? getGameModule(gameType) : undefined
@@ -262,8 +278,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     textMain: resolvedPalette.variables['--color-text-main'] ?? '#EAEAF2',
     textSub: resolvedPalette.variables['--color-text-sub'] ?? '#9AA0A6',
     mode: resolvedPalette.dark ? 'dark' : 'light',
-    clientLogoUrl: logo ?? null,
-    gameName: game?.name ?? gameType,
+    clientLogoUrl: gameType === 'IMPOSTOR' ? null : (logo ?? null),
+    gameName: gameType === 'IMPOSTOR'
+      ? (currentGameMeta?.gameName || game?.name || gameType)
+      : (game?.name ?? gameType),
   }
 
   const handleStackFinished = useCallback((confirmed: {
@@ -471,6 +489,92 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     }
   }, [empareja2Controller])
 
+  const letrasObjectiveWord =
+    currentGameMeta?.letrasConfig?.objectiveWord
+    ?? letrasAssignment?.play?.word
+    ?? DEFAULT_LETRAS_WORD
+
+  const letrasController = useLetrasController({
+    enabled: gameType === 'LETRAS' && Boolean(currentGameMeta),
+    gameId,
+    objectiveWord: letrasObjectiveWord,
+    playerToken: gameType === 'LETRAS' ? playerToken : null,
+    initialAssignment: gameType === 'LETRAS' ? letrasAssignment : null,
+    initialPrizeCatalog: currentGameMeta?.prizeCatalog,
+    language,
+    onValidated: () => {
+      setOverlayDismissed(true)
+      setOverlayExiting(false)
+      setStep('result')
+      setNativePrizeVersion((value) => value + 1)
+    },
+    onAssignmentSynced: (synced) => {
+      setLetrasAssignment(synced)
+    },
+  })
+
+  const runLetrasWebglRecovery = useCallback(async () => {
+    setLetrasWebglResetPending(true)
+    setLetrasWebglResetError(null)
+    const outcome = await letrasController.handleWebglRecoveryReset()
+    if (outcome.ok) {
+      letrasWebglHadFailureRef.current = false
+      setLetrasWebglResetPending(false)
+      setLetrasWebglResetError(null)
+    } else {
+      letrasWebglHadFailureRef.current = true
+      setLetrasWebglResetPending(false)
+      setLetrasWebglResetError(outcome.errorMessage ?? t('No se pudo recuperar el juego.'))
+    }
+  }, [letrasController, t])
+
+  const handleLetrasWebglStatusChange = useCallback((status: LetrasGraphicsStatus) => {
+    setLetrasWebglStatus(status)
+    if (status === 'unavailable' || status === 'lost') {
+      letrasWebglHadFailureRef.current = true
+      setLetrasWebglResetError(null)
+    } else if (status === 'ready' && letrasWebglHadFailureRef.current) {
+      void runLetrasWebglRecovery()
+    }
+  }, [runLetrasWebglRecovery])
+
+  const impostorController = useImpostorController({
+    enabled: gameType === 'IMPOSTOR' && Boolean(currentGameMeta && playerToken),
+    gameId,
+    playerToken: gameType === 'IMPOSTOR' ? playerToken : null,
+    initialAssignment: gameType === 'IMPOSTOR' ? impostorAssignment : null,
+    onRoundResult: () => {
+      setOverlayDismissed(true)
+      setOverlayExiting(false)
+      setStep('result')
+      setNativePrizeVersion((value) => value + 1)
+    },
+    onNextRound: () => {
+      setOverlayDismissed(true)
+      setOverlayExiting(false)
+      setStep('play')
+    },
+    onPrizesSynced: (synced) => {
+      setNativeAwards(synced.nativePrizes)
+      setPrizeUnavailable(synced.prizeUnavailable)
+      setPrizeEmailOnly(synced.prizeEmailOnly)
+      setPrizeOutcome(deriveInitialPrizeOutcome(currentGameMeta, synced.nativePrizes, synced.prizeOutcome))
+    },
+    onAssignmentSynced: (synced) => {
+      setImpostorAssignment(synced)
+    },
+  })
+
+  const handleImpostorWebglStatusChange = useCallback((status: ImpostorGraphicsStatus) => {
+    setImpostorWebglStatus(status)
+    if (status === 'unavailable' || status === 'lost') {
+      impostorWebglHadFailureRef.current = true
+    } else if (status === 'ready' && impostorWebglHadFailureRef.current) {
+      impostorWebglHadFailureRef.current = false
+      void impostorController.retrySync()
+    }
+  }, [impostorController])
+
   useEffect(() => {
     if (gameType !== 'STACK' || step !== 'play') return
     const v = stackController.view
@@ -561,6 +665,17 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
         profilePicUrl: empareja2Assignment.profilePicUrl,
         validationCode: empareja2Assignment.validationCode,
       }
+    : letrasAssignment
+    ? {
+        displayName: letrasAssignment.displayName || t('Jugador'),
+        validationCode: letrasAssignment.validationCode,
+      }
+    : impostorAssignment
+    ? {
+        displayName: impostorAssignment.displayName || t('Jugador'),
+        profilePicUrl: impostorAssignment.profilePicUrl,
+        validationCode: impostorAssignment.validationCode,
+      }
     : null
 
   const useOverlayHost = Boolean(
@@ -624,6 +739,14 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
         : empareja2Controller.submittingValidation
         ? 'submitting'
         : 'playing')
+    : gameType === 'LETRAS'
+    ? (letrasController.validated
+        ? 'finished'
+        : letrasController.submitting
+        ? 'submitting'
+        : 'playing')
+    : gameType === 'IMPOSTOR'
+    ? (impostorController.result ? 'finished' : 'playing')
     : t1merStagePhase
 
   const stagePhase: GameStagePhase = quizActive
@@ -698,12 +821,23 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const applyAssignment = useCallback((meta: PublicGameResponse, token: string, assignment: PlayerAssignment | null) => {
     const gt = normalizeGameType(meta.gameType)
     if (!assignment) throw new Error('No se pudo recuperar tu participante. Solicita un nuevo enlace de participación.')
-    if (['L3TRAS', 'SEMAFORO', 'CUPIDO', 'INFOCARDS'].includes(gt)) {
+    if (['SEMAFORO', 'CUPIDO'].includes(gt)) {
       if (!isMobileAssignment(assignment) || assignment.gameType !== gt) throw new Error('No se pudo recuperar tu participante.')
       savePlayerSession(gameId, token, assignment)
       setPlayerToken(token)
       setMobileAssignment(assignment)
       setStep('play')
+      return
+    }
+    if (gt === 'LETRAS') {
+      if (!isLetrasAssignment(assignment)) throw new Error('No se pudo recuperar tu participante.')
+      savePlayerSession(gameId, token, assignment)
+      setPlayerToken(token)
+      setLetrasAssignment(assignment)
+      const isDone = Boolean(assignment.validated || assignment.play?.phase === 'finished')
+      setOverlayDismissed(isDone)
+      setOverlayExiting(false)
+      setStep(isDone ? 'result' : 'play')
       return
     }
     if (gt === 'RULETA') {
@@ -732,9 +866,13 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     }
     savePlayerSession(gameId, token, assignment)
     setPlayerToken(token)
-    if (gt === 'IMPOSTOR' && 'displayName' in assignment && !isStackAssignment(assignment) && !isBasketAssignment(assignment) && !isDriveAssignment(assignment)) {
+    if (gt === 'IMPOSTOR' && isImpostorAssignment(assignment)) {
+      const roundView = toImpostorRoundView(assignment)
+      const roundResult = toImpostorStageResult(roundView)
       setImpostorAssignment(assignment)
-      setStep('play')
+      setOverlayDismissed(roundResult !== null)
+      setOverlayExiting(false)
+      setStep(roundResult ? 'result' : 'play')
     } else if (isBasketAssignment(assignment)) {
       setBasketAssignment(assignment)
       const attempt = assignment.attempt
@@ -851,6 +989,9 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     setDriveResult(null)
     setDriveStackPrizes(null)
     setImpostorAssignment(null)
+    setImpostorWebglStatus('loading')
+    setImpostorWebglRetryKey(0)
+    impostorWebglHadFailureRef.current = false
     setRuletaAssignment(null)
     setRuletaResult(null)
     setRuletaSubmitError(null)
@@ -859,6 +1000,12 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     setEmpareja2WebglStatus('loading')
     setEmpareja2WebglRetryKey(0)
     empareja2WebglHadFailureRef.current = false
+    setLetrasAssignment(null)
+    setLetrasWebglStatus('loading')
+    setLetrasWebglRetryKey(0)
+    setLetrasWebglResetPending(false)
+    setLetrasWebglResetError(null)
+    letrasWebglHadFailureRef.current = false
     setNativePrizeVersion(0)
     ruletaSpinInFlight.current = false
     setMobileAssignment(null)
@@ -936,7 +1083,13 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
           const empareja2HasResult = gt === 'EMPAREJA2'
             && isEmpareja2Assignment(player.assignment)
             && Boolean(player.assignment.validated)
-          if (!meta.isActive && !['STACK', 'BASKET', 'DRIVE'].includes(gt) && !t1merHasResult && !ruletaHasResult && !empareja2HasResult) {
+          const letrasHasResult = gt === 'LETRAS'
+            && isLetrasAssignment(player.assignment)
+            && Boolean(player.assignment.validated || player.assignment.play?.phase === 'finished')
+          const impostorHasResult = gt === 'IMPOSTOR'
+            && isImpostorAssignment(player.assignment)
+            && toImpostorStageResult(toImpostorRoundView(player.assignment)) !== null
+          if (!meta.isActive && !['STACK', 'BASKET', 'DRIVE'].includes(gt) && !t1merHasResult && !ruletaHasResult && !empareja2HasResult && !letrasHasResult && !impostorHasResult) {
             setPlayerToken(player.playerToken)
             setStep('registered')
           } else applyAssignment(meta, player.playerToken, player.assignment)
@@ -1071,6 +1224,44 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   },
                   onWebglStatusChange: handleEmpareja2WebglStatusChange,
                 }
+              : gameType === 'LETRAS'
+              ? {
+                  objectiveWord: letrasObjectiveWord,
+                  stageColors: {
+                    primaryColor: currentGameMeta.letrasConfig?.primaryColor,
+                    accentColor: currentGameMeta.letrasConfig?.accentColor,
+                  },
+                  ownLetter: letrasController.ownLetter,
+                  play: letrasController.play,
+                  feedback: letrasController.feedback,
+                  submitting: letrasController.submitting,
+                  recovering: letrasController.recovering,
+                  webglRetryKey: letrasWebglRetryKey,
+                  hostHandlesWebglBlocker: true,
+                  showPlayDock: step === 'play' && overlayDismissed && !letrasController.validated,
+                  onSubmitCode: (code: string) => {
+                    void letrasController.submitCode(code)
+                  },
+                  onResetWord: () => {
+                    void letrasController.resetWord()
+                  },
+                  onRecoverStatus: () => {
+                    void letrasController.recoverStatus()
+                  },
+                  onWebglStatusChange: handleLetrasWebglStatusChange,
+                }
+              : gameType === 'IMPOSTOR'
+              ? {
+                  roundState: impostorController.roundView,
+                  refreshFailed: impostorController.refreshFailed,
+                  recovering: impostorController.recovering,
+                  webglRetryKey: impostorWebglRetryKey,
+                  hostHandlesWebglBlocker: true,
+                  onRetrySync: () => {
+                    void impostorController.retrySync()
+                  },
+                  onWebglStatusChange: handleImpostorWebglStatusChange,
+                }
               : {}
           }
           result={
@@ -1092,6 +1283,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   : null)
               : gameType === 'EMPAREJA2'
               ? empareja2Controller.result
+              : gameType === 'LETRAS'
+              ? letrasController.result
+              : gameType === 'IMPOSTOR'
+              ? impostorController.result
               : t1merPendingAttempt
                 ?? (t1merResult
                   ? {
@@ -1101,7 +1296,13 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                     }
                   : null)
           }
-          prizeOutcome={gameType === 'EMPAREJA2' ? empareja2Controller.prizeOutcome : prizeOutcome}
+          prizeOutcome={
+            gameType === 'EMPAREJA2'
+              ? empareja2Controller.prizeOutcome
+              : gameType === 'LETRAS'
+              ? letrasController.prizeOutcome
+              : prizeOutcome
+          }
           graphicsBlocked={
             gameType === 'EMPAREJA2' && (empareja2WebglStatus === 'unavailable' || empareja2WebglStatus === 'lost')
               ? {
@@ -1111,6 +1312,47 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                     : 'Esta experiencia requiere WebGL 3D para mostrar las tarjetas. Pulsa Reintentar 3D para continuar.'),
                   retryLabel: t('Reintentar 3D'),
                   onRetry: () => setEmpareja2WebglRetryKey((value) => value + 1),
+                }
+              : gameType === 'LETRAS'
+                && (letrasWebglStatus === 'unavailable'
+                  || letrasWebglStatus === 'lost'
+                  || letrasWebglResetPending
+                  || Boolean(letrasWebglResetError))
+              ? {
+                  title: t(
+                    letrasWebglResetPending
+                      ? 'Restaurando álbum 3D...'
+                      : letrasWebglStatus === 'lost'
+                      ? 'Vista 3D interrumpida'
+                      : 'Vista 3D no disponible',
+                  ),
+                  message: letrasWebglResetError
+                    ? letrasWebglResetError
+                    : t(
+                        letrasWebglResetPending
+                          ? 'Comprobando tu progreso en el servidor antes de reanudar.'
+                          : letrasWebglStatus === 'lost'
+                          ? 'Se perdió el contexto gráfico 3D. Al recuperar el 3D reiniciaremos cualquier palabra incompleta; tus resultados confirmados se conservan.'
+                          : 'Esta experiencia requiere WebGL 3D para mostrar el álbum de cromos. Pulsa Reintentar 3D para continuar.',
+                      ),
+                  retryLabel: t('Reintentar 3D'),
+                  onRetry: () => {
+                    if (letrasWebglStatus === 'ready' && letrasWebglResetError) {
+                      void runLetrasWebglRecovery()
+                    } else if (!letrasWebglResetPending) {
+                      setLetrasWebglResetError(null)
+                      setLetrasWebglRetryKey((value) => value + 1)
+                    }
+                  },
+                }
+              : gameType === 'IMPOSTOR' && (impostorWebglStatus === 'unavailable' || impostorWebglStatus === 'lost')
+              ? {
+                  title: t(impostorWebglStatus === 'lost' ? 'Vista 3D interrumpida' : 'Vista 3D no disponible'),
+                  message: t(impostorWebglStatus === 'lost'
+                    ? 'Se perdió el contexto gráfico 3D. Tu estado confirmado se mantiene a salvo; pulsa Reintentar 3D para continuar.'
+                    : 'Esta experiencia requiere WebGL 3D para mostrar el expediente. Pulsa Reintentar 3D para continuar.'),
+                  retryLabel: t('Reintentar 3D'),
+                  onRetry: () => setImpostorWebglRetryKey((value) => value + 1),
                 }
               : null
           }
@@ -1123,6 +1365,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               ? (stackController.view.phase === 'error' ? (stackController.view.errorMessage ?? null) : null)
               : gameType === 'DRIVE'
               ? (driveController.view.errorMessage ?? null)
+              : gameType === 'IMPOSTOR'
+              ? null
               : t1merSubmitError
           }
           onStageStart={() => {
@@ -1134,6 +1378,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               void stackController.startAttempt()
             } else if (gameType === 'DRIVE') {
               void driveController.startAttempt()
+            } else if (gameType === 'IMPOSTOR') {
+              // Rounds are started exclusively by the event team.
             } else {
               setT1merStagePhase('playing')
             }
@@ -1162,6 +1408,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               ? ((driveController.view.canRetryFinish || driveController.view.canRetryStart)
                   ? () => void driveController.retryAction()
                   : undefined)
+              : gameType === 'IMPOSTOR'
+              ? (impostorController.refreshFailed ? () => void impostorController.retrySync() : undefined)
               : (t1merPendingAttempt ? () => void handleT1merComplete(t1merPendingAttempt) : undefined)
           }
           allowMinimizeResult={step === 'result'}
@@ -1173,7 +1421,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
           }
           overlayContent={
             <>
-              {step !== 'join' && !quizActive && currentGameMeta?.formBannerUrl && (
+              {step !== 'join' && !quizActive && gameType !== 'IMPOSTOR' && currentGameMeta?.formBannerUrl && (
                 <img src={currentGameMeta.formBannerUrl} alt="" className="max-h-36 w-full rounded-xl object-cover" />
               )}
               {logo && !((step === 'join' || quizActive) && (gameMeta?.formLogoUrl || gameMeta?.formBannerUrl)) && (
@@ -1268,6 +1516,24 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       loading={empareja2Controller.prizesLoading}
                       loadError={empareja2Controller.prizesError}
                       onRetryRefresh={() => void empareja2Controller.recoverStatus()}
+                    />
+                  )}
+                  {step === 'result' && gameType === 'LETRAS' && letrasController.result && (
+                    <LetrasParticipantResult
+                      result={letrasController.result}
+                      prizeOutcome={letrasController.prizeOutcome}
+                      prizes={letrasController.prizes}
+                      prizeCatalog={letrasController.prizeCatalog ?? currentGameMeta?.prizeCatalog}
+                      loading={letrasController.prizesLoading}
+                      loadError={letrasController.prizesError}
+                      onRetryRefresh={() => void letrasController.recoverStatus()}
+                    />
+                  )}
+                  {step === 'result' && gameType === 'IMPOSTOR' && impostorController.result && (
+                    <ImpostorParticipantResult
+                      result={impostorController.result}
+                      prizeOutcome={prizeOutcome}
+                      eventClosed={currentGameMeta?.isActive === false}
                     />
                   )}
                   {step === 'result' && gameType === 'BASKET' && (basketResult ?? basketController.result) && (
@@ -1450,24 +1716,15 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
             </div>
           )}
 
-          {step === 'play' && mobileAssignment && playerToken && (() => {
-            const Play = { L3TRAS: L3trasParticipantPlay, SEMAFORO: SemaforoParticipantPlay,
-              CUPIDO: CupidoParticipantPlay, INFOCARDS: InfocardsParticipantPlay }[mobileAssignment.gameType]
+          {step === 'play' && mobileAssignment && playerToken && (mobileAssignment.gameType === 'SEMAFORO' || mobileAssignment.gameType === 'CUPIDO') && (() => {
+            const Play = { SEMAFORO: SemaforoParticipantPlay,
+              CUPIDO: CupidoParticipantPlay }[mobileAssignment.gameType]
             return <Play key={`${gameId}:${mobileAssignment.playerId}`} gameId={gameId}
               playerToken={playerToken} initialAssignment={mobileAssignment} />
           })()}
 
           {gameType === 'STACK' && step === 'play' && stackAssignment && playerToken && (
             <StackParticipantPlay key={`${gameId}:${stackAssignment.playerId}`} gameId={gameId} playerToken={playerToken} config={gameMeta?.stackConfig} assignment={stackAssignment} startSupported={gameMeta?.stackStartSnapshot === true} finishSupported={gameMeta?.stackFinishSupported === true} prizeCatalog={currentGameMeta?.prizeCatalog} showPrizePromo={false} kivlyRewardEnabled={Boolean(gameMeta?.kivlyReward)} prizeState={stackPrizeState} />
-          )}
-
-          {gameType === 'IMPOSTOR' && step === 'play' && impostorAssignment && playerToken && (
-            <ImpostorParticipantPlay
-              key={`${gameId}:${impostorAssignment.playerId}`}
-              gameId={gameId}
-              playerToken={playerToken}
-              initialAssignment={impostorAssignment}
-            />
           )}
 
           {gameType === 'EMPAREJA2' && step === 'assignment' && gameMeta && playerToken && (

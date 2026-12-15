@@ -16,7 +16,6 @@ type Props = {
   gameId: string
   gameDefinition: GameDefinition
   settings: any
-  /** Immediate settings updates triggered by explicit non-save actions (e.g. INFOCARDS AI generation). */
   onSettingsChange: (patch: any) => void
   /** Called once after access and game rules were all persisted successfully. */
   onSaved: (patch: GameConfigSavedPatch) => void

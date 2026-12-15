@@ -8,18 +8,17 @@ import { StrictMode } from 'react'
 import ParticipantShell from './ParticipantShell'
 import { loadAssignment, loadPlayerToken, savePlayerSession } from './playerSession'
 import { STORAGE_KEY_COLORS, STORAGE_KEY_THEME_MODE } from '../storageKeys'
-import { prizeText } from '../../test/prizeText'
 
 vi.mock('../../api/publicApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/publicApi')>()
   return {
     ...actual,
-    publicApi: { getGame: vi.fn(), getEmpareja2Catalog: vi.fn(), getPlayer: vi.fn(), join: vi.fn(), requestEmailCode: vi.fn(), resumeEmailRegistration: vi.fn(), uploadParticipantPhoto: vi.fn(), validate: vi.fn(), spinRuleta: vi.fn(), startDriveAttempt: vi.fn(), finishDriveAttempt: vi.fn(),
+    publicApi: { getGame: vi.fn(), getEmpareja2Catalog: vi.fn(), getPlayer: vi.fn(), join: vi.fn(), play: vi.fn(), requestEmailCode: vi.fn(), resumeEmailRegistration: vi.fn(), uploadParticipantPhoto: vi.fn(), validate: vi.fn(), spinRuleta: vi.fn(), startDriveAttempt: vi.fn(), finishDriveAttempt: vi.fn(),
       walletPassUrl: vi.fn((token: string, platform: string) => `/wallet/${platform}?token=${token}`),
     },
   }
 })
-const { createEmpareja2SceneMock } = vi.hoisted(() => ({
+const { createEmpareja2SceneMock, createLetrasSceneMock, createImpostorSceneMock } = vi.hoisted(() => ({
   createEmpareja2SceneMock: vi.fn((options: {
     onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
   }) => {
@@ -29,9 +28,33 @@ const { createEmpareja2SceneMock } = vi.hoisted(() => ({
       dispose: vi.fn(),
     }
   }),
+  createLetrasSceneMock: vi.fn((options: {
+    onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+  }) => {
+    options.onStatus?.('ready')
+    return {
+      updateState: vi.fn(),
+      dispose: vi.fn(),
+    }
+  }),
+  createImpostorSceneMock: vi.fn((options: {
+    onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+  }): { updateState: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> } | null => {
+    options.onStatus?.('ready')
+    return {
+      updateState: vi.fn(),
+      dispose: vi.fn(),
+    }
+  }),
 }))
 vi.mock('../../games/empareja2/empareja2Scene', () => ({
   createEmpareja2Scene: createEmpareja2SceneMock,
+}))
+vi.mock('../../games/letras/letrasScene', () => ({
+  createLetrasScene: createLetrasSceneMock,
+}))
+vi.mock('../../games/impostor/impostorScene', () => ({
+  createImpostorScene: createImpostorSceneMock,
 }))
 vi.mock('../../games/ruleta/ruletaScene', () => ({
   createRuletaScene: (_canvas: HTMLCanvasElement, options: {
@@ -181,11 +204,10 @@ describe('ParticipantShell STACK integration', () => {
     }
   })
 
-  it.each(['L3TRAS', 'SEMAFORO', 'CUPIDO', 'INFOCARDS'] as const)('restores %s into its real mobile experience', async gameType => {
+  it.each(['SEMAFORO', 'CUPIDO'] as const)('restores %s into its real mobile experience', async gameType => {
     const restored: MobileAssignment = {
       gameType, playerId: 1, displayName: 'Alex', validationCode: 1234, validated: false,
       letter: 'S', play: { revision: 0, phase: 'idle', word: 'STAND', slots: [null, null, null, null, null] },
-      cards: [{ id: 'welcome', title: 'Evento móvil', body: 'Información del evento' }],
     }
     vi.mocked(publicApi.getGame).mockResolvedValue({
       ok: true, gameId: 'GAME1234', gameType, isActive: true, playMode: 'mobile',
@@ -196,8 +218,7 @@ describe('ParticipantShell STACK integration', () => {
     })
     savePlayerSession('GAME1234', 'token', restored)
     renderParticipant()
-    if (gameType === 'INFOCARDS') expect(await screen.findByRole('heading', { name: 'Evento móvil' })).toBeInTheDocument()
-    else expect(await screen.findByRole('heading', { name: gameType })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: gameType })).toBeInTheDocument()
     expect(screen.queryByText('Sigue las instrucciones del evento para jugar.')).not.toBeInTheDocument()
   })
   it.each(['EMPAREJA2', 'STACK'] as const)('renders cutover native awards for legacy %s without lifecycle metadata or legacy prizes', async gameType => {
@@ -314,8 +335,8 @@ describe('ParticipantShell STACK integration', () => {
       ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', isActive: true,
       playMode: 'mobile', joinChannel: 'web', playerCount: 1, validatedCount: 0,
       recentPairs: [], joinUrl: '', prizeCatalog: {
-        validation: { name: 'Mochila', limit: 10, imageUrl: '/backpack.png' },
-        raffle: { name: 'Sorteo', limit: 1, imageUrl: '/raffle.png' },
+        validation: { name: 'Mochila', limit: 10, modelId: 'camiseta', imageUrl: '/backpack.png' },
+        raffle: { name: 'Sorteo', limit: 1, modelId: 'chupito', imageUrl: '/raffle.png' },
       },
     })
     const pair = { playerId: 7, characterId: 1, characterName: 'Sol', partnerCharacterName: 'Luna', validationCode: 5678, validated: false }
@@ -324,17 +345,17 @@ describe('ParticipantShell STACK integration', () => {
       ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', playerToken: 'token', assignment: pair, prizes: [],
     })
     renderParticipant()
-    expect(await screen.findByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/backpack.png')
+    expect(await screen.findByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/prizes/previews/camiseta.png')
     fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
     expect(await screen.findByText('Luna')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
   })
 
-  it('restores an IMPOSTOR session into the per-player role view', async () => {
+  it('restores an IMPOSTOR session into the decoupled overlay stage with a closed dossier by default', async () => {
     vi.mocked(publicApi.getGame).mockResolvedValue({
       ok: true, gameId: 'GAME1234', gameType: 'IMPOSTOR', isActive: true,
       playMode: 'mobile', joinChannel: 'web', playerCount: 3, validatedCount: 3,
-      recentPairs: [], joinUrl: '',
+      recentPairs: [], joinUrl: '', formLogoUrl: 'https://cdn.example/client.png',
     })
     const impostorPlayer = {
       playerId: 2, displayName: 'Bea', validationCode: 2222, validated: true,
@@ -348,9 +369,97 @@ describe('ParticipantShell STACK integration', () => {
       ok: true, gameId: 'GAME1234', gameType: 'IMPOSTOR', playerToken: 'token', assignment: impostorPlayer, prizes: [],
     })
     renderParticipant()
-    expect(await screen.findByText('playa')).toBeInTheDocument()
-    expect(screen.getByText('Turno de Ana')).toBeInTheDocument()
-    expect(screen.queryByText('¡Ya estás dentro!')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Jugar' })).toBeInTheDocument()
+    expect(document.querySelector('img[src="https://cdn.example/client.png"]')).toBeNull()
+    expect(screen.queryByText('playa')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    expect(await screen.findByText('Turno de Ana')).toBeInTheDocument()
+    expect(screen.queryByText('playa')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir expediente' }))
+    expect(screen.getByText('playa')).toBeInTheDocument()
+  })
+
+  it('shows IMPOSTOR result sheet separating round win from prizeOutcome and auto-continues on next round', async () => {
+    vi.mocked(publicApi.getGame).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'IMPOSTOR', isActive: true,
+      playMode: 'mobile', joinChannel: 'web', playerCount: 4, validatedCount: 4,
+      recentPairs: [], joinUrl: '',
+    })
+    const round1Active = {
+      playerId: 2, displayName: 'Bea', validationCode: 2222, validated: true,
+      impostor: {
+        phase: 'word_round' as const, round: 1, inRound: true, role: 'crew' as const, word: 'playa',
+        currentTurn: { isMine: false, name: 'Ana' }, winner: null, won: null,
+      },
+    }
+    const round1Result = {
+      playerId: 2, displayName: 'Bea', validationCode: 2222, validated: true,
+      impostor: {
+        phase: 'result' as const, round: 1, inRound: true, role: 'crew' as const, word: 'playa',
+        currentTurn: null, winner: 'crew' as const, won: true,
+      },
+    }
+    const round2Active = {
+      playerId: 2, displayName: 'Bea', validationCode: 2222, validated: true,
+      impostor: {
+        phase: 'word_round' as const, round: 2, inRound: true, role: 'impostor' as const, word: null,
+        currentTurn: { isMine: true, name: 'Bea' }, winner: null, won: null,
+      },
+    }
+    savePlayerSession('GAME1234', 'token', round1Active)
+    vi.mocked(publicApi.getPlayer)
+      .mockResolvedValueOnce({
+        ok: true, gameId: 'GAME1234', gameType: 'IMPOSTOR', playerToken: 'token', assignment: round1Active, prizes: [], prizeOutcome: 'pending',
+      })
+      .mockResolvedValueOnce({
+        ok: true, gameId: 'GAME1234', gameType: 'IMPOSTOR', playerToken: 'token', assignment: round1Active, prizes: [], prizeOutcome: 'pending',
+      })
+      .mockResolvedValueOnce({
+        ok: true, gameId: 'GAME1234', gameType: 'IMPOSTOR', playerToken: 'token', assignment: round1Result, prizes: [], prizeOutcome: 'pending',
+      })
+      .mockResolvedValue({
+        ok: true, gameId: 'GAME1234', gameType: 'IMPOSTOR', playerToken: 'token', assignment: round2Active, prizes: [], prizeOutcome: 'pending',
+      })
+
+    renderParticipant()
+    fireEvent.click(await screen.findByRole('button', { name: 'Jugar' }))
+    expect(await screen.findByText('Turno de Ana')).toBeInTheDocument()
+
+    // Trigger resync -> round 1 finishes and opens minimizable result sheet
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(await screen.findByText(/Ganar una ronda no garantiza premio/)).toBeInTheDocument()
+    expect(screen.getAllByText('Ganan los jugadores').length).toBeGreaterThanOrEqual(1)
+
+    // Trigger resync -> round 2 begins -> auto-closes result sheet and continues automatically
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(await screen.findByText('¡Te toca! Di una palabra en voz alta.')).toBeInTheDocument()
+    expect(screen.queryByText(/Ganar una ronda no garantiza premio/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Eres el impostor')).not.toBeInTheDocument()
+  })
+
+  it('blocks IMPOSTOR globally when WebGL fails and resyncs on Retry 3D', async () => {
+    vi.mocked(publicApi.getGame).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'IMPOSTOR', isActive: true,
+      playMode: 'mobile', joinChannel: 'web', playerCount: 1, validatedCount: 0,
+      recentPairs: [], joinUrl: '',
+    })
+    createImpostorSceneMock.mockImplementationOnce((options: {
+      onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+    }) => {
+      options.onStatus?.('unavailable', 'WebGL unavailable')
+      return null
+    })
+    renderParticipant()
+    expect(await screen.findByText('Vista 3D no disponible')).toBeInTheDocument()
+    const retryBtn = screen.getByRole('button', { name: 'Reintentar 3D' })
+    fireEvent.click(retryBtn)
+    await waitFor(() => {
+      expect(screen.queryByText('Vista 3D no disponible')).not.toBeInTheDocument()
+    })
   })
 
   it('continues to play with an initial avatar and a warning when photo upload fails', async () => {
@@ -387,14 +496,14 @@ describe('ParticipantShell STACK integration', () => {
     expect(publicApi.uploadParticipantPhoto).toHaveBeenCalledWith(photo, 'player-token')
   })
 
-  it('refreshes signed prize images without resetting the registration draft', async () => {
+  it('refreshes prize models without resetting the registration draft', async () => {
     vi.useFakeTimers()
     try {
       const meta: PublicGameResponse = {
         ok: true, gameId: 'GAME1234', gameType: 'T1MER', isActive: true,
         playMode: 'mobile', joinChannel: 'web', playerCount: 0, validatedCount: 0,
         recentPairs: [], joinUrl: '', prizeCatalog: {
-          ranking: { name: 'Auriculares', limit: null, topX: 3, imageUrl: '/first.png' },
+          ranking: { name: 'Auriculares', limit: null, topX: 3, modelId: 'chupito' },
         },
       }
       vi.mocked(publicApi.getGame).mockResolvedValue(meta)
@@ -407,10 +516,10 @@ describe('ParticipantShell STACK integration', () => {
       expect(screen.getAllByRole('img', { name: 'Auriculares' })).toHaveLength(1)
       fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'draft@example.com' } })
       vi.mocked(publicApi.getGame).mockResolvedValue({
-        ...meta, prizeCatalog: { ranking: { ...meta.prizeCatalog!.ranking!, imageUrl: '/fresh.png' } },
+        ...meta, prizeCatalog: { ranking: { ...meta.prizeCatalog!.ranking!, modelId: 'entrada' } },
       })
       await act(async () => { vi.advanceTimersByTime(30 * 60 * 1000) })
-      expect(screen.getByRole('img', { name: 'Auriculares' })).toHaveAttribute('src', '/fresh.png')
+      expect(screen.getByRole('img', { name: 'Auriculares' })).toHaveAttribute('src', '/prizes/previews/entrada.png')
       expect(screen.getByLabelText(/Email/)).toHaveValue('draft@example.com')
       expect(publicApi.getGame).toHaveBeenCalledTimes(2)
       expect(publicApi.join).not.toHaveBeenCalled()
@@ -665,8 +774,8 @@ describe('ParticipantShell STACK integration', () => {
       joinChannel: panel === 'instagram' ? 'instagram' : 'web',
       playerCount: 1, validatedCount: 0, recentPairs: [], joinUrl: '',
       prizeCatalog: type === 'EMPAREJA2'
-        ? { validation: { name: 'Mochila', limit: 10, imageUrl: '/backpack.png' } }
-        : { ranking: { name: 'Auriculares', limit: null, topX: 3, imageUrl: '/headphones.png' } },
+        ? { validation: { name: 'Mochila', limit: 10, modelId: 'camiseta', imageUrl: '/backpack.png' } }
+        : { ranking: { name: 'Auriculares', limit: null, topX: 3, modelId: 'entrada', imageUrl: '/headphones.png' } },
     })
     const needsSession = panel !== 'join'
     const player = type === 'EMPAREJA2'
@@ -693,13 +802,13 @@ describe('ParticipantShell STACK integration', () => {
     const promo = screen.getByLabelText('Premios en juego')
     expect(promo.parentElement).toBe(selector.parentElement?.parentElement?.parentElement)
     expect(promo.nextElementSibling).toBe(selector.parentElement?.parentElement)
-    expect(promo).toHaveClass('pr-24')
     expect(screen.getAllByRole('img', { name: type === 'EMPAREJA2' ? 'Mochila' : 'Auriculares' })).toHaveLength(1)
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     fireEvent.change(selector, { target: { value: 'en' } })
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
     expect(screen.getByLabelText('Prizes to play for')).toBeInTheDocument()
-    expect(screen.getByText(prizeText(type === 'EMPAREJA2' ? 'PRIZE: Mochila' : 'TOP PRIZE 3: Auriculares'))).toBeInTheDocument()
+    expect(screen.getByText(type === 'EMPAREJA2' ? 'Pair prize' : 'Leaderboard prize · Top 3')).toBeInTheDocument()
+    expect(screen.getByText(type === 'EMPAREJA2' ? 'Mochila' : 'Auriculares')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Client logo' })).toHaveAttribute('src', 'https://images.test/client.png')
   })
 
@@ -1150,7 +1259,7 @@ describe('ParticipantShell STACK integration', () => {
     }
   })
 
-  it.each(['EMPAREJA2', 'T1MER', 'STACK', 'L3TRAS', 'RULETA', 'CUPIDO', 'SEMAFORO', 'INFOCARDS', 'IMPOSTOR'])(
+  it.each(['EMPAREJA2', 'T1MER', 'STACK', 'LETRAS', 'RULETA', 'CUPIDO', 'SEMAFORO', 'IMPOSTOR'])(
     'routes %s legacy or missing access metadata to Web registration',
     async (gameType) => {
       vi.mocked(publicApi.getGame).mockResolvedValue({
@@ -1191,6 +1300,50 @@ describe('ParticipantShell STACK integration', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     await waitFor(() => {
       expect(vi.mocked(publicApi.getPlayer).mock.calls.length).toBeGreaterThan(callsBeforeRetry)
+    })
+  })
+
+  it('blocks LETRAS on WebGL failure and resets only incomplete progress on retry', async () => {
+    const collectingLetras: MobileAssignment = {
+      gameType: 'LETRAS',
+      playerId: 9,
+      displayName: 'Alex',
+      letter: 'S',
+      validationCode: 1001,
+      validated: false,
+      play: { revision: 2, phase: 'collecting', word: 'SOL', slots: ['S', null, null] },
+    }
+    const resetLetras: MobileAssignment = {
+      ...collectingLetras,
+      play: { revision: 3, phase: 'idle', word: 'SOL', slots: [null, null, null] },
+    }
+    vi.mocked(publicApi.getGame).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'LETRAS', isActive: true,
+      playMode: 'mobile', joinChannel: 'web', playerCount: 1, validatedCount: 0,
+      recentPairs: [], joinUrl: '',
+      letrasConfig: { objectiveWord: 'SOL', primaryColor: '#1B7F5C', accentColor: '#D4A037' },
+    })
+    savePlayerSession('GAME1234', 'token', collectingLetras)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('LETRAS', collectingLetras))
+    vi.mocked(publicApi.play).mockResolvedValue(playerResponse('LETRAS', resetLetras))
+    createLetrasSceneMock.mockImplementationOnce((options: {
+      onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+    }) => {
+      options.onStatus?.('unavailable', 'WebGL unavailable')
+      return { updateState: vi.fn(), dispose: vi.fn() }
+    })
+
+    renderParticipant()
+    const blocker = await screen.findByRole('alertdialog')
+    expect(blocker).toHaveTextContent('Vista 3D no disponible')
+    expect(screen.queryByRole('button', { name: 'Jugar' })).not.toBeInTheDocument()
+
+    fireEvent.click(within(blocker).getByRole('button', { name: 'Reintentar 3D' }))
+
+    expect(await screen.findByRole('button', { name: 'Jugar' })).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(publicApi.play).toHaveBeenCalledWith('GAME1234', 'personal-session', 2, expect.any(String), { move: 'reset' })
     })
   })
 })

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { resolvePrizeModelId } from '../prizeModels'
 import type { GamePrize } from '../prizes'
 import type { StickerPrize } from './stackPrizePromotions'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
@@ -50,7 +51,8 @@ export default function PrizeSticker({ prize, label, current, max, compact = fal
     heading = item.heading
     max = undefined
   }
-  if (!label && !prize?.imageUrl) return null
+  const modelId = resolvePrizeModelId(prize?.modelId)
+  if (!label && !modelId) return null
   const sliding = Boolean(items && items.length > 1)
   const detail = item && itemDetail?.(item)
   const badge = items
@@ -60,15 +62,13 @@ export default function PrizeSticker({ prize, label, current, max, compact = fal
   return (
     <div
       data-testid="prize-sticker"
-      className={`relative z-10 ${inline ? 'self-start' : 'self-end'} flex w-72 shrink-0 items-center gap-3 max-w-full min-w-0 overflow-hidden rounded-full border-2 border-primary bg-[var(--color-background,#0B0A12)] bg-[linear-gradient(var(--color-surface),var(--color-surface))] shadow-lg p-1 pr-4 ${compact ? 'h-16' : 'h-20'} ${inline ? '' : compact ? '-mb-8' : '-mb-10'}`}
+      className={`relative z-10 ${inline ? 'self-start' : 'self-end'} flex w-72 shrink-0 items-center gap-3 max-w-full min-w-0 overflow-hidden rounded-full border-2 border-primary bg-[var(--color-background,#0B0A12)] bg-[linear-gradient(var(--color-surface),var(--color-surface))] shadow-lg ${modelId ? 'p-1 pr-4' : 'px-4 py-2'} ${compact ? 'h-16' : 'h-20'} ${inline ? '' : compact ? '-mb-8' : '-mb-10'}`}
     >
-      <div key={`${item?.id ?? 'prize'}-image`} data-testid="prize-sticker-art" className={`shrink-0 overflow-hidden rounded-full bg-primary flex items-center justify-center p-1 h-full aspect-square ${sliding ? 'prize-catalog-slide' : ''}`}>
-        {prize?.imageUrl
-          ? <PrizeImage prize={prize} className="h-full w-full object-contain" />
-          : <svg aria-hidden="true" className="h-1/2 w-1/2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112-2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-            </svg>}
-      </div>
+      {modelId && (
+        <div key={`${item?.id ?? 'prize'}-image`} data-testid="prize-sticker-art" className={`shrink-0 overflow-hidden rounded-full bg-primary flex items-center justify-center p-1 h-full aspect-square ${sliding ? 'prize-catalog-slide' : ''}`}>
+          <PrizeImage prize={prize} animated={!compact} className="h-full w-full" imgClassName="h-full w-full object-contain" />
+        </div>
+      )}
       <div key={item?.id ?? 'label'} className={`min-w-0 flex-1 ${sliding ? 'prize-catalog-slide' : ''}`}>
         {label
           ? <p title={label} className={`font-bold leading-tight text-textMain break-words [overflow-wrap:anywhere] line-clamp-2 ${HOME_BODY_TEXT}`}>

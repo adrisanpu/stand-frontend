@@ -1,0 +1,266 @@
+.impostor-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  overflow: hidden;
+  background-color: #12151a;
+  background-image:
+    radial-gradient(circle at 50% 34%, rgba(242, 206, 152, 0.16), transparent 58%),
+    linear-gradient(180deg, rgba(16, 19, 24, 0.35), rgba(12, 14, 18, 0.72)),
+    url('/games/impostor/impostor-backdrop.webp');
+  background-size: cover;
+  background-position: center;
+  color: #f4efe6;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.impostor-stage__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: manipulation;
+}
+
+.impostor-stage__hud {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1.1rem, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.impostor-stage__top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  text-align: center;
+  padding-top: 0.35rem;
+  padding-right: 2.2rem;
+  padding-left: 2.2rem;
+}
+
+.impostor-stage__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 9999px;
+  background: rgba(18, 21, 27, 0.72);
+  border: 1px solid rgba(236, 224, 202, 0.22);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e6dccb;
+  backdrop-filter: blur(8px);
+}
+
+.impostor-stage__status-pill {
+  max-width: 24rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: 0.85rem;
+  background: rgba(17, 20, 26, 0.82);
+  border: 1px solid rgba(236, 224, 202, 0.18);
+  color: #f4efe6;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  backdrop-filter: blur(10px);
+  transition: border-color 220ms ease, background-color 220ms ease;
+}
+
+.impostor-stage__status-pill--turn {
+  border-color: rgba(235, 198, 134, 0.78);
+  background: rgba(48, 37, 22, 0.86);
+  color: #fff6e5;
+}
+
+.impostor-stage__center {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 0;
+}
+
+.impostor-stage__validation-card {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 21rem;
+  padding: 1.35rem 1.25rem;
+  border-radius: 1rem;
+  background: rgba(20, 23, 29, 0.88);
+  border: 1px solid rgba(236, 224, 202, 0.22);
+  text-align: center;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+}
+
+.impostor-stage__dossier-card {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 20rem;
+  padding: 1.4rem 1.25rem;
+  border-radius: 0.85rem;
+  background: #f4efe5;
+  color: #1c1f24;
+  border: 1px solid #cfc4b0;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.46), inset 0 0 0 6px rgba(205, 193, 173, 0.28);
+  text-align: center;
+  animation: impostorCardReveal 200ms ease-out;
+}
+
+.impostor-stage__dossier-card--reduced {
+  animation: none;
+}
+
+.impostor-stage__dossier-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #6b6356;
+}
+
+.impostor-stage__dossier-word {
+  margin-top: 0.55rem;
+  font-size: 1.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #16191e;
+  word-break: break-word;
+}
+
+.impostor-stage__dossier-impostor {
+  margin-top: 0.5rem;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #6f222a;
+}
+
+.impostor-stage__dossier-note {
+  margin-top: 0.65rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #4b4740;
+}
+
+.impostor-stage__bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0 auto;
+  pointer-events: auto;
+}
+
+.impostor-stage__toggle-btn {
+  width: 100%;
+  padding: 0.85rem 1.2rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(235, 212, 173, 0.55);
+  background: rgba(244, 238, 226, 0.96);
+  color: #16191e;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.impostor-stage__toggle-btn[aria-expanded='true'] {
+  background: rgba(26, 30, 37, 0.92);
+  color: #f4efe6;
+  border-color: rgba(236, 224, 202, 0.38);
+}
+
+.impostor-stage__toggle-btn:focus-visible {
+  outline: 2px solid #f0cfa0;
+  outline-offset: 3px;
+}
+
+.impostor-stage__hint {
+  font-size: 0.76rem;
+  color: rgba(236, 228, 214, 0.82);
+  text-align: center;
+}
+
+.impostor-stage__sync-alert {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.75rem;
+  background: rgba(68, 22, 26, 0.88);
+  border: 1px solid rgba(248, 165, 165, 0.35);
+  color: #fee2e2;
+  font-size: 0.78rem;
+}
+
+.impostor-stage__sync-retry {
+  flex-shrink: 0;
+  padding: 0.3rem 0.65rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.impostor-stage__blocker {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(12, 14, 19, 0.92);
+  backdrop-filter: blur(8px);
+}
+
+.impostor-stage__blocker-card {
+  width: 100%;
+  max-width: 22rem;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: #1a1e25;
+  border: 1px solid rgba(236, 224, 202, 0.2);
+  color: #f4efe6;
+  text-align: center;
+}
+
+@keyframes impostorCardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .impostor-stage__dossier-card {
+    animation: none;
+  }
+  .impostor-stage__status-pill,
+  .impostor-stage__toggle-btn {
+    transition: none;
+  }
+}

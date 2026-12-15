@@ -1,11 +1,13 @@
 import { api } from './api'
 import { MAX_PRIZE_IMAGE_BYTES } from './prizeMedia'
+import type { PrizeModelId } from '../core/prizeModels'
 
 export type SharedPrize = {
   id: string
   name: string
   imageKey: string | null
   imageUrl?: string | null
+  modelId?: PrizeModelId | null
 }
 
 export type SharedPrizeCatalog = {
@@ -19,14 +21,20 @@ export async function fetchSharedPrizeCatalog(): Promise<SharedPrizeCatalog> {
     || !result.catalog.every((prize: unknown) => typeof prize === 'object' && prize !== null
       && 'id' in prize && typeof prize.id === 'string'
       && 'name' in prize && typeof prize.name === 'string'
-      && 'imageKey' in prize && (typeof prize.imageKey === 'string' || prize.imageKey === null))) {
+      && 'imageKey' in prize && (typeof prize.imageKey === 'string' || prize.imageKey === null)
+      && (!('modelId' in prize) || prize.modelId === null || typeof prize.modelId === 'string'))) {
     throw new Error('Invalid shared prize catalog response')
   }
   return { catalog: result.catalog as SharedPrize[], revision: result.revision }
 }
 
 export async function saveSharedPrizeCatalog(catalog: SharedPrize[], expectedRevision: number): Promise<number> {
-  const normalized = catalog.map(({ id, name, imageKey }) => ({ id, name, imageKey }))
+  const normalized = catalog.map(({ id, name, imageKey, modelId }) => ({
+    id,
+    name,
+    imageKey,
+    ...(modelId !== undefined ? { modelId } : {}),
+  }))
   const result = await api.put<{ ok: boolean; revision: number }>('/v1/prizes/catalog', {
     catalog: normalized, expectedRevision,
   })

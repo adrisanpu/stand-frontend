@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { InfoCard, MobileAssignment, MobileMove } from '../../api/publicApi'
+import type { MobileAssignment, MobileMove } from '../../api/publicApi'
 import type { useMobilePlay } from '../participant/useMobilePlay'
 import type { FormQuestion } from '../formConfig'
 
@@ -18,37 +18,17 @@ export function localPairAnswer(question: FormQuestion, round: number) {
   return question.options[(round % 2) % question.options.length]
 }
 
-export function initialLocalAssignment(gameType: 'L3TRAS' | 'SEMAFORO' | 'INFOCARDS', settings: PreviewSettings): MobileAssignment {
+export function initialLocalAssignment(gameType: 'SEMAFORO', settings: PreviewSettings): MobileAssignment {
   const word = typeof settings.objectiveWord === 'string' ? settings.objectiveWord : ''
   return {
     gameType, playerId: 1, displayName: 'Alex (simulación)', validationCode: 1000, validated: false,
     letter: word[0],
-    cards: settings.cards as InfoCard[] | undefined,
     play: { revision: 0, phase: 'idle', word, slots: Array.from(word, () => null) },
   }
 }
 
 export function advanceLocalAssignment(assignment: MobileAssignment, move: MobileMove, settings: PreviewSettings, now = Date.now()): MobileAssignment {
   const next = { ...assignment, play: { ...assignment.play, revision: assignment.play.revision + 1 } }
-  if (assignment.gameType === 'L3TRAS') {
-    const word = String(settings.objectiveWord)
-    if (move.move === 'reset') return initialLocalAssignment('L3TRAS', settings)
-    if (move.move !== 'code') throw new Error('Acción no disponible.')
-    if (assignment.validated) throw new Error('La palabra ya está completa. Reinicia la prueba.')
-    const index = Number(move.code) - 1000
-    if (!/^\d{4}$/.test(move.code ?? '') || !Number.isInteger(index) || index < 0 || index >= word.length) {
-      throw new Error('Ese código no pertenece a los jugadores simulados.')
-    }
-    const expired = !!next.play.expiresAt && now >= next.play.expiresAt
-    const slots = expired ? Array.from(word, () => null as string | null) : [...(next.play.slots ?? [])]
-    if (slots[index]) throw new Error('Ya has añadido ese código.')
-    slots[index] = word[index]
-    next.play.slots = slots
-    next.play.phase = slots.every(Boolean) ? 'finished' : 'collecting'
-    next.validated = next.play.phase === 'finished'
-    if (!next.play.expiresAt || expired) next.play.expiresAt = now + Number(settings.validationTimeLimitSeconds ?? 60) * 1000
-    return next
-  }
   if (assignment.gameType === 'SEMAFORO') {
     const questions = localPairQuestions(settings)
     if (move.move === 'pair') {
@@ -88,7 +68,7 @@ export function advanceLocalAssignment(assignment: MobileAssignment, move: Mobil
   return next
 }
 
-export function useLocalMobilePreview(gameType: 'L3TRAS' | 'SEMAFORO' | 'INFOCARDS', settings: PreviewSettings): ReturnType<typeof useMobilePlay> {
+export function useLocalMobilePreview(gameType: 'SEMAFORO', settings: PreviewSettings): ReturnType<typeof useMobilePlay> {
   const [assignment, setAssignment] = useState(() => initialLocalAssignment(gameType, settings))
   const [error, setError] = useState<string | null>(null)
   return {

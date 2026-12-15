@@ -21,7 +21,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 const prizes: HomePrize[] = [
-  { id: 'validation', slot: 'validation', heading: 'Premio', name: 'Entrada VIP', limit: 4, imageUrl: '/validation.png' },
+  { id: 'validation', slot: 'validation', heading: 'Premio', name: 'Entrada VIP', limit: 4, modelId: 'entrada' },
   { id: 'ranking', slot: 'ranking', heading: 'Premio top 2', name: 'Copa', limit: 3, topX: 2 },
   { id: 'raffle', slot: 'raffle', heading: 'Sorteo', name: 'Camiseta', limit: null },
 ]
@@ -72,7 +72,7 @@ it('rotates through every prize with its counters', async () => {
   render(<HomePrizes prizes={prizes} gameId="GAME" gameName="Event" />)
   expect(await screen.findByText('Entrada VIP')).toBeInTheDocument()
   expect(await screen.findByText('2/4')).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'Entrada VIP' })).toHaveAttribute('src', '/validation.png')
+  expect(screen.getByRole('img', { name: 'Entrada VIP' })).toHaveAttribute('src', '/prizes/previews/entrada.png')
   await act(async () => { vi.advanceTimersByTime(4000) })
   expect(screen.getByText('Copa')).toBeInTheDocument()
   expect(screen.getByText('3/3')).toBeInTheDocument()

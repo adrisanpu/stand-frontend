@@ -65,12 +65,12 @@ it('scans and redeems prizes without restricting the event in the general valida
 it('shows the redeemed prize image and name above the delivery confirmation and clears them on rescan', async () => {
   vi.mocked(publicApi.redeem).mockResolvedValue({
     ok: true, gameId: 'ABC123', playerId: 1, kind: 'ranking', delivered: true, label: 'adri',
-    prize: { name: 'Consola', limit: 3, imageUrl: '/console.png' },
+    prize: { name: 'Consola', limit: 3, modelId: 'camiseta' },
   })
   renderValidator()
   const message = await screen.findByText('Premio del ranking entregado a adri.')
   const image = screen.getByRole('img', { name: 'Consola' })
-  expect(image).toHaveAttribute('src', '/console.png')
+  expect(image).toHaveAttribute('src', '/prizes/previews/camiseta.png')
   expect(screen.getByText('Consola').parentElement?.nextElementSibling).toBe(message)
   expect(publicApi.redeem).toHaveBeenCalledWith('prize-token', 'ABC123')
   expect(stop).toHaveBeenCalled()

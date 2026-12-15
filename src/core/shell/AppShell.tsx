@@ -16,6 +16,7 @@ import { api } from '../../api/api'
 import { fetchUserMedia, resolveUserSelectedLogoUrl, type UserMediaResponse } from '../../api/userMedia'
 import { OperatorLanguageProvider, useOperatorLanguage } from './operatorLanguage'
 import { usePolling } from '../../hooks/usePolling'
+import { resolvePrizeModelId } from '../prizeModels'
 import type { PrizeCatalog } from '../prizes'
 import type { StackPrizePromotion } from '../../api/stackPrizes'
 import { stackPrizePromotions } from '../widgets/stackPrizePromotions'
@@ -161,7 +162,7 @@ function AppContent({ initialGame, onReturnToAdmin }: AppShellProps) {
             : label('prizeTopX') && { name: label('prizeTopX')!, limit: readMaxPrizeRanking(gameSettings) ?? null } }] : []),
         ...(showRaffle ? [{ slot: 'raffle' as const, heading: t('Sorteo', 'Raffle'), prize: catalog !== undefined ? catalog.raffle
           : label('prizeRaffle') && { name: label('prizeRaffle')!, limit: readMaxPrizeRaffle(gameSettings) ?? null } }] : []),
-      ].flatMap(({ slot, heading, prize }) => prize && (prize.name || prize.imageUrl) ? [{ ...prize, id: slot, slot, heading }] : [])
+      ].flatMap(({ slot, heading, prize }) => prize && (prize.name || resolvePrizeModelId(prize.modelId)) ? [{ ...prize, id: slot, slot, heading }] : [])
   const logo = current?.formLogoUrl ?? (userMedia ? resolveUserSelectedLogoUrl(userMedia) : null) ?? gameDefinition?.assets?.logo
   const hasGame = !!(gameId && gameName && gameDefinition)
   const ready = hasGame && current && !mediaLoading && !userLoading

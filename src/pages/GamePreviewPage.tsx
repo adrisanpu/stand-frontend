@@ -18,14 +18,7 @@ const DEMOS: Record<string, Record<string, unknown> | undefined> = {
   STACK: { ...DEFAULT_STACK_CONFIG },
   BASKET: {},
   DRIVE: {},
-  L3TRAS: { objectiveWord: 'STAND', validationTimeLimitSeconds: 60 },
-  INFOCARDS: {
-    cards: [
-      { id: 'welcome', title: '¡Bienvenido!', body: 'Descubre una experiencia creada para este evento.' },
-      { id: 'activity', title: 'Participa', body: 'Prueba las actividades y conoce todo lo que ocurre en el espacio.' },
-      { id: 'brand', title: 'Conecta', body: 'Comparte el momento y sigue explorando.' },
-    ],
-  },
+  LETRAS: { objectiveWord: 'STAND', primaryColor: '#1B7F5C', accentColor: '#D4A037' },
   EMPAREJA2: { numPairs: 3 },
   CUPIDO: undefined,
   SEMAFORO: {

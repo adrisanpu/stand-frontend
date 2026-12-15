@@ -91,7 +91,7 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
         ...shared.catalog.filter(prize => !result.program.catalog.some(item => item.sharedPrizeId === prize.id))
           .map((prize): StackPrizeItem => ({
             id: `shared_${prize.id}`, source: 'stand', sharedPrizeId: prize.id, name: prize.name,
-            imageKey: prize.imageKey, imageUrl: prize.imageUrl, stockTotal: null,
+            modelId: prize.modelId ?? null, imageKey: prize.imageKey, imageUrl: prize.imageUrl, stockTotal: null,
           })),
         ...(basket ? [] : kivly.rewards.filter(reward => !result.program.catalog.some(item =>
           item.source === 'kivly' && item.rewardId === reward.id && item.locationId === kivly.locationId))
@@ -199,7 +199,7 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
   useEffect(() => {
     const assigned = new Set(rules.flatMap(rule => rule.groups.flatMap(group => group.allocations.map(item => item.prizeId))))
     const prizes: PreviewPrize[] = catalog.filter(item => assigned.has(item.id)).map(item => ({
-      id: `${item.source}:${item.id}`, source: item.source, name: item.name, imageUrl: item.imageUrl,
+      id: `${item.source}:${item.id}`, source: item.source, name: item.name, modelId: item.modelId ?? null, imageUrl: item.imageUrl,
     }))
     previewCallback.current?.({ status: error ? 'error' : snapshot ? 'ready' : 'loading', prizes })
   }, [snapshot, error, rules, catalog])

@@ -39,7 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it.each(['EMPAREJA2', 'T1MER', 'RULETA', 'L3TRAS', 'CUPIDO', 'SEMAFORO', 'INFOCARDS', 'IMPOSTOR', 'STACK', 'BASKET', 'DRIVE'])(
+it.each(['EMPAREJA2', 'T1MER', 'RULETA', 'LETRAS', 'CUPIDO', 'SEMAFORO', 'IMPOSTOR', 'STACK', 'BASKET', 'DRIVE'])(
   'provides an original or existing static fallback for %s', type => {
     expect(homeDefaultImage(type)).toMatch(/^(data:image\/svg\+xml|\/games\/)/)
   },

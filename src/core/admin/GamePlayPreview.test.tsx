@@ -5,10 +5,9 @@ import GamePlayPreview from './GamePlayPreview'
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 it.each([
-  ['L3TRAS', 'Añadir letra'],
+  ['LETRAS', 'Pegar cromo'],
   ['SEMAFORO', 'Validar pareja'],
   ['CUPIDO', 'Validar pareja'],
-  ['INFOCARDS', 'Siguiente'],
 ])('previews %s without mounting an engine or requesting participant data', (gameType, button) => {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)

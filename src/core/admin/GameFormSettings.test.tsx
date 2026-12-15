@@ -374,7 +374,7 @@ it('enforces plan and read-only constraints', async () => {
 })
 
 it('previews radio answers locally without writes and rejects unavailable after-game timing', async () => {
-  snapshot.gameType = 'INFOCARDS'
+  snapshot.gameType = 'IMPOSTOR'
   snapshot.questions = [{ id: 'q1', text: 'Choose', options: [
     { title: 'One', payload: 'EVENT_q1_a' }, { title: 'Two', payload: 'EVENT_q1_b' },
   ] }]
@@ -567,7 +567,7 @@ it('preserves both drafts if another session changed a different edited section 
 })
 
 it('shows the light/dark overlay selector only for decoupled games, defaults to dark, and saves themeMode', async () => {
-  snapshot.gameType = 'L3TRAS'
+  snapshot.gameType = 'SEMAFORO'
   const { unmount } = render(<GameFormSettings gameId="EVENT" section="client" />)
   await screen.findByRole('combobox', { name: 'Idioma por defecto' })
   expect(screen.queryByRole('radiogroup', { name: 'Modo de la capa común' })).not.toBeInTheDocument()
@@ -600,4 +600,3 @@ it('shows the light/dark overlay selector only for decoupled games, defaults to 
   await screen.findByText('Configuración de cliente guardada y confirmada.')
   expect(snapshot.formConfig.appearance).toEqual({ colors: null, themeMode: 'light' })
 })
-

@@ -146,21 +146,21 @@ describe('STACK participant gameplay', () => {
     expect(publicApi.startStackAttempt).not.toHaveBeenCalled()
   })
 
-  it('refreshes a ranking prize image in results without recreating the scene or consuming another attempt', async () => {
+  it('refreshes a ranking prize model in results without recreating the scene or consuming another attempt', async () => {
     const scored = { ...assignment, score: 7, rank: 2 }
     const { rerender } = render(
       <StackParticipantPlay gameId="GAME1234" playerToken="token" assignment={scored}
         config={DEFAULT_STACK_CONFIG} startSupported finishSupported
-        prizeCatalog={{ ranking: { name: 'Consola', limit: null, topX: 3, imageUrl: '/first.png' } }} />
+        prizeCatalog={{ ranking: { name: 'Consola', limit: null, topX: 3, modelId: 'chupito' } }} />
     )
     await ready()
-    expect(screen.getByRole('img', { name: 'Consola' })).toHaveAttribute('src', '/first.png')
+    expect(screen.getByRole('img', { name: 'Consola' })).toHaveAttribute('src', '/prizes/previews/chupito.png')
     rerender(
       <StackParticipantPlay gameId="GAME1234" playerToken="token" assignment={scored}
         config={DEFAULT_STACK_CONFIG} startSupported finishSupported
-        prizeCatalog={{ ranking: { name: 'Consola', limit: null, topX: 3, imageUrl: '/fresh.png' } }} />
+        prizeCatalog={{ ranking: { name: 'Consola', limit: null, topX: 3, modelId: 'entrada' } }} />
     )
-    expect(screen.getByRole('img', { name: 'Consola' })).toHaveAttribute('src', '/fresh.png')
+    expect(screen.getByRole('img', { name: 'Consola' })).toHaveAttribute('src', '/prizes/previews/entrada.png')
     expect(createScene).toHaveBeenCalledTimes(1)
     expect(controller.start).not.toHaveBeenCalled()
     expect(publicApi.startStackAttempt).not.toHaveBeenCalled()
@@ -389,7 +389,7 @@ describe('STACK participant gameplay', () => {
       ok: true, gameId: 'GAME1234', gameType: 'STACK', playerToken: 'token',
       assignment: { ...assignment, score: 7, rank: 2 },
       prizes: [{ kind: 'ranking', token: 'signed-ranking-claim', delivered: false }],
-      prizeCatalog: { ranking: { name: 'Consola', limit: 3, topX: 3, imageUrl: '/prize.png' } },
+      prizeCatalog: { ranking: { name: 'Consola', limit: 3, topX: 3, modelId: 'entrada' } },
     })
     const { options } = await startGame()
     expect(publicApi.getPlayer).not.toHaveBeenCalled()
@@ -402,11 +402,12 @@ describe('STACK participant gameplay', () => {
     const viewport = screen.getByLabelText('Escena 3D de bloques apilados').parentElement!
     const qr = screen.getByRole('img', { name: 'QR Premio del ranking' })
     const image = screen.getByRole('img', { name: 'Consola' })
+    const viewer = screen.getByTestId('prize-model-viewer')
     const name = screen.getByText('Consola')
     expect(viewport).toContainElement(qr)
     expect(viewport).toContainElement(image)
     expect(viewport).toContainElement(name)
-    expect(image.nextElementSibling).toBe(name)
+    expect(viewer.nextElementSibling).toBe(name)
     expect(name.parentElement?.parentElement).toBe(qr.parentElement?.parentElement)
     expect(screen.queryByText('Muestra este QR en el punto de recogida para canjear tu premio.')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Premio del ranking' })).not.toBeInTheDocument()

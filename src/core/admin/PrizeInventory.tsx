@@ -4,6 +4,7 @@ import {
   type PrizeMovement,
 } from '../../api/prizeInventory'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
+import { prizeModelPreviewUrl, resolvePrizeModelId } from '../prizeModels'
 import type { SharedPrize } from '../../api/sharedPrizeCatalog'
 import { AdminIconButton } from './AdminIcon'
 
@@ -354,14 +355,14 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
           <caption className="sr-only">{t('Catálogo e inventario de premios', 'Prize catalog and inventory')}</caption>
           <thead><tr>
             <th scope="col" className="p-2"><span className="sr-only">{t('Selección', 'Selection')}</span></th>
-            {[t('Foto', 'Photo'), t('Nombre', 'Name'), t('Origen', 'Origin'),
+            {[t('Modelo', 'Model'), t('Nombre', 'Name'), t('Origen', 'Origin'),
             t('Stock', 'Stock'), t('Distribución', 'Distribution'), t('Partidas', 'Events')]
             .map(label => <th key={label} scope="col" className="p-2 whitespace-nowrap">{label}</th>)}</tr></thead>
           <tbody>{ids.map(id => {
             const item = entries.get(id)
             const definition = shared.get(id)
             const name = definition?.name ?? item!.name
-            const imageUrl = definition?.imageUrl ?? item?.imageUrl
+            const modelId = resolvePrizeModelId(definition?.modelId ?? item?.modelId)
             const editing = catalogEditor?.prizeId === id
             const expanded = editing || (!catalogBusy && selected === id)
             const isChosen = chosenId === id
@@ -376,8 +377,8 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
                     className="h-4 w-4 accent-primary" onClick={event => event.stopPropagation()}
                     onChange={() => open(id)} />
                 </td>
-                <td className="w-12 p-2">{imageUrl
-                  ? <img src={imageUrl} alt="" className="h-9 w-9 object-contain" />
+                <td className="w-12 p-2">{modelId
+                  ? <img src={prizeModelPreviewUrl(modelId)} alt="" className="h-9 w-9 object-contain" />
                   : <span aria-hidden="true" className="block h-9 w-9 rounded-md bg-current/5" />}</td>
                 <th scope="row" className="p-2 font-medium">{name}</th>
                 <td className="p-2">{item?.source === 'kivly' ? 'Kivly' : 'STAND'}</td>

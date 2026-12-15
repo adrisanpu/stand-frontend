@@ -5,8 +5,7 @@ import { kivlyApi } from '../../api/kivlyApi'
 import type { GameConfigProps, GameDefinition } from '../types'
 import GameConfigPanel, { GAME_CONFIG_SAVE_LABEL } from './GameConfigPanel'
 import T1merConfig from '../../games/t1mer/GameConfig'
-import L3trasConfig from '../../games/l3tras/GameConfig'
-import InfocardsConfig from '../../games/infocards/GameConfig'
+import LetrasConfig from '../../games/letras/GameConfig'
 import RuletaConfig from '../../games/ruleta/GameConfig'
 import StackConfig from '../../games/stack/GameConfig'
 import ImpostorConfig from '../../games/impostor/GameConfig'
@@ -39,8 +38,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(kivlyApi.getAccountConnection).mockResolvedValue({ connected: false, locationId: null, locations: [] })
   vi.mocked(kivlyApi.listRewards).mockResolvedValue([])
-  vi.mocked(api.get).mockImplementation(async (url: string) => {
-    if (url.startsWith('/v1/game/infocards')) return { ok: true, gameId: 'ABC123', cards: [{ id: 'c1', title: 'Hola', body: 'Texto', order: 0 }] }
+  vi.mocked(api.get).mockImplementation(async () => {
     return gameResponse()
   })
   vi.mocked(api.put).mockResolvedValue({ ok: true })
@@ -114,7 +112,7 @@ describe('mobile event links', () => {
 
 describe('unified game configuration save', () => {
   it('uses shared form settings for the legacy registration-only entry without loading or saving access', () => {
-    render(<GameConfigPanel registrationOnly gameId="ABC123" gameDefinition={definition('L3TRAS', L3trasConfig)}
+    render(<GameConfigPanel registrationOnly gameId="ABC123" gameDefinition={definition('LETRAS', LetrasConfig)}
       settings={{}} onSettingsChange={vi.fn()} onSaved={vi.fn()} />)
     expect(screen.getByTestId('shared-form-settings')).toHaveTextContent('ABC123')
     expect(screen.queryByLabelText('Mostrar teléfono (opcional)')).not.toBeInTheDocument()
@@ -214,20 +212,16 @@ describe('unified game configuration save', () => {
     expect(footer()).toBeEnabled()
   })
 
-  it('pairs L3TRAS short fields without changing their draft or validation', async () => {
-    mount(definition('L3TRAS', L3trasConfig))
+  it('saves LETRAS word and album stage colors without timer', async () => {
+    mount(definition('LETRAS', LetrasConfig))
     await waitFor(() => expect(footer()).toBeEnabled())
     const word = screen.getByRole('textbox', { name: 'Palabra objetivo' })
-    const time = screen.getByRole('spinbutton', { name: 'Tiempo para completar la palabra (segundos)' })
-    const grid = word.parentElement?.parentElement
-    expect(grid).toBe(time.parentElement?.parentElement)
-    expect(grid).toHaveClass('grid', 'grid-cols-2')
     fireEvent.change(word, { target: { value: 'PIZZA' } })
-    fireEvent.change(time, { target: { value: '90' } })
     expect(api.put).not.toHaveBeenCalled()
     fireEvent.click(footer())
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/v1/game', {
-      gameId: 'ABC123', settings: { l3tras: { objectiveWord: 'PIZZA', validationTimeLimitSeconds: 90 } },
+      gameId: 'ABC123',
+      settings: { letras: { objectiveWord: 'PIZZA', primaryColor: '#1B7F5C', accentColor: '#D4A037' } },
     }))
   })
 
@@ -348,24 +342,10 @@ describe('unified game configuration save', () => {
     expect(screen.getByLabelText('Palabras (una por línea)')).toHaveClass('w-full')
   })
 
-  it('limits INFOCARDS AI controls to card generation', async () => {
-    mount(definition('INFOCARDS', InfocardsConfig))
-    await waitFor(() => expect(footer()).toBeEnabled())
-    fireEvent.click(screen.getByRole('button', { name: 'IA' }))
-    const grid = screen.getByLabelText('Nº de tarjetas').parentElement?.parentElement
-    expect(grid).toHaveClass('grid', 'grid-cols-1')
-    expect(screen.queryByLabelText('Generar cuestionario')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Nº preguntas')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Nº respuestas')).not.toBeInTheDocument()
-    expect(grid).not.toContainElement(screen.getByPlaceholderText('Describe tu producto, servicio o marca aquí...'))
-    expect(api.put).not.toHaveBeenCalled()
-  })
-
   it.each([
     ['T1MER', T1merConfig],
-    ['L3TRAS', L3trasConfig],
+    ['LETRAS', LetrasConfig],
     ['RULETA', RuletaConfig],
-    ['INFOCARDS', InfocardsConfig],
     ['CUPIDO', undefined],
   ] as const)('renders a single footer save button for %s', async (id, Config) => {
     mount(definition(id, Config))
@@ -454,7 +434,7 @@ describe('unified game configuration save', () => {
   })
 
   it('keeps rule validation and persists nothing when it fails', async () => {
-    mount(definition('L3TRAS', L3trasConfig), { objectiveWord: 'STAND' })
+    mount(definition('LETRAS', LetrasConfig), { objectiveWord: 'STAND' })
     await waitFor(() => expect(footer()).toBeEnabled())
     fireEvent.change(screen.getByPlaceholderText('STAND'), { target: { value: '' } })
     fireEvent.click(footer())
@@ -465,7 +445,7 @@ describe('unified game configuration save', () => {
   it('disables the form and footer while saving', async () => {
     let resolvePut: (value: unknown) => void = () => {}
     vi.mocked(api.put).mockImplementationOnce(() => new Promise((resolve) => { resolvePut = resolve }))
-    const { onSaved, onSavingChange } = mount(definition('L3TRAS', L3trasConfig), { objectiveWord: 'STAND' })
+    const { onSaved, onSavingChange } = mount(definition('LETRAS', LetrasConfig), { objectiveWord: 'STAND' })
     await waitFor(() => expect(footer()).toBeEnabled())
     fireEvent.click(footer())
     const busy = await screen.findByRole('button', { name: 'Guardando...' })
@@ -480,28 +460,4 @@ describe('unified game configuration save', () => {
     expect(onSavingChange).toHaveBeenLastCalledWith(false)
   })
 
-  it('keeps INFOCARDS layout edits as a draft until the footer save', async () => {
-    const { onSaved, onSettingsChange } = mount(definition('INFOCARDS', InfocardsConfig))
-    const layout = await screen.findByDisplayValue('Arriba')
-    fireEvent.change(layout, { target: { value: 'left' } })
-    expect(onSettingsChange).not.toHaveBeenCalled()
-    await waitFor(() => expect(footer()).toBeEnabled())
-    fireEvent.click(footer())
-    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
-    expect(onSaved.mock.calls[0][0]).toMatchObject({ cardLayouts: { c1: 'left' }, playMode: 'mobile', joinChannel: 'web' })
-    expect(api.put).toHaveBeenCalledTimes(2)
-    expect(api.put).toHaveBeenCalledWith('/v1/game/infocards', expect.objectContaining({ cardLayouts: { c1: 'left' } }))
-  })
-
-  it('saves edited INFOCARDS cards through their endpoint before applying', async () => {
-    const { onSaved } = mount(definition('INFOCARDS', InfocardsConfig))
-    fireEvent.change(await screen.findByDisplayValue('Hola'), { target: { value: 'Nuevo' } })
-    await waitFor(() => expect(footer()).toBeEnabled())
-    fireEvent.click(footer())
-    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
-    expect(api.put).toHaveBeenCalledWith('/v1/game/infocards', expect.objectContaining({
-      gameId: 'ABC123',
-      cards: [expect.objectContaining({ id: 'c1', title: 'Nuevo' })],
-    }))
-  })
 })
