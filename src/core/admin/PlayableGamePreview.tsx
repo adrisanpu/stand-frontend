@@ -17,6 +17,11 @@ import BasketStage from '../../games/basket/BasketStage'
 import { useLocalBasketPreviewController } from '../../games/basket/useBasketController'
 import DriveStage from '../../games/drive/DriveStage'
 import { useLocalDrivePreviewController } from '../../games/drive/useDriveController'
+import Duel3Stage from '../../games/duel3/Duel3Stage'
+import { duel3Audio } from '../../games/duel3/duel3Audio'
+import { DUEL3_CONFIG, pickAiMove, resolveRpsRound } from '../../games/duel3/duel3Engine'
+import type { RoundWinner, RpsMove } from '../../games/duel3/duel3Types'
+import '../../games/duel3/duel3.css'
 import Empareja2Stage from '../../games/empareja2/Empareja2Stage'
 import { createLocalEmpareja2PreviewAdapter, type LocalEmpareja2PreviewSimulation } from '../../games/empareja2/empareja2Adapter'
 import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS, type Empareja2CatalogPair, type Empareja2StageResult, type Empareja2ValidationFeedback } from '../../games/empareja2/empareja2Types'
@@ -35,7 +40,7 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
   const integer = (value: unknown, min: number, max: number) =>
     typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
   switch (gameType) {
-    case 'T1MER': case 'SEMAFORO': case 'BASKET': case 'DRIVE': return null
+    case 'T1MER': case 'SEMAFORO': case 'BASKET': case 'DRIVE': case 'DUEL3': return null
     case 'STACK': return isStackConfig(settings) ? null : t('Revisa la configuración de STACK antes de probar.', 'Check the STACK settings before playing.')
     case 'RULETA': return isRuletaConfig(settings) ? null : t('Revisa los paneles y pesos de RULETA antes de probar.', 'Check the RULETA panels and weights before playing.')
     case 'L3TRAS':
@@ -750,6 +755,116 @@ function DrivePreview() {
   )
 }
 
+function Duel3Preview() {
+  const { t } = useOperatorLanguage()
+  const [round, setRound] = useState(1)
+  const [myScore, setMyScore] = useState(0)
+  const [aiScore, setAiScore] = useState(0)
+  const [selectedMove, setSelectedMove] = useState<RpsMove>('rock')
+  const [phase, setPhase] = useState<'choosing' | 'clash' | 'finished'>('choosing')
+  const [history, setHistory] = useState<RpsMove[]>([])
+  const [muted, setMuted] = useState(false)
+  const [clash, setClash] = useState<{
+    key: string
+    myMove: RpsMove
+    rivalMove: RpsMove
+    winner: RoundWinner
+    mySide: 'p1'
+  } | null>(null)
+
+  const handleReset = () => {
+    setRound(1)
+    setMyScore(0)
+    setAiScore(0)
+    setSelectedMove('rock')
+    setPhase('choosing')
+    setHistory([])
+    setClash(null)
+  }
+
+  const handleConfirm = () => {
+    if (phase !== 'choosing') return
+    duel3Audio.playLock()
+    const aiMove = pickAiMove(history)
+    const winner = resolveRpsRound(selectedMove, aiMove)
+    setMyScore(s => s + (winner === 'p1' ? 1 : 0))
+    setAiScore(s => s + (winner === 'p2' ? 1 : 0))
+    setHistory(h => [...h, selectedMove])
+    setClash({
+      key: `preview:${round}:${Date.now()}`,
+      myMove: selectedMove,
+      rivalMove: aiMove,
+      winner,
+      mySide: 'p1',
+    })
+    setPhase('clash')
+  }
+
+  const handleAdvance = () => {
+    if (myScore >= DUEL3_CONFIG.targetWins || aiScore >= DUEL3_CONFIG.targetWins) {
+      setPhase('finished')
+      return
+    }
+    setRound(r => (clash?.winner === 'tie' ? r : r + 1))
+    setClash(null)
+    setPhase('choosing')
+  }
+
+  if (phase === 'finished') {
+    const won = myScore >= DUEL3_CONFIG.targetWins
+    return (
+      <div className="duel3-shell duel3-preview-host flex h-[540px] w-full flex-col items-center justify-center rounded-xl p-6 text-center">
+        <div className="duel3-glass-panel w-full max-w-xs space-y-3 p-6">
+          <span className="duel3-eyebrow">{t('PRUEBA LOCAL DUEL3', 'DUEL3 LOCAL PREVIEW')}</span>
+          <h2 className="text-2xl font-extrabold text-white">
+            {won ? t('¡Victoria!', 'Victory!') : t('Derrota', 'Defeat')}
+          </h2>
+          <p className="text-3xl font-black tabular-nums text-white">{myScore} – {aiScore}</p>
+          <p className="text-xs text-[#b7cef4]">
+            {t('Prueba local sin guardado ni ranking real.', 'Local preview with no saving or live leaderboard.')}
+          </p>
+          <button type="button" className="duel3-cta-white w-full" onClick={handleReset}>
+            {t('Jugar otra vez', 'Play again')}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="duel3-shell duel3-preview-host relative h-[540px] w-full overflow-hidden rounded-xl">
+      <div className="h-full w-full">
+        <Duel3Stage
+          phase={phase}
+          roundNumber={round}
+          myAlias="Alex"
+          rivalAlias={t('La Máquina', 'AI Bot')}
+          myScore={myScore}
+          rivalScore={aiScore}
+          targetWins={DUEL3_CONFIG.targetWins}
+          opponentConfirmed={phase === 'clash'}
+          selectedMove={selectedMove}
+          locked={phase !== 'choosing'}
+          reducedMotion={false}
+          clash={clash}
+          muted={muted}
+          onToggleMute={() => {
+            const next = !muted
+            duel3Audio.setMuted(next)
+            setMuted(next)
+          }}
+          onSelectMove={(move) => {
+            duel3Audio.playSelect()
+            setSelectedMove(move)
+          }}
+          onConfirmMove={handleConfirm}
+          onAdvanceAfterClash={handleAdvance}
+        />
+      </div>
+    </div>
+  )
+}
+
 export default function PlayableGamePreview({ gameType, settings, gameId, content }: {
   gameType: string; settings: PreviewSettings; gameId?: string; content?: PreviewContent
 }) {
@@ -763,6 +878,7 @@ export default function PlayableGamePreview({ gameType, settings, gameId, conten
     case 'IMPOSTOR': return <ImpostorPreview settings={settings} />
     case 'BASKET': return <BasketPreview />
     case 'DRIVE': return <DrivePreview />
+    case 'DUEL3': return <Duel3Preview />
     default: return null
   }
 }

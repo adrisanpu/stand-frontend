@@ -47,7 +47,7 @@ export default function GamePlayPreview({ gameType, settings, gameId, content, f
     }
   }, [])
   const type = normalizeGameType(gameType)
-  if (settings === undefined && type !== 'BASKET' && type !== 'DRIVE') return <StaticGamePlayPreview gameType={gameType} />
+  if (settings === undefined && !['BASKET', 'DRIVE', 'DUEL3'].includes(type)) return <StaticGamePlayPreview gameType={gameType} />
   const error = previewConfigurationError(type, settings ?? {}, t)
   return <section className="flex min-h-full flex-col gap-3" aria-label={t('Prueba jugable aislada', 'Isolated playable preview')}>
     {changed && <p role="status">{t('La configuración ha cambiado. La prueba se ha reiniciado con el borrador.', 'Settings changed. The preview restarted with the draft.')}</p>}
@@ -91,6 +91,12 @@ function StaticGamePlayPreview({ gameType }: { gameType: string }) {
       >
         <h2 className="text-xl font-bold tracking-wider">DRIVE</h2>
         <p className="text-sm text-white/85">{t('Recorre la costa de Barcelona esquivando tráfico y obras con el volante.', 'Cruise the Barcelona coast dodging traffic and roadworks with the steering wheel.')}</p>
+        <button type="button" disabled className={actionClass}>{t('EMPEZAR', 'START')}</button>
+      </div>
+    case 'DUEL3':
+      return <div className="relative flex min-h-[380px] flex-col items-center justify-between overflow-hidden rounded-2xl border border-[#2f7dff]/40 bg-[#040b1d] p-6 text-center text-white">
+        <h2 className="text-xl font-bold tracking-wider">DUEL3</h2>
+        <p className="text-sm text-[#b7cef4]">{t('Duelos 3D de Piedra, Papel o Tijera cara a cara con piezas de cristal cobalto.', '3D Rock-Paper-Scissors face-to-face duels with cobalt-crystal pieces.')}</p>
         <button type="button" disabled className={actionClass}>{t('EMPEZAR', 'START')}</button>
       </div>
     case 'L3TRAS':

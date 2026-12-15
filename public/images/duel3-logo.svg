@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="d3bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a1f52" />
+      <stop offset="52%" stop-color="#040b1d" />
+      <stop offset="100%" stop-color="#071946" />
+    </linearGradient>
+    <radialGradient id="d3glow" cx="50%" cy="44%" r="48%">
+      <stop offset="0%" stop-color="#2f7dff" stop-opacity="0.55" />
+      <stop offset="65%" stop-color="#1348c7" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#040b1d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="d3gem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7cc4ff" />
+      <stop offset="45%" stop-color="#2673ff" />
+      <stop offset="100%" stop-color="#0a2ea6" />
+    </linearGradient>
+  </defs>
+
+  <rect width="240" height="240" rx="34" fill="url(#d3bg)" />
+  <rect x="3" y="3" width="234" height="234" rx="31" fill="none" stroke="#6db8ff" stroke-opacity="0.38" stroke-width="2" />
+  <circle cx="120" cy="102" r="90" fill="url(#d3glow)" />
+
+  <!-- Faceted cobalt crystal rock emblem (left) -->
+  <g transform="translate(52, 54)">
+    <polygon points="34,4 62,18 68,48 44,68 12,60 4,30" fill="url(#d3gem)" stroke="#a8dcff" stroke-width="1.8" stroke-linejoin="round" />
+    <polygon points="34,4 44,34 62,18" fill="#a2dbff" fill-opacity="0.45" />
+    <polygon points="4,30 44,34 12,60" fill="#061e78" fill-opacity="0.55" />
+  </g>
+
+  <!-- Curved pearlescent sheet accent (top-center) -->
+  <path d="M104 42c16-7 32-5 44 4l-12 40c-12-7-26-7-42-1z" fill="#f3f7ff" fill-opacity="0.94" stroke="#b9d7ff" stroke-width="1.5" stroke-linejoin="round" />
+
+  <!-- Cobalt loop scissors emblem (right) -->
+  <g transform="translate(114, 62)" stroke-linecap="round">
+    <path d="M8 52 54 14M10 18 54 50" stroke="#e5eefc" stroke-width="5.2" />
+    <circle cx="54" cy="14" r="9.5" fill="#09298a" stroke="#4da3ff" stroke-width="3.6" />
+    <circle cx="54" cy="50" r="9.5" fill="#09298a" stroke="#4da3ff" stroke-width="3.6" />
+    <circle cx="31" cy="34" r="4" fill="#ffffff" />
+  </g>
+
+  <!-- Bold DUEL3. wordmark -->
+  <text x="120" y="192" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="38" font-weight="900" letter-spacing="1.5" fill="#ffffff">
+    DUEL3<tspan fill="#2f7dff">.</tspan>
+  </text>
+  <text x="120" y="214" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" letter-spacing="2.2" fill="#8eb8ff">
+    PIEDRA · PAPEL · TIJERA
+  </text>
+</svg>
