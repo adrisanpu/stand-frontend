@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import { STORAGE_KEY_THEME_MODE } from '../storageKeys'
 import IntegrationsSettings from '../settings/IntegrationsSettings'
 import { OperatorLanguageProvider, OperatorLanguageSelector, useOperatorLanguage } from '../shell/operatorLanguage'
-import { ThemeProvider, useAppThemeIsDark, useStandLogo } from '../theme'
+import { ThemeProvider, useAppThemeIsDark } from '../theme'
 import AdminGames from './AdminGames'
 import ClientsAdmin from './ClientsAdmin'
 import PrizeAdministration from './PrizeAdministration'
@@ -25,7 +25,6 @@ export default function AdminShell() {
 function AdminContent() {
   const { language, t } = useOperatorLanguage()
   const isDarkMode = useAppThemeIsDark()
-  const logo = useStandLogo()
   const location = useLocation()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -60,7 +59,7 @@ function AdminContent() {
         className={`admin-sidebar border-b border-current/10 p-4 md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:border-b-0 md:border-r ${configuringGame ? 'opacity-50' : ''}`}>
         <div className="flex items-center justify-between gap-3">
           <Link to="/admin/games" aria-label={t('STAND — Administración', 'STAND — Administration')}>
-            <img src={logo} alt="STAND" className="admin-brand-mark h-10 w-32 object-contain" />
+            <img src="/images/stand-logo-light.png" alt="STAND" className="h-10 w-32 object-contain" />
           </Link>
           <button type="button" className="rounded-lg border border-current/20 px-3 py-2 md:hidden"
             aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={() => setMenuOpen(!menuOpen)}>
