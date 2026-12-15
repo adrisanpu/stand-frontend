@@ -1,0 +1,1267 @@
+/* ==========================================================================
+   SUDORÍN · Cruces de Barcelona — Scoped Sunset Voxel Styles
+   Palette: Amber lit faces (#F89158 / #FAC110), Plum shadows (#4B253D / #2D1426)
+   ========================================================================== */
+
+.sudorin-viewport-shell {
+  min-height: 100dvh;
+  width: 100%;
+  background: radial-gradient(circle at 20% 10%, #4d223f 0%, #231120 75%);
+  color: #fbe3c8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.sudorin-viewport-shell--clean,
+.sudorin-viewport-shell--mobile {
+  padding: 0;
+}
+
+.sudorin-viewport-shell--clean {
+  background: #000;
+}
+
+.sudorin-stage-frame {
+  position: relative;
+  width: min(100vw, calc(100dvh * 9 / 16));
+  max-width: 540px;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background: #4b253d;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+
+.sudorin-viewport-shell--clean .sudorin-stage-frame {
+  max-width: none;
+  width: min(100vw, calc(100dvh * 9 / 16));
+  height: min(100dvh, calc(100vw * 16 / 9));
+  box-shadow: none;
+}
+
+.sudorin-stage-frame--mobile {
+  width: min(100vw, calc(100dvh * 9 / 16));
+  height: min(100dvh, calc(100vw * 16 / 9));
+  max-width: 540px;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 560px) {
+  .sudorin-stage-frame--mobile {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    aspect-ratio: auto;
+  }
+}
+
+.sudorin-game-board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+.sudorin-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.sudorin-impact-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 198, 130, 0.35);
+  pointer-events: none;
+  animation: sudorin-flash 0.28s ease-out forwards;
+}
+
+@keyframes sudorin-flash {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* HUD */
+.sudorin-hud-distance {
+  position: absolute;
+  top: 1.4%;
+  left: 2.2%;
+  padding: 6px 14px 7px;
+  border-radius: 8px;
+  background: rgba(46, 24, 30, 0.9);
+  color: #fae0be;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-weight: 900;
+  font-size: clamp(22px, 5.2vw, 34px);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 rgba(30, 12, 20, 0.9);
+  pointer-events: none;
+  user-select: none;
+  z-index: 4;
+}
+
+.sudorin-hud-distance__unit {
+  font-size: 0.72em;
+  margin-left: 0.16em;
+  font-weight: 800;
+}
+
+.sudorin-hud-actions {
+  position: absolute;
+  top: 1.4%;
+  right: 2.2%;
+  display: flex;
+  gap: 6px;
+  z-index: 5;
+}
+
+.sudorin-hud-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 2px solid rgba(250, 224, 190, 0.32);
+  background: rgba(46, 24, 30, 0.9);
+  color: #fae0be;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sudorin-first-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+  width: calc(100% - 28px);
+  max-width: 340px;
+  text-align: center;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(37, 16, 32, 0.9);
+  border: 2px solid #f89158;
+  color: #ffe8cc;
+  font-weight: 800;
+  font-size: 14px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sudorin-lag-warning {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 14px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(242, 46, 101, 0) 0%, rgba(217, 36, 75, 0.95) 35%);
+  color: #fff6e8;
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Pause & Vouchers modal */
+.sudorin-pause-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(25, 10, 22, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 20;
+}
+
+.sudorin-pause-card {
+  width: 100%;
+  max-width: 320px;
+  background: #33162d;
+  border: 3px solid #f89158;
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  box-shadow: 0 12px 0 #1c0b19;
+}
+
+.sudorin-pause-card h2 {
+  margin: 0;
+  font-size: 24px;
+  color: #ffdcb3;
+}
+
+.sudorin-pause-card__meta {
+  margin: 0 0 6px;
+  color: #e6b79c;
+  font-size: 14px;
+}
+
+/* Shared CTA buttons */
+.sudorin-cta-primary,
+.sudorin-cta-secondary,
+.sudorin-cta-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  border-radius: 10px;
+  padding: 13px 18px;
+  font-weight: 900;
+  font-size: 16px;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.08s ease;
+}
+
+.sudorin-cta-primary {
+  background: linear-gradient(180deg, #ffae63 0%, #f2743b 100%);
+  color: #240c1c;
+  border: 2px solid #ffd8a8;
+  box-shadow: 0 5px 0 #8a3123;
+}
+
+.sudorin-cta-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 3px 0 #8a3123;
+}
+
+.sudorin-cta-secondary {
+  background: #512245;
+  color: #ffe8cc;
+  border: 2px solid rgba(248, 145, 88, 0.55);
+  box-shadow: 0 4px 0 #260f21;
+}
+
+.sudorin-cta-ghost {
+  background: transparent;
+  color: #e3b39a;
+  border: 1px solid rgba(248, 145, 88, 0.3);
+  font-size: 13px;
+  padding: 9px 14px;
+}
+
+/* ==========================================================================
+   Character Selector (Screen 01)
+   ========================================================================== */
+.sudorin-selector {
+  height: 100%;
+  width: 100%;
+  padding: 18px 16px 14px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(180deg, #5d2948 0%, #3a1932 58%, #281024 100%);
+  overflow-y: auto;
+}
+
+.sudorin-selector__header {
+  text-align: center;
+}
+
+.sudorin-selector__brand {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ffa86b;
+  text-transform: uppercase;
+}
+
+.sudorin-selector__title {
+  margin: 4px 0 0;
+  font-size: clamp(22px, 6vw, 28px);
+  font-weight: 900;
+  color: #fff0d8;
+}
+
+.sudorin-selector__record {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(250, 193, 16, 0.18);
+  border: 1px solid rgba(250, 193, 16, 0.5);
+  color: #ffd859;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.sudorin-selector__stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.sudorin-selector__arrow {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 2px solid rgba(248, 145, 88, 0.5);
+  background: #481e3d;
+  color: #ffe4c4;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sudorin-selector__preview-box {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 60%, rgba(255, 164, 96, 0.3) 0%, rgba(45, 19, 40, 0.7) 72%);
+  border: 2px solid rgba(248, 145, 88, 0.35);
+}
+
+.sudorin-selector__canvas {
+  width: 210px;
+  height: 210px;
+  image-rendering: pixelated;
+}
+
+.sudorin-selector__badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(45, 18, 39, 0.85);
+  color: #ffc894;
+  border: 1px solid rgba(255, 200, 148, 0.4);
+}
+
+.sudorin-selector__info {
+  text-align: center;
+  min-height: 68px;
+}
+
+.sudorin-selector__name {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  color: #ffd79e;
+}
+
+.sudorin-selector__narrator {
+  margin: 4px 8px 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #f5d2bc;
+}
+
+.sudorin-selector__roster {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.sudorin-roster-chip {
+  background: #3d1935;
+  border: 2px solid rgba(248, 145, 88, 0.25);
+  border-radius: 10px;
+  padding: 7px 3px;
+  color: #efd0bc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.sudorin-roster-chip--active {
+  background: #5b254b;
+  border-color: #fac110;
+  color: #fff6e6;
+  box-shadow: 0 0 0 2px rgba(250, 193, 16, 0.28);
+}
+
+.sudorin-roster-chip__dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 2px solid rgba(255, 240, 220, 0.65);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.sudorin-roster-chip__label {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.sudorin-selector__footer-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sudorin-chip-btn {
+  background: rgba(56, 24, 49, 0.8);
+  border: 1px solid rgba(248, 145, 88, 0.35);
+  color: #e9bea6;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sudorin-chip-btn--on {
+  background: #fac110;
+  color: #291022;
+  border-color: #fff0b3;
+}
+
+/* ==========================================================================
+   Gachapon Machine (Section 06)
+   ========================================================================== */
+.sudorin-gacha {
+  height: 100%;
+  width: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, #5c2745 0%, #34162d 100%);
+  overflow-y: auto;
+}
+
+.sudorin-gacha__header {
+  text-align: center;
+}
+
+.sudorin-gacha__distance {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffbe85;
+}
+
+.sudorin-gacha__title {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff0d8;
+}
+
+.sudorin-gacha-body {
+  width: 100%;
+  max-width: 290px;
+  background: linear-gradient(180deg, #f27e46 0%, #c95232 100%);
+  border: 3px solid #ffd5a8;
+  border-radius: 18px;
+  padding: 12px;
+  box-sizing: border-box;
+  box-shadow: 0 10px 0 #5b1d33;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.sudorin-gacha-cap {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #2c1021;
+  background: #ffd39c;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+.sudorin-gacha-hopper {
+  width: 220px;
+  height: 156px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 3px solid #4c1d3d;
+  background: #381b33;
+}
+
+.sudorin-gacha-hopper__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.sudorin-gacha-middle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.sudorin-gacha-crank {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 4px solid #3c1833;
+  background: #ffd166;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 4px 0 #6e2a26;
+}
+
+.sudorin-gacha-crank__dial {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #fff2d6;
+  border: 2px solid #8a3a28;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sudorin-gacha-crank__bar {
+  width: 34px;
+  height: 10px;
+  border-radius: 4px;
+  background: #522246;
+}
+
+.sudorin-gacha-spin-btn {
+  padding: 12px 22px;
+}
+
+.sudorin-gacha-tray {
+  width: 100%;
+  min-height: 92px;
+  border-radius: 12px;
+  background: #2f142a;
+  border: 3px solid #592549;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+}
+
+.sudorin-gacha-tray__hint {
+  font-size: 12px;
+  color: #deb29a;
+  text-align: center;
+}
+
+.sudorin-falling-capsule,
+.sudorin-tray-capsule {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.sudorin-capsule-top {
+  display: block;
+  width: 48px;
+  height: 24px;
+  border-radius: 24px 24px 0 0;
+  border: 2px solid #230f1f;
+  border-bottom: 2px solid #230f1f;
+  transition: transform 0.35s ease-out;
+}
+
+.sudorin-capsule-bottom {
+  display: block;
+  width: 48px;
+  height: 24px;
+  border-radius: 0 0 24px 24px;
+  background: #fff3e2;
+  border: 2px solid #230f1f;
+  border-top: none;
+  transition: transform 0.35s ease-out;
+}
+
+.sudorin-tray-open-btn {
+  width: 100%;
+  background: #542246;
+  border: 2px solid #ffd26e;
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  cursor: pointer;
+  color: #fff6e8;
+}
+
+.sudorin-tray-open-btn__label {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.sudorin-tray-open-btn--opening .sudorin-capsule-top {
+  transform: translate(-14px, -16px) rotate(-28deg);
+}
+
+.sudorin-tray-open-btn--opening .sudorin-capsule-bottom {
+  transform: translate(14px, 12px) rotate(24deg);
+}
+
+.sudorin-capsule-smoke {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 240, 220, 0.85) 0%, rgba(255, 200, 140, 0) 70%);
+  animation: sudorin-smoke 0.4s ease-out forwards;
+}
+
+@keyframes sudorin-smoke {
+  from { transform: scale(0.6); opacity: 1; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+
+.sudorin-gacha-error {
+  width: 100%;
+  max-width: 290px;
+  background: #4d192b;
+  border: 2px solid #ff6b6b;
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.sudorin-gacha-error__id {
+  font-family: monospace;
+  font-size: 11px;
+  color: #ffc5a8;
+}
+
+.sudorin-demo-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #f3c4a2;
+}
+
+.sudorin-demo-bar select {
+  background: #2f142a;
+  color: #fff0d8;
+  border: 1px solid rgba(248, 145, 88, 0.5);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   Prize Card & Crisp QR (Section 06)
+   ========================================================================== */
+.sudorin-prize-screen {
+  height: 100%;
+  width: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: linear-gradient(180deg, #532341 0%, #2c1227 100%);
+  overflow-y: auto;
+}
+
+.sudorin-prize-card {
+  width: 100%;
+  background: #361730;
+  border: 3px solid #f89158;
+  border-radius: 16px;
+  padding: 18px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  box-shadow: 0 10px 0 #1c0a19;
+}
+
+.sudorin-prize-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.sudorin-prize-card__pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: #200a19;
+  font-weight: 900;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.sudorin-prize-card__demo {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #3c2659;
+  border: 1px solid #b58cff;
+  color: #e6d6ff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sudorin-prize-card__redeemed {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #1f5c3a;
+  color: #c9ffe0;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sudorin-prize-card__pending {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #6e4512;
+  color: #ffe3a8;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sudorin-prize-card__headline {
+  margin: 2px 0 0;
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 900;
+  color: #fff2dc;
+}
+
+.sudorin-prize-card__instruction {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffc594;
+}
+
+.sudorin-prize-card__details {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #f3d7c6;
+  background: rgba(25, 9, 22, 0.45);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.sudorin-qr-box {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.sudorin-qr-box--compact {
+  padding: 6px;
+}
+
+.sudorin-qr-canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.sudorin-prize-card__code {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #ffe5be;
+}
+
+.sudorin-prize-card__actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Vouchers list */
+.sudorin-vouchers-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.sudorin-vouchers-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #2b1227;
+  border: 1px solid rgba(248, 145, 88, 0.3);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.sudorin-vouchers-list__code {
+  font-family: monospace;
+  color: #ffc594;
+}
+
+.sudorin-vouchers-list__status {
+  font-size: 11px;
+  color: #d6a791;
+}
+
+/* ==========================================================================
+   Staff Redemption Console (`/sudorin/canje`)
+   ========================================================================== */
+.sudorin-staff-shell {
+  min-height: 100dvh;
+  background: #231120;
+  color: #fbe3c8;
+  padding: 20px;
+  box-sizing: border-box;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.sudorin-staff-container {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.sudorin-staff-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.sudorin-staff-header h1 {
+  margin: 4px 0 0;
+  font-size: 26px;
+}
+
+.sudorin-staff-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.sudorin-staff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.sudorin-staff-panel {
+  background: #33162d;
+  border: 2px solid rgba(248, 145, 88, 0.4);
+  border-radius: 14px;
+  padding: 18px;
+}
+
+.sudorin-staff-panel h2,
+.sudorin-staff-panel h3 {
+  margin-top: 0;
+  color: #ffd8ab;
+}
+
+.sudorin-staff-note {
+  font-size: 13px;
+  color: #deb29a;
+}
+
+.sudorin-staff-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sudorin-staff-search input {
+  flex: 1;
+  min-width: 180px;
+  background: #220e1e;
+  color: #fff3e0;
+  border: 1px solid rgba(248, 145, 88, 0.5);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+
+.sudorin-camera-box {
+  margin: 10px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid #f89158;
+}
+
+.sudorin-camera-video {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+}
+
+.sudorin-staff-feedback {
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin: 10px 0;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.sudorin-staff-feedback--ok {
+  background: rgba(34, 139, 76, 0.25);
+  border: 1px solid #4dd49b;
+  color: #c8ffe4;
+}
+
+.sudorin-staff-feedback--warn {
+  background: rgba(245, 179, 25, 0.2);
+  border: 1px solid #fac110;
+  color: #ffeaa8;
+}
+
+.sudorin-staff-feedback--err {
+  background: rgba(235, 64, 52, 0.25);
+  border: 1px solid #ff6b6b;
+  color: #ffd0cc;
+}
+
+.sudorin-staff-voucher-box {
+  margin-top: 12px;
+  background: #271023;
+  border: 2px solid #f89158;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sudorin-staff-code {
+  font-size: 13px;
+  color: #f3c4a2;
+}
+
+.sudorin-stock-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.sudorin-stock-card {
+  background: #271023;
+  border: 1px solid rgba(248, 145, 88, 0.35);
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sudorin-stock-card strong {
+  font-size: 26px;
+  color: #fac110;
+}
+
+.sudorin-demo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   16:9 Live Big-Screen Ranking (`/sudorin/ranking`)
+   ========================================================================== */
+.sudorin-ranking-screen {
+  min-height: 100dvh;
+  width: 100%;
+  background: radial-gradient(circle at 15% 15%, #662d4b 0%, #2b1227 65%, #1a0a18 100%);
+  color: #fff2de;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.sudorin-ranking-frame {
+  width: min(100%, 1360px);
+  min-height: min(88dvh, 760px);
+  background: rgba(45, 19, 40, 0.92);
+  border: 3px solid #f89158;
+  border-radius: 20px;
+  padding: 24px 28px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+.sudorin-ranking-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 2px solid rgba(248, 145, 88, 0.3);
+  padding-bottom: 14px;
+}
+
+.sudorin-ranking-kicker {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ffa566;
+}
+
+.sudorin-ranking-title {
+  margin: 4px 0 0;
+  font-size: clamp(26px, 3.2vw, 42px);
+  font-weight: 900;
+  color: #fff3df;
+}
+
+.sudorin-status-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.sudorin-status-pill--live {
+  background: rgba(77, 212, 155, 0.18);
+  border: 1px solid #4dd49b;
+  color: #b7ffdf;
+}
+
+.sudorin-status-pill--offline {
+  background: rgba(250, 193, 16, 0.2);
+  border: 1px solid #fac110;
+  color: #ffe8a3;
+}
+
+.sudorin-ranking-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 22px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .sudorin-ranking-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sudorin-ranking-board {
+  background: rgba(30, 12, 27, 0.72);
+  border: 2px solid rgba(248, 145, 88, 0.25);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+
+.sudorin-ranking-empty {
+  padding: 60px 20px;
+  text-align: center;
+  font-size: 20px;
+  color: #f3c4a2;
+}
+
+.sudorin-ranking-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sudorin-ranking-table th {
+  text-align: left;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #f89158;
+  padding: 10px 12px;
+  border-bottom: 2px solid rgba(248, 145, 88, 0.28);
+}
+
+.sudorin-ranking-table td {
+  padding: 12px;
+  font-size: 20px;
+  border-bottom: 1px solid rgba(248, 145, 88, 0.14);
+}
+
+.sudorin-ranking-table tr.is-top-1 td {
+  background: rgba(250, 193, 16, 0.14);
+}
+
+.sudorin-ranking-table tr.is-top-2 td {
+  background: rgba(248, 145, 88, 0.1);
+}
+
+.sudorin-ranking-table tr.is-top-3 td {
+  background: rgba(242, 46, 101, 0.1);
+}
+
+.sudorin-ranking-pos {
+  font-family: 'Consolas', monospace;
+  font-weight: 900;
+  color: #fac110;
+  width: 80px;
+}
+
+.sudorin-ranking-alias {
+  font-weight: 800;
+}
+
+.sudorin-ranking-avatar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  color: #f7d5bd;
+}
+
+.sudorin-ranking-meters {
+  font-family: 'Consolas', monospace;
+  font-weight: 900;
+  font-size: 24px;
+  color: #ffd79e;
+}
+
+.sudorin-ranking-meters span {
+  font-size: 16px;
+  color: #f89158;
+}
+
+.is-right {
+  text-align: right !important;
+}
+
+.sudorin-ranking-join-card {
+  background: #3b1834;
+  border: 2px solid #f89158;
+  border-radius: 16px;
+  padding: 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.sudorin-ranking-join-card h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #ffe2bd;
+}
+
+.sudorin-ranking-join-card p {
+  margin: 0;
+  font-size: 14px;
+  color: #f0c7ad;
+}
+
+.sudorin-ranking-join-hint {
+  font-size: 12px;
+  color: #f89158;
+  font-weight: 700;
+}
+
+/* Art 28m test controls */
+.sudorin-art-controls {
+  margin-top: 12px;
+  width: min(100%, 540px);
+  background: rgba(45, 21, 39, 0.92);
+  border: 1px solid rgba(248, 145, 88, 0.35);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.sudorin-art-controls__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sudorin-art-btn {
+  background: #f89158;
+  color: #291022;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 12px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sudorin-art-btn--secondary {
+  background: #522246;
+  color: #fbe3c8;
+  border: 1px solid rgba(248, 145, 88, 0.4);
+}

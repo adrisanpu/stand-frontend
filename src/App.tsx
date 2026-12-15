@@ -12,6 +12,11 @@ import GamePreviewPage from './pages/GamePreviewPage'
 import InputDebugOverlay from './core/input/InputDebugOverlay'
 import ParticipantShell from './core/participant/ParticipantShell'
 import ValidatorShell from './core/validator/ValidatorShell'
+import SudorinMobilePage from './games/sudorin/SudorinMobilePage'
+import SudorinRankingPage from './games/sudorin/SudorinRankingPage'
+import SudorinRedeemPage from './games/sudorin/SudorinRedeemPage'
+import SudorinScene28mPage from './games/sudorin/SudorinScene28mPage'
+import SudorinVoucherPage from './games/sudorin/SudorinVoucherPage'
 
 function RootRedirect() {
   const { isAuthenticated, isInitializing } = useAuth()
@@ -33,6 +38,11 @@ function AppRoutes() {
       <Route path="/logout" element={<Logout />} />
       <Route path="/billing/checkout" element={<BillingCheckout />} />
       <Route path="/preview/:gameType" element={<GamePreviewPage />} />
+      <Route path="/sudorin" element={<SudorinMobilePage />} />
+      <Route path="/sudorin/escena-28m" element={<SudorinScene28mPage />} />
+      <Route path="/sudorin/ranking" element={<SudorinRankingPage />} />
+      <Route path="/sudorin/canje" element={<SudorinRedeemPage />} />
+      <Route path="/sudorin/vale/:voucherId" element={<SudorinVoucherPage />} />
       <Route
         path="/billing/success"
         element={
