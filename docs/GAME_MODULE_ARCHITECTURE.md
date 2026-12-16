@@ -7,7 +7,7 @@ Esta guía define el contrato, la separación de responsabilidades y el flujo de
 ## 1. Filosofía: CRM desacoplado del escenario del juego
 
 En Stand, la capa de plataforma y CRM es compartida. Los módulos de escenario
-desacoplados registrados actualmente son T1MER, RULETA, BASKET, DRIVE, EMPAREJA2, LETRAS, STACK e IMPOSTOR; otros
+desacoplados registrados actualmente son T1MER, RULETA, BASKET, DRIVE, CROSS, EMPAREJA2, LETRAS, STACK e IMPOSTOR; otros
 juegos conservan sus flujos existentes:
 
 | Capa | Responsable | Qué contiene |
@@ -69,6 +69,8 @@ export interface GameStageProps<TConfig = Record<string, unknown>, TResult = unk
 
 ### Módulos registrados actualmente
 
+- **`CROSS`** (`src/games/cross/`): cruces 3D por saltos, con un intento por participante y ranking por metros. Cada nueva fila máxima suma un metro; colisión o quedarse atrás termina el recorrido. Comparte el adaptador de distancia de DRIVE, con configuración independiente `settings.cross = { configVersion: '1', character, scenario }`. El administrador fija un personaje de seis y un escenario (`barcelona` o `salamandra`) por separado; el servidor toma una instantánea al empezar. No hay selección de jugador ni rutas locales de SUDORÍN.
+
 - **`T1MER`** (`src/games/t1mer/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: true`.
 - **`RULETA`** (`src/games/ruleta/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: false` (sin ranking; premios por casilla verificados por backend).
 - **`BASKET`** (`src/games/basket/`): `usesOverlayShell: true`, `showValidationCodeInOverlay: true`, `showRankingInOverlay: true` (30 s, 1 intento autoritativo en servidor, aro en movimiento, celebración visual en pista que nunca implica premio).
@@ -99,6 +101,8 @@ Mientras el jugador permanece en la pantalla de resultado, `NativePrizeClaims` a
 ---
 
 ## 4. Flujo de trabajo Blender + Web ligera
+
+**CROSS y premios compartidos:** el panel de resultados consulta `/player` y presenta una cápsula por tanda de adjudicaciones nuevas (Stand `available`/`delivered`, Kivly `confirmed`). Un estado agregado `won` no identifica tandas. La animación se puede omitir; no sortea, reserva ni canjea nada. Solo se guardan identificadores de adjudicación ya presentados por evento y jugador, nunca tokens de canje. Si se bloquea el almacenamiento, la deduplicación solo dura mientras el panel esté montado.
 
 ### Estructura de archivos por juego
 
@@ -145,6 +149,7 @@ stand-frontend/
    - **Excepción documentada en `LETRAS`**: por decisión de producto explícita, `LETRAS` no ofrece fallback 2D jugable cuando WebGL falla o se pierde el contexto (`webglcontextlost`); bloquea la experiencia completa por encima de todas las capas mediante `OverlayGameHost.graphicsBlocked` con botón **Reintentar 3D**. Al recuperarse el 3D, consulta primero el estado autoritativo en el servidor (`GET /player`): si la palabra ya figura validada/completada, conserva ese resultado y premios intactos sin reiniciar nunca; solo si había una palabra incompleta en progreso invoca el reinicio explícito en servidor (`reset`), y si la comprobación o el reinicio fallan mantiene el bloqueo activo con mensaje explícito y botón de reintento.
    - **Excepción documentada en `STACK`**: por decisión de producto explícita, `STACK` no ofrece fallback 2D jugable cuando WebGL 2 falla o se pierde el contexto (`webglcontextlost`); pausa la simulación y muestra un aviso accesible con botón **Reintentar 3D** que reengancha el renderer a la misma sesión en memoria (`StackSceneSession`: motor, piezas apiladas y cámara) sin consumir ni reiniciar el intento y preservando cualquier resultado ya confirmado en servidor.
    - **Excepción documentada en `IMPOSTOR`**: por decisión de producto explícita, `IMPOSTOR` no ofrece fallback 2D jugable cuando WebGL falla o se pierde el contexto (`webglcontextlost`); bloquea la experiencia completa por encima de todas las capas (registro, cuestionario, código, expediente y resultado/premios) mediante `OverlayGameHost.graphicsBlocked` con botón **Reintentar 3D**, conservando los datos/sesión y re-sincronizando el estado de ronda y premios con el servidor al recuperarse el contexto 3D.
+   - **CROSS**: la escena procedural usa geometrías agrupadas. WebGL es obligatorio: si no está disponible no se consume el intento; si se pierde, **Reintentar 3D** reconstruye los recursos sin reiniciar la simulación. Al recargar se reconcilia la última distancia guardada con el servidor, sin segundo intento. Cerrar la pestaña no garantiza el envío inmediato. Se valida el rango de metros, no se reproducen los movimientos en servidor.
    - Al desmontarse el componente, liberar `renderer`, geometrías, materiales y texturas (`dispose()`).
 
 ---
@@ -153,6 +158,7 @@ stand-frontend/
 
 Las vistas previas del panel de administración (`src/core/admin/PlayableGamePreview.tsx`) reutilizan exactamente el mismo `Stage` del juego con un adaptador local simulado:
 - **Cero llamadas a `publicApi`** y cero emisión de premios reales.
+- En `CROSS`, `CrossPreview` usa el mismo escenario, borrador de personaje/escenario, resultado y presentación de cápsulas con datos simulados. La vista de formulario monta el escenario bloqueado. No se persiste ni el intento ni el historial de cápsulas de prueba.
 - En `T1MER`, la previsualización permite probar el cronómetro completo y alternar entre los 4 estados de `prizeOutcome` (`pending`, `won`, `lost`, `not_applicable`) para revisar las animaciones.
 - En `RULETA`, la previsualización reutiliza `RuletaStage` con `createLocalRuletaPreviewAdapter`, simula giros repetidos, stock restante por premio enlazado, estado sin premios (`NoPrizesAvailable`), reinicio de stock y los 4 estados de `prizeOutcome`.
 - En `BASKET`, la previsualización reutiliza `BasketStage` con `useLocalBasketPreviewController` (sin llamadas a `publicApi` ni escritura en `localStorage`), permite lanzar canastas durante 30 s, reiniciar la prueba y simular los 4 estados de `prizeOutcome`.

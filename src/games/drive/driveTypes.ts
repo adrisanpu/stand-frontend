@@ -1,4 +1,6 @@
-export type DriveFinishReason = 'collision' | 'offroad' | 'interrupted'
+import type { CrossConfig } from '../cross/crossTypes'
+
+export type DriveFinishReason = 'collision' | 'offroad' | 'interrupted' | 'lag'
 
 export type DriveObstacleKind = 'traffic_car' | 'roadworks' | 'barrier'
 
@@ -90,6 +92,7 @@ export type DriveAttemptPhase =
   | 'error'
 
 export type DriveAttemptView = {
+  crossConfig?: CrossConfig
   phase: DriveAttemptPhase
   attemptId?: string
   distance?: number

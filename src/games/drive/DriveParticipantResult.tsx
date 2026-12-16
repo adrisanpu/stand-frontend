@@ -37,7 +37,9 @@ export default function DriveParticipantResult({
     : t('¡Fin del recorrido!')
 
   const reasonLabel =
-    finishReason === 'offroad'
+    finishReason === 'lag'
+      ? t('Te has quedado atrás')
+      : finishReason === 'offroad'
       ? t('Salida de la calzada')
       : finishReason === 'collision'
       ? t('Colisión en la avenida')

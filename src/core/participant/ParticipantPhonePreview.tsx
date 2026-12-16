@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { getGameById } from '../../games'
+import { DEFAULT_CROSS_CONFIG, isCrossConfig } from '../../games/cross/crossTypes'
 import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS } from '../../games/empareja2/empareja2Types'
 import { normalizeGameType } from '../gameTypeMap'
 import OverlayGameHost from '../gameRuntime/OverlayGameHost'
@@ -12,6 +13,7 @@ import { ParticipantLanguageProvider, ParticipantLanguageSelector, useParticipan
 import './participant.css'
 
 export type ParticipantPhoneFrame = {
+  stageSettings?: Record<string, unknown>
   appearance?: ParticipantAppearance | null
   logoUrl?: string | null
   bannerUrl?: string | null
@@ -58,6 +60,7 @@ function PhoneShell({
   screen,
   mode,
   palette,
+  stageSettings,
   logoUrl,
   bannerUrl,
   prizeCatalog,
@@ -102,7 +105,9 @@ function PhoneShell({
           gameName: game?.name ?? gameType,
         }}
         player={null}
-        config={gameType === 'EMPAREJA2'
+        config={gameType === 'CROSS'
+          ? { ...(isCrossConfig(stageSettings) ? stageSettings : DEFAULT_CROSS_CONFIG), language, canStart: false }
+          : gameType === 'EMPAREJA2'
           ? {
               assignment: null,
               catalogPairs: EMPAREJA2_PREVIEW_SAMPLE_PAIRS,

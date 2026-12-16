@@ -128,7 +128,7 @@ export function OverlayPreplayCard({
                 <span className="font-mono text-xs text-textSub tabular-nums">
                   {typeof entry.timer === 'number'
                     ? `${entry.timer.toFixed(3)} s`
-                    : gameMeta?.gameType?.toUpperCase() === 'DRIVE'
+                    : ['DRIVE', 'CROSS'].includes(gameMeta?.gameType?.toUpperCase() ?? '')
                       ? `${entry.score} m`
                       : `${entry.score}`}
                 </span>

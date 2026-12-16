@@ -1,22 +1,23 @@
 import {
-  isDriveAssignment,
+  isDistanceAssignment,
   publicApi,
-  type DriveAssignment,
+  type DistanceAssignment,
   type DriveFinishResponse,
   type DriveStartResponse,
   type PlayerResponse,
 } from '../../api/publicApi'
 import { confirmedDistanceMeters } from './driveLogic'
+import { isCrossConfig } from '../cross/crossTypes'
 import type { DriveFinishReason } from './driveTypes'
 
 export type DriveStartOutcome =
   | { kind: 'started'; response: DriveStartResponse }
-  | { kind: 'recovered_player'; player: PlayerResponse; assignment: DriveAssignment }
+  | { kind: 'recovered_player'; player: PlayerResponse; assignment: DistanceAssignment }
   | { kind: 'error'; code: string; message: string; retryable: boolean }
 
 export type DriveFinishOutcome =
   | { kind: 'finished'; response: DriveFinishResponse }
-  | { kind: 'recovered_player'; player: PlayerResponse; assignment: DriveAssignment }
+  | { kind: 'recovered_player'; player: PlayerResponse; assignment: DistanceAssignment }
   | { kind: 'error'; code: string; message: string; retryable: boolean }
 
 type ApiErrorLike = {
@@ -48,13 +49,13 @@ function isAmbiguousOrConflict(code: string, status: number): boolean {
   )
 }
 
-async function tryRecoverPlayer(gameId: string, playerToken: string): Promise<{
+async function tryRecoverPlayer(gameId: string, playerToken: string, gameType: DistanceAssignment['gameType']): Promise<{
   player: PlayerResponse
-  assignment: DriveAssignment
+  assignment: DistanceAssignment
 } | null> {
   try {
     const player = await publicApi.getPlayer(playerToken, gameId)
-    if (player.ok && isDriveAssignment(player.assignment)) {
+    if (player.ok && player.gameId === gameId && isDistanceAssignment(player.assignment) && player.assignment.gameType === gameType) {
       return { player, assignment: player.assignment }
     }
     return null
@@ -67,14 +68,18 @@ export async function startDriveAttemptViaAdapter(params: {
   gameId: string
   playerToken: string
   attemptId: string
-}): Promise<DriveStartOutcome> {
+}, gameType: DistanceAssignment['gameType'] = 'DRIVE'): Promise<DriveStartOutcome> {
   try {
     const response = await publicApi.startDriveAttempt(params)
+    if (!response.ok || response.gameId !== params.gameId || response.status !== 'started'
+      || response.attemptId !== params.attemptId || (gameType === 'CROSS' && !isCrossConfig(response.configSnapshot))) {
+      throw new Error('Invalid distance start response')
+    }
     return { kind: 'started', response }
   } catch (err) {
     const parsed = parseError(err)
     if (isAmbiguousOrConflict(parsed.code, parsed.status)) {
-      const recovered = await tryRecoverPlayer(params.gameId, params.playerToken)
+      const recovered = await tryRecoverPlayer(params.gameId, params.playerToken, gameType)
       if (recovered && recovered.assignment.attempt) {
         return { kind: 'recovered_player', ...recovered }
       }
@@ -95,17 +100,21 @@ export async function finishDriveAttemptViaAdapter(params: {
   attemptId: string
   distance: number
   reason: DriveFinishReason
-}): Promise<DriveFinishOutcome> {
+}, gameType: DistanceAssignment['gameType'] = 'DRIVE'): Promise<DriveFinishOutcome> {
   try {
     const response = await publicApi.finishDriveAttempt({
       ...params,
       distance: confirmedDistanceMeters(params.distance),
     })
+    if (!response.ok || response.gameId !== params.gameId || response.status !== 'finished'
+      || response.attemptId !== params.attemptId || !Number.isInteger(response.score) || response.score < 0) {
+      throw new Error('Invalid distance finish response')
+    }
     return { kind: 'finished', response }
   } catch (err) {
     const parsed = parseError(err)
     if (isAmbiguousOrConflict(parsed.code, parsed.status)) {
-      const recovered = await tryRecoverPlayer(params.gameId, params.playerToken)
+      const recovered = await tryRecoverPlayer(params.gameId, params.playerToken, gameType)
       if (recovered && recovered.assignment.attempt && recovered.assignment.attempt.status !== 'started') {
         return { kind: 'recovered_player', ...recovered }
       }

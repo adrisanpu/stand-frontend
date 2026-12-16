@@ -6,6 +6,7 @@ import PlayableGamePreview, { previewConfigurationError } from './PlayableGamePr
 import ParticipantPhonePreview, { type ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
 import IconButton from '../ui/IconButton'
 import TimerDisplay from '../../games/t1mer/TimerDisplay'
+import { DEFAULT_CROSS_CONFIG } from '../../games/cross/crossTypes'
 
 export type GamePlayPreviewProps = {
   gameType: string
@@ -21,6 +22,7 @@ export default function GamePlayPreview({ gameType, settings, gameId, frame, sho
   const { language, t } = useOperatorLanguage()
   const [reset, setReset] = useState(0)
   const [hidden, setHidden] = useState(document.hidden)
+  if (gameType.toUpperCase() === 'CROSS' && settings === undefined) settings = DEFAULT_CROSS_CONFIG
   const signature = JSON.stringify(settings)
   const mechanics = useRef({ signature, settings })
   if (mechanics.current.signature !== signature) mechanics.current = { signature, settings }

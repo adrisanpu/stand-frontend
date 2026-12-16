@@ -1,6 +1,6 @@
 import {
   isBasketAssignment,
-  isDriveAssignment,
+  isDistanceAssignment,
   isMobileAssignment,
   isStackAssignment,
   publicApi,
@@ -40,7 +40,7 @@ export function isImpostorAssignment(
     'characterId' in assignment
     || isStackAssignment(assignment)
     || isBasketAssignment(assignment)
-    || isDriveAssignment(assignment)
+    || isDistanceAssignment(assignment)
     || isRuletaAssignment(assignment)
     || isMobileAssignment(assignment)
   ) {

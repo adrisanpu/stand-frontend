@@ -142,7 +142,7 @@ function AppContent({ initialGame, onReturnToAdmin }: AppShellProps) {
 
   const catalog = current?.prizeCatalog
   const isBasket = gameDefinition?.id === 'BASKET'
-  const rules = ['STACK', 'BASKET', 'DRIVE'].includes(gameDefinition?.id ?? '') ? current?.stackPrizeRules : undefined
+  const rules = ['STACK', 'BASKET', 'DRIVE', 'CROSS'].includes(gameDefinition?.id ?? '') ? current?.stackPrizeRules : undefined
   const showRaffle = features.raffles && current?.game?.showRaffleOnHome !== false
   const showRanking = !!gameDefinition?.showRanking
   const label = (key: string) => typeof gameSettings?.[key] === 'string' ? gameSettings[key] as string : undefined

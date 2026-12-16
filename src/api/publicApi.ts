@@ -1,4 +1,5 @@
 import type { StackConfig, StackPlacement } from '../games/stack/stackLogic'
+import type { CrossConfig } from '../games/cross/crossTypes'
 import type { BasketConfig, BasketShot } from '../games/basket/basketLogic'
 import type { ParticipantAppearance } from '../core/theme/appearance'
 import type { FormConfig } from '../core/formConfig'
@@ -105,6 +106,7 @@ export type PublicGameResponse = {
   stackConfig?: StackConfig
   basketConfig?: BasketConfig
   driveConfig?: DriveConfig
+  crossConfig?: CrossConfig
   ruletaConfig?: RuletaSettings
   letrasConfig?: LetrasConfig
   kivlyReward?: { name: string }
@@ -217,11 +219,13 @@ export type DriveAttempt = {
   startedAt: string
   configVersion: '1'
   finishedAt?: string
-  finishReason?: 'collision' | 'offroad' | 'interrupted'
+  finishReason?: 'collision' | 'offroad' | 'lag' | 'interrupted'
+  configSnapshot?: DriveConfig | CrossConfig
 }
 
-export type DriveAssignment = {
-  gameType: 'DRIVE'
+export type DistanceAssignment = {
+  gameType: 'DRIVE' | 'CROSS'
+  validationCode?: number
   playerId: number
   displayName?: string
   profilePicUrl?: string | null
@@ -288,7 +292,7 @@ export function isMobileAssignment(assignment: PlayerAssignment | null): assignm
     && assignment.gameType === 'LETRAS' && 'play' in assignment)
 }
 
-export type PlayerAssignment = Empareja2Assignment | T1merAssignment | StackAssignment | BasketAssignment | DriveAssignment | ImpostorAssignment | RuletaAssignment | MobileAssignment
+export type PlayerAssignment = Empareja2Assignment | T1merAssignment | StackAssignment | BasketAssignment | DistanceAssignment | ImpostorAssignment | RuletaAssignment | MobileAssignment
 
 export function isStackAssignment(assignment: PlayerAssignment): assignment is StackAssignment {
   return 'gameType' in assignment && assignment.gameType === 'STACK'
@@ -298,8 +302,8 @@ export function isBasketAssignment(assignment: PlayerAssignment | null): assignm
   return Boolean(assignment && 'gameType' in assignment && assignment.gameType === 'BASKET')
 }
 
-export function isDriveAssignment(assignment: PlayerAssignment | null): assignment is DriveAssignment {
-  return Boolean(assignment && 'gameType' in assignment && assignment.gameType === 'DRIVE')
+export function isDistanceAssignment(assignment: PlayerAssignment | null): assignment is DistanceAssignment {
+  return Boolean(assignment && 'gameType' in assignment && (assignment.gameType === 'DRIVE' || assignment.gameType === 'CROSS'))
 }
 
 export type DriveStartResponse = {
@@ -310,7 +314,7 @@ export type DriveStartResponse = {
   status: 'started'
   configVersion: '1'
   startedAt: string
-  configSnapshot: DriveConfig
+  configSnapshot: DriveConfig | CrossConfig
 }
 
 export type DriveFinishResponse = {
@@ -660,7 +664,7 @@ export const publicApi = {
     playerToken: string
     attemptId: string
     distance: number
-    reason?: 'collision' | 'offroad' | 'interrupted'
+    reason?: DriveAttempt['finishReason']
   }) =>
     publicRequest<DriveFinishResponse>('/v1/public/score', {
       method: 'POST',

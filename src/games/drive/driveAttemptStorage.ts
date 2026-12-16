@@ -44,7 +44,7 @@ function sanitizeDistance(value: unknown): number {
 }
 
 function isValidReason(value: unknown): value is DriveFinishReason {
-  return value === 'collision' || value === 'offroad' || value === 'interrupted'
+  return value === 'collision' || value === 'offroad' || value === 'interrupted' || value === 'lag'
 }
 
 function isValidPhase(value: unknown): value is StoredDrivePhase {

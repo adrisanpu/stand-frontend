@@ -2,6 +2,12 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import LanguageSelect from '../ui/LanguageSelect'
 import type { ParticipantLanguage as Language } from '../formConfig'
 const translations: Record<string, string> = {
+  'Toca para avanzar o desliza para saltar en otra dirección. Esquiva el tráfico y no te quedes atrás. Solo un intento.': 'Tap to advance or swipe to jump in another direction. Dodge traffic and keep moving. One attempt only.',
+  'Te has quedado atrás': 'You fell behind',
+  'No se ha recibido una configuración válida de CROSS.': 'A valid CROSS configuration was not received.',
+  'Premios pendientes de confirmación': 'Prizes pending confirmation',
+  'Ver premios': 'View prizes',
+  '¡Nueva cápsula!': 'New capsule!',
   'Anterior': 'Previous',
   'Confirmar': 'Confirm',
   'El cuestionario ha cambiado. Revisa y responde de nuevo.': 'The questionnaire has changed. Please review and answer again.',

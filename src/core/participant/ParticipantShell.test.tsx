@@ -3,6 +3,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PublicApiError, publicApi, type MobileAssignment, type StackAssignment, type PublicGameResponse, type PlayerResponse, type PlayerAssignment } from '../../api/publicApi'
 import { DEFAULT_STACK_CONFIG } from '../../games/stack/stackLogic'
+import { DEFAULT_CROSS_CONFIG, type CrossResult, type CrossStageConfig } from '../../games/cross/crossTypes'
+import type { GameStageProps } from '../gameRuntime/contract'
+import { saveStoredDriveAttempt } from '../../games/drive/driveAttemptStorage'
 import { DEFAULT_RULETA_CONFIG } from '../../games/ruleta/ruletaLogic'
 import { StrictMode } from 'react'
 import ParticipantShell from './ParticipantShell'
@@ -73,6 +76,14 @@ vi.mock('../../games/ruleta/ruletaScene', () => ({
     }
   },
 }))
+vi.mock('../../games/cross/CrossStage', () => ({
+  default: ({ phase, config, onStart, onComplete, player }: GameStageProps<CrossStageConfig, CrossResult>) =>
+    <div data-testid="cross-stage" data-phase={phase} data-scene={config.scenario} data-character={config.character}>
+      {JSON.stringify(player)}
+      {phase === 'ready' && config.canStart && <button onClick={onStart}>Start CROSS</button>}
+      {phase === 'playing' && <button onClick={() => onComplete({ distance: 13, finishReason: 'lag', durationSeconds: 8 })}>Finish CROSS</button>}
+    </div>,
+}))
 vi.mock('../../games/drive/DriveStage', () => ({
   default: ({ phase, onStart, onComplete }: {
     phase: string
@@ -139,6 +150,79 @@ async function advanceToParticipantDetails(email = 'player@example.test') {
   fireEvent.change(await screen.findByLabelText(/Email/), { target: { value: email } })
   await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Continuar' })) })
 }
+
+describe('CROSS participant flow', () => {
+  const cross = { gameType: 'CROSS' as const, playerId: 14, displayName: 'Luz', validationCode: 1234, attempt: null }
+  const player = { ok: true, gameId: 'GAME1234', gameType: 'CROSS', playerToken: 'private-token', assignment: cross, prizes: [] }
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation((...args) => {
+      throw new Error(`Unexpected React error in CROSS: ${args.join(' ')}`)
+    })
+    vi.clearAllMocks()
+    localStorage.clear()
+    savePlayerSession('GAME1234', 'private-token', cross)
+    vi.mocked(publicApi.getGame).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'CROSS', isActive: true, playMode: 'mobile', joinChannel: 'web',
+      playerCount: 3, validatedCount: 0, recentPairs: [], joinUrl: '', crossConfig: DEFAULT_CROSS_CONFIG,
+      ranking: [{ playerId: 7, username: 'Anna', rank: 1, score: 20 }, { playerId: 14, username: 'Luz', rank: 2, score: 13 }],
+    })
+    vi.mocked(publicApi.finishDriveAttempt).mockImplementation(async ({ attemptId, distance }) => ({
+      ok: true, gameId: player.gameId, playerId: 14, attemptId, status: 'finished', configVersion: '1',
+      score: distance, rank: 2, finishedAt: '2026-01-01T00:00:10Z', scoreUpdatedAt: '2026-01-01T00:00:10Z',
+    }))
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    sessionStorage.clear()
+    localStorage.clear()
+  })
+
+  it('keeps CROSS locked until play, uses the start snapshot and reveals only verified awards', async () => {
+    vi.mocked(publicApi.getPlayer).mockResolvedValueOnce(player).mockResolvedValue({
+      ...player, prizeOutcome: 'won', stackPrizes: {
+        awards: [{ source: 'stand', id: 'cup', name: 'Copa', condition: 'completed', state: 'available', token: 'reward-token' }],
+        state: 'open', finalPrizesPending: false, walletUrl: null,
+      },
+    })
+    vi.mocked(publicApi.startDriveAttempt).mockImplementation(async ({ attemptId }) => ({
+      ok: true, gameId: player.gameId, playerId: 14, attemptId, status: 'started', configVersion: '1',
+      startedAt: '2026-01-01T00:00:00Z', configSnapshot: { configVersion: '1', character: 'blue-cube', scenario: 'salamandra' },
+    }))
+    renderParticipant()
+    const stage = await screen.findByTestId('cross-stage')
+    expect(stage).toHaveAttribute('data-phase', 'overlay_locked')
+    expect(stage).not.toHaveTextContent('private-token')
+    expect(screen.getByText('1234')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start CROSS' }))
+    const finish = await screen.findByRole('button', { name: 'Finish CROSS' })
+    expect(stage).toHaveAttribute('data-scene', 'salamandra')
+    expect(stage).toHaveAttribute('data-character', 'blue-cube')
+    await act(async () => { fireEvent.click(finish) })
+    const reveal = await screen.findByRole('button', { name: 'Ver premios' })
+    expect(screen.queryByText('Copa')).toBeNull()
+    expect(publicApi.finishDriveAttempt).toHaveBeenCalledWith(expect.objectContaining({ distance: 13, reason: 'lag' }))
+    expect(screen.getByRole('row', { current: true })).toHaveTextContent('Luz')
+    expect(screen.getByText('Anna')).toBeInTheDocument()
+    expect(screen.queryByText('Tú')).toBeNull()
+    fireEvent.click(reveal)
+    expect(screen.getByText('Copa')).toBeInTheDocument()
+    expect(stage).not.toHaveTextContent('reward-token')
+    expect(publicApi.startDriveAttempt).toHaveBeenCalledOnce()
+  })
+
+  it('reconciles an interrupted attempt once instead of granting another start', async () => {
+    vi.mocked(publicApi.getPlayer).mockResolvedValue({ ...player, assignment: {
+      ...cross, attempt: { attemptId: 'saved', status: 'started', startedAt: '2026-01-01T00:00:00Z', configVersion: '1' },
+    } })
+    saveStoredDriveAttempt({ gameId: player.gameId, playerId: 14, attemptId: 'saved', phase: 'started', distance: 37 })
+    renderParticipant(true)
+    expect(await screen.findByTestId('drive-final-score')).toHaveTextContent('37 m')
+    expect(publicApi.finishDriveAttempt).toHaveBeenCalledOnce()
+    expect(publicApi.finishDriveAttempt).toHaveBeenCalledWith(expect.objectContaining({ attemptId: 'saved', distance: 37, reason: 'interrupted' }))
+    expect(publicApi.startDriveAttempt).not.toHaveBeenCalled()
+  })
+})
 
 describe('ParticipantShell STACK integration', () => {
   it('starts and finishes DRIVE once and shows the confirmed result', async () => {

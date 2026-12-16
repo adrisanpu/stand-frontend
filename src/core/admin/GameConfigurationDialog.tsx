@@ -241,6 +241,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   const settings = useMemo(() => {
     if (!data) return {}
     const typed = data.game.type?.[data.game.gameType]
+    if (data.game.gameType === 'CROSS' && typed && typeof typed === 'object') return { ...typed }
     return {
       ...data.configuration, ...(typeof typed === 'object' && typed !== null && !Array.isArray(typed) ? typed : {}),
       ...(data.game.gameType === 'IMPOSTOR' && data.game.maxPlayers != null ? { maxPlayers: data.game.maxPlayers } : {}),
@@ -566,6 +567,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
               active: section === 'appearance' || section === 'client' || section === 'form' || section === 'questionnaire', disabled: busy || discard || deleteConfirm || deleteUncertain }}>
             <fieldset disabled={busy || discard || deleteConfirm || deleteUncertain} className={`min-w-0 w-full max-w-full ${section === 'appearance' || section === 'form' || section === 'client' ? 'h-full min-h-0' : ''}`}>
               <GameFormSettings gameId={gameId} gameName={data.game.gameName} readOnly={readOnly} section={formSection} prizeCatalog={data.prizeCatalog} onFrameChange={setPhoneFrame} onFrameStatusChange={setPhoneFrameStatus}
+                stageSettings={mechanicsDraft ?? settings}
                 onBusyChange={formBusy} onDirtyChange={setFormDirty} onReadyChange={formReady} onSectionDirtyChange={formSectionDirty}
                 onSaved={id => { sectionsNeedingSave.current.delete(id === 'registration' ? 'form' : id) }} />
             </fieldset>
@@ -575,7 +577,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             hidden={section !== 'conditions'} tabIndex={0} className="space-y-3 py-2">
             <ConfigurationActionsContext.Provider value={{ target: actionsTarget, active: section === 'conditions', disabled: busy || discard || deleteConfirm || deleteUncertain }}>
             <fieldset disabled={busy || discard || deleteConfirm || deleteUncertain} className="space-y-3">
-              <PrizeConditionsPanel data={data} readOnly={readOnly} frame={phoneFrame} frameStatus={phoneFrameStatus} language={language}
+              <PrizeConditionsPanel data={data} readOnly={readOnly} frame={{ ...phoneFrame, stageSettings: mechanicsDraft ?? settings }} frameStatus={phoneFrameStatus} language={language}
                 headerAside={<div className="flex min-w-0 items-center gap-3 rounded-xl border border-current/15 p-3">
                   <QRCode data={getRedeemUrl(gameId)} size={80} margin={4}
                     alt={t('QR validador de premios', 'Prize validator QR code')} className="!bg-white !p-1" />

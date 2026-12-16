@@ -6,6 +6,7 @@ import { DEFAULT_STACK_CONFIG } from '../../games/stack/stackLogic'
 import type { StackSceneController } from '../../games/stack/stackScene'
 
 const backgrounds: Record<string, { colors: [string, string, string]; motif: string }> = {
+  CROSS: { colors: ['#331934', '#162139', '#fbbf24'], motif: '<path d="M510 250h580M510 480h580m-480-60 50-110m30 110 50-110m30 110 50-110m30 110 50-110m30 110 50-110" stroke-width="30"/>' },
   EMPAREJA2: { colors: ['#30204e', '#123445', '#e88fae'], motif: '<rect x="580" y="215" width="220" height="300" rx="28"/><rect x="850" y="215" width="220" height="300" rx="28"/><path d="M650 320h80m-40-40v80m220-40h80m-40-40v80"/>' },
   LETRAS: { colors: ['#3A2416', '#1B7F5C', '#D4A037'], motif: '<rect x="570" y="260" width="150" height="150" rx="18"/><rect x="735" y="260" width="150" height="150" rx="18"/><rect x="900" y="260" width="150" height="150" rx="18"/><path d="M610 365v-60l35-22 35 22v60m-53-24h36m110-58v82h60m88 0 52-82m-52 0h52"/>' },
   IMPOSTOR: { colors: ['#251c3b', '#151e38', '#eea6a6'], motif: '<circle cx="800" cy="255" r="90"/><path d="M635 505c0-115 70-160 165-160s165 45 165 160M750 250h30m40 0h30m-55 45h10"/>' },

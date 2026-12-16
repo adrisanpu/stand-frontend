@@ -25,6 +25,8 @@ import type { ImpostorPhase, ImpostorRole, ImpostorRoundView } from '../../games
 import BasketStage from '../../games/basket/BasketStage'
 import { useLocalBasketPreviewController } from '../../games/basket/useBasketController'
 import DriveStage from '../../games/drive/DriveStage'
+import CrossPreview from '../../games/cross/CrossPreview'
+import { isCrossConfig } from '../../games/cross/crossTypes'
 import { useLocalDrivePreviewController } from '../../games/drive/useDriveController'
 import Empareja2Stage from '../../games/empareja2/Empareja2Stage'
 import { createLocalEmpareja2PreviewAdapter, type LocalEmpareja2PreviewSimulation } from '../../games/empareja2/empareja2Adapter'
@@ -42,6 +44,7 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
     typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
   switch (gameType) {
     case 'T1MER': case 'BASKET': case 'DRIVE': return null
+    case 'CROSS': return isCrossConfig(settings) ? null : t('Revisa la configuración de CROSS.', 'Check the CROSS settings.')
     case 'STACK': return isStackConfig(settings) ? null : t('Revisa la configuración de STACK antes de probar.', 'Check the STACK settings before playing.')
     case 'RULETA': return isRuletaConfig(settings) ? null : t('Revisa los paneles y pesos de RULETA antes de probar.', 'Check the RULETA panels and weights before playing.')
     case 'LETRAS':
@@ -1015,6 +1018,7 @@ export default function PlayableGamePreview({ gameType, settings }: {
     case 'IMPOSTOR': return <ImpostorPreview settings={settings} />
     case 'BASKET': return <BasketPreview />
     case 'DRIVE': return <DrivePreview />
+    case 'CROSS': return isCrossConfig(settings) ? <CrossPreview config={settings} /> : null
     default: return null
   }
 }

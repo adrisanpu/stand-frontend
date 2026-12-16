@@ -7,16 +7,18 @@ import { impostorDefinition } from './impostor/config'
 import { stackDefinition } from './stack/config'
 import { basketDefinition } from './basket/config'
 import { driveDefinition } from './drive/config'
+import { crossDefinition } from './cross/config'
 import './t1mer/module'
 import './ruleta/module'
 import './basket/module'
 import './drive/module'
+import './cross/module'
 import './empareja2/module'
 import './letras/module'
 import './stack/module'
 import './impostor/module'
 
-export const games: GameDefinition[] = [empareja2Definition, t1merDefinition, ruletaDefinition, letrasDefinition, impostorDefinition, stackDefinition, basketDefinition, driveDefinition]
+export const games: GameDefinition[] = [empareja2Definition, t1merDefinition, ruletaDefinition, letrasDefinition, impostorDefinition, stackDefinition, basketDefinition, driveDefinition, crossDefinition]
 
 export function getGameById(id: string): GameDefinition | undefined {
   const upper = id.toUpperCase()

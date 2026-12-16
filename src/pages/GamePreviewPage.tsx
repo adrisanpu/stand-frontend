@@ -5,6 +5,7 @@ import { OperatorLanguageProvider } from '../core/shell/operatorLanguage'
 import { ThemeProvider } from '../core/theme'
 import { getGameById } from '../games'
 import { DEFAULT_STACK_CONFIG } from '../games/stack/stackLogic'
+import { DEFAULT_CROSS_CONFIG } from '../games/cross/crossTypes'
 
 const IMPOSTOR_DEMO_WORDS: Record<'es' | 'en', string[]> = {
   es: ['Estadio', 'Pasaporte', 'Maleta', 'Faro', 'Volcán'],
@@ -23,6 +24,7 @@ const DEMOS: Record<string, Record<string, unknown> | undefined> = {
   STACK: { ...DEFAULT_STACK_CONFIG },
   BASKET: {},
   DRIVE: {},
+  CROSS: DEFAULT_CROSS_CONFIG,
   LETRAS: { objectiveWord: 'STAND', primaryColor: '#1B7F5C', accentColor: '#D4A037' },
   EMPAREJA2: { numPairs: 3 },
   IMPOSTOR: { maxPlayers: 5, words: IMPOSTOR_DEMO_WORDS.es },

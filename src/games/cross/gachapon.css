@@ -1,0 +1,18 @@
+.cross-gacha { display: grid; justify-items: center; gap: .6rem; }
+.cross-gacha svg { width: min(100%, 13rem, 28dvh); }
+.cross-gacha__ball { animation: cross-tumble .36s ease-in-out 4 alternate; }
+.cross-gacha__dial { transform-origin: 64px 178px; animation: cross-spin .84s ease-in-out both; }
+.cross-gacha__drop { animation: cross-drop .55s .8s both; }
+.cross-gacha__lid { animation: cross-open .36s 1.44s both; }
+@keyframes cross-tumble { to { transform: translateY(-6px) rotate(95deg); } }
+@keyframes cross-spin { to { transform: rotate(360deg); } }
+@keyframes cross-drop {
+  0% { opacity: 0; transform: translateY(-30px); }
+  65% { opacity: 1; transform: translateY(3px); }
+  85% { transform: translateY(-7px); }
+  100% { transform: translateY(0); }
+}
+@keyframes cross-open { to { transform: translate(-7px, -12px) rotate(-25deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .cross-gacha * { animation: none; }
+}

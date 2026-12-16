@@ -12,6 +12,7 @@ export const GAME_ACCESS_CAPABILITIES: Record<string, {
   STACK: { playModes: ['mobile'], joinChannels: ['web'] },
   BASKET: { playModes: ['mobile'], joinChannels: ['web'] },
   DRIVE: { playModes: ['mobile'], joinChannels: ['web'] },
+  CROSS: { playModes: ['mobile'], joinChannels: ['web'] },
   LETRAS: { playModes: ['mobile'], joinChannels: ['web'] },
   RULETA: { playModes: ['mobile'], joinChannels: ['web'] },
   IMPOSTOR: { playModes: ['mobile'], joinChannels: ['web'] },

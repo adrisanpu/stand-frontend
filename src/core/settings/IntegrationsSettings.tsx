@@ -345,8 +345,8 @@ export default function IntegrationsSettings({ onBack, onClose, embedded = false
         {igOpen && <div className="space-y-3 border-t border-white/10 p-3">
           <p className="text-xs text-textSub">
             {t(
-              'Conecta tu cuenta profesional de Instagram (Empresa o Creador) para exigir seguimiento verificado en premios de STACK, BASKET y DRIVE, y ver la evolución de seguidores en cada evento.',
-              'Connect your professional Instagram account (Business or Creator) to require verified follows on STACK, BASKET and DRIVE prizes, and track follower growth per event.',
+              'Conecta tu cuenta profesional de Instagram (Empresa o Creador) para exigir seguimiento verificado en premios de STACK, BASKET, DRIVE y CROSS, y ver la evolución de seguidores en cada evento.',
+              'Connect your professional Instagram account (Business or Creator) to require verified follows on STACK, BASKET, DRIVE and CROSS prizes, and track follower growth per event.',
             )}
           </p>
           {!igLoading && igConn && !igConn.configured && !igConn.connected && (

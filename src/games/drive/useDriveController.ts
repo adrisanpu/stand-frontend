@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
-  DriveAssignment,
+  DistanceAssignment,
   DriveFinishResponse,
   PlayerResponse,
 } from '../../api/publicApi'
+import { isCrossConfig } from '../cross/crossTypes'
 import {
   clearStoredDriveAttempt,
   createDriveAttemptId,
@@ -24,7 +25,7 @@ import type {
 type UseDriveControllerParams = {
   gameId: string
   playerToken: string | null
-  assignment: DriveAssignment | null
+  assignment: DistanceAssignment | null
   gameActive: boolean
   onPlayerRecovered?: (player: PlayerResponse) => void
   onFinishConfirmed?: (response: DriveFinishResponse) => void
@@ -39,7 +40,7 @@ export type DriveController = {
   retryAction: () => Promise<void>
 }
 
-export function useDriveController({
+export function useDistanceController({
   gameId,
   playerToken,
   assignment,
@@ -49,6 +50,10 @@ export function useDriveController({
   t,
 }: UseDriveControllerParams): DriveController {
   const playerId = assignment?.playerId ?? 0
+  const gameType = assignment?.gameType
+  const starting = useRef(false)
+  const callbacks = useRef({ onFinishConfirmed, onPlayerRecovered, t })
+  callbacks.current = { onFinishConfirmed, onPlayerRecovered, t }
   const activeAttemptIdRef = useRef<string | null>(null)
   const latestDistanceRef = useRef<number>(0)
   const lastSavedDistanceRef = useRef<number>(-1)
@@ -96,7 +101,7 @@ export function useDriveController({
         attemptId,
         distance: safeDistance,
         reason,
-      })
+      }, gameType)
 
       if (outcome.kind === 'finished') {
         pendingFinishRef.current = null
@@ -110,7 +115,7 @@ export function useDriveController({
           rank: outcome.response.rank,
           interruptedRecovered,
         })
-        onFinishConfirmed?.(outcome.response)
+        callbacks.current.onFinishConfirmed?.(outcome.response)
         return
       }
 
@@ -130,7 +135,7 @@ export function useDriveController({
         } else if (a.attempt?.status === 'expired' || a.attempt?.status === 'excluded') {
           setView({ phase: 'expired', attemptId: a.attempt.attemptId })
         }
-        onPlayerRecovered?.(outcome.player)
+        callbacks.current.onPlayerRecovered?.(outcome.player)
         return
       }
 
@@ -140,7 +145,7 @@ export function useDriveController({
         distance: safeDistance,
         finishReason: reason,
         errorMessage: outcome.retryable
-          ? t(
+          ? callbacks.current.t(
               'No se pudo enviar tu distancia. Pulsa reintentar para volver a enviarla.',
               'Could not submit your distance. Tap retry to send it again.'
             )
@@ -149,13 +154,13 @@ export function useDriveController({
         interruptedRecovered,
       })
     },
-    [gameId, playerId, playerToken, onFinishConfirmed, onPlayerRecovered, t]
+    [gameId, gameType, playerId, playerToken]
   )
 
   // Reconcile server assignment & local browser storage on load / refresh
   useEffect(() => {
     if (!assignment || !playerId) {
-      setView({ phase: 'ready' })
+      setView(prev => prev.phase === 'ready' ? prev : { phase: 'ready' })
       return
     }
 
@@ -182,22 +187,15 @@ export function useDriveController({
 
     if (attempt?.status === 'started') {
       // If we are actively driving this exact attempt in-memory, do not interrupt!
-      if (playingInSessionRef.current && activeAttemptIdRef.current === attempt.attemptId) {
+      if (activeAttemptIdRef.current === attempt.attemptId || autoRecoveryTriggeredRef.current === attempt.attemptId) {
         return
       }
 
       // Reload / reopen after attempt was started: terminate attempt and submit locally saved distance if available.
       const stored = loadStoredDriveAttempt(gameId, playerId)
       if (stored && stored.attemptId === attempt.attemptId) {
-        if (autoRecoveryTriggeredRef.current !== attempt.attemptId) {
-          autoRecoveryTriggeredRef.current = attempt.attemptId
-          void submitFinish(
-            attempt.attemptId,
-            stored.distance,
-            stored.finishReason ?? 'interrupted',
-            true
-          )
-        }
+        autoRecoveryTriggeredRef.current = attempt.attemptId
+        void submitFinish(attempt.attemptId, stored.distance, stored.finishReason ?? 'interrupted', true)
         return
       }
 
@@ -206,7 +204,7 @@ export function useDriveController({
       setView({
         phase: 'consumed_unrecoverable',
         attemptId: attempt.attemptId,
-        errorMessage: t(
+        errorMessage: callbacks.current.t(
           'Tu intento ya fue iniciado anteriormente y no se pudo recuperar la distancia local. Solo se permite un intento por participante.',
           'Your attempt was already started earlier and local progress could not be recovered. Only one attempt per participant is allowed.'
         ),
@@ -214,11 +212,8 @@ export function useDriveController({
       return
     }
 
-    // No server attempt yet -> ready to start (preserve pending attemptId if prior start was interrupted before server ack).
-    if (!playingInSessionRef.current) {
-      setView((prev) => (prev.phase === 'starting' || prev.phase === 'error' ? prev : { phase: 'ready' }))
-    }
-  }, [assignment, gameId, playerId, submitFinish, t])
+    // An assignment loaded before start must not overwrite an in-flight or finished attempt.
+  }, [assignment, gameId, playerId, submitFinish])
 
   // Flush latest local distance on tab hide / page unload so reload recovery preserves accurate meters
   useEffect(() => {
@@ -248,7 +243,8 @@ export function useDriveController({
   }, [view.phase, gameId, playerId])
 
   const startAttempt = useCallback(async () => {
-    if (!playerToken || !playerId || !gameActive) return
+    if (!playerToken || !playerId || !gameActive || starting.current || playingInSessionRef.current) return
+    starting.current = true
 
     const existing = loadStoredDriveAttempt(gameId, playerId)
     const attemptId =
@@ -275,7 +271,8 @@ export function useDriveController({
       gameId,
       playerToken,
       attemptId,
-    })
+    }, gameType)
+    starting.current = false
 
     if (outcome.kind === 'started') {
       playingInSessionRef.current = true
@@ -287,7 +284,8 @@ export function useDriveController({
         startedAt: outcome.response.startedAt,
         distance: 0,
       })
-      setView({ phase: 'playing', attemptId, distance: 0 })
+      const snapshot = outcome.response.configSnapshot
+      setView({ phase: 'playing', attemptId, distance: 0, crossConfig: isCrossConfig(snapshot) ? snapshot : undefined })
       return
     }
 
@@ -316,7 +314,8 @@ export function useDriveController({
             startedAt: a.attempt.startedAt,
             distance: 0,
           })
-          setView({ phase: 'playing', attemptId, distance: 0 })
+          const snapshot = a.attempt.configSnapshot
+          setView({ phase: 'playing', attemptId, distance: 0, crossConfig: isCrossConfig(snapshot) ? snapshot : undefined })
         } else {
           setView({
             phase: 'consumed_unrecoverable',
@@ -339,7 +338,7 @@ export function useDriveController({
         : outcome.message,
       canRetryStart: outcome.retryable,
     })
-  }, [gameId, playerId, playerToken, gameActive, onPlayerRecovered, t])
+  }, [gameId, gameType, playerId, playerToken, gameActive, onPlayerRecovered, t])
 
   const recordDistanceProgress = useCallback(
     (distanceMeters: number) => {
@@ -349,7 +348,8 @@ export function useDriveController({
       const safe = confirmedDistanceMeters(distanceMeters)
       latestDistanceRef.current = safe
       const now = Date.now()
-      if (now - lastSaveTsRef.current >= 250 || safe - lastSavedDistanceRef.current >= 15) {
+      if ((gameType === 'CROSS' && safe !== lastSavedDistanceRef.current)
+        || now - lastSaveTsRef.current >= 250 || safe - lastSavedDistanceRef.current >= 15) {
         lastSaveTsRef.current = now
         lastSavedDistanceRef.current = safe
         saveStoredDriveAttempt({
@@ -361,7 +361,7 @@ export function useDriveController({
         })
       }
     },
-    [gameId, playerId]
+    [gameId, gameType, playerId]
   )
 
   const finishAttempt = useCallback(

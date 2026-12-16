@@ -55,7 +55,8 @@ function RegistrationFieldCard({ name, type, enabled, enableLabel, onEnabledChan
   </div>
 }
 
-export default function GameFormSettings({ gameId, gameName, readOnly = false, section, prizeCatalog, onDirtyChange, onBusyChange, onReadyChange, onSectionDirtyChange, onFrameChange, onFrameStatusChange, onSaved }: {
+export default function GameFormSettings({ gameId, gameName, readOnly = false, section, prizeCatalog, stageSettings, onDirtyChange, onBusyChange, onReadyChange, onSectionDirtyChange, onFrameChange, onFrameStatusChange, onSaved }: {
+  stageSettings?: ParticipantPhoneFrame['stageSettings']
   gameId: string
   gameName?: string
   readOnly?: boolean
@@ -533,7 +534,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
           aria-labelledby={!section ? `form-preview-tab-${preview}` : undefined}
           aria-label={section ? t('Vista previa', 'Preview') : undefined}
           className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <ParticipantPhonePreview gameType={confirmed.gameType} screen="form" language={defaultLanguage}
+          <ParticipantPhonePreview gameType={confirmed.gameType} screen="form" language={defaultLanguage} stageSettings={stageSettings}
             label={t('Vista en el móvil del participante', 'Participant phone view')} {...frame} prizeCatalog={prizeCatalog}>
             {preview === 'registration' ? <JoinForm preview gameId={gameId} onJoined={() => undefined} gameMeta={{
               ok: true, gameId, gameType: confirmed.gameType, isActive: true,

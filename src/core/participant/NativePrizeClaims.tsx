@@ -12,7 +12,6 @@ export default function NativePrizeClaims({ gameId, playerToken, initialAwards, 
   initialEmailOnly?: boolean
   onOutcomeChange?: (outcome: PrizeOutcome) => void
 }) {
-  const { t, language } = useParticipantLanguage()
   const [awards, setAwards] = useState<NativePrizeAward[]>(initialAwards)
   const [unavailable, setUnavailable] = useState(initialUnavailable)
   const [emailOnly, setEmailOnly] = useState(initialEmailOnly)
@@ -35,6 +34,16 @@ export default function NativePrizeClaims({ gameId, playerToken, initialAwards, 
     const timer = window.setInterval(refresh, 30000)
     return () => { cancelled = true; window.clearInterval(timer) }
   }, [gameId, playerToken, onOutcomeChange])
+  return <NativeAwardList awards={awards} unavailable={unavailable} emailOnly={emailOnly} error={error} />
+}
+
+export function NativeAwardList({ awards, unavailable = [], emailOnly = false, error = false }: {
+  awards: NativePrizeAward[]
+  unavailable?: NonNullable<PlayerResponse['prizeUnavailable']>
+  emailOnly?: boolean
+  error?: boolean
+}) {
+  const { t, language } = useParticipantLanguage()
   if (!awards.length && !unavailable.length && !error) return null
   return <section aria-label={t('Tus premios')} className="space-y-3">
     <h2 className="text-lg font-bold">{t('Tus premios')}</h2>
