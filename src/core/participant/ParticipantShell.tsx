@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { ThemeProvider, resolveParticipantPalette } from '../theme'
 import { getGameById } from '../../games'
 import { normalizeGameType } from '../gameTypeMap'
-import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDistanceAssignment, type Empareja2Assignment, type LetrasAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DistanceAssignment, type ImpostorAssignment, type NativePrizeAward, type ParticipantInstagramState, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
+import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDistanceAssignment, type Empareja2Assignment, type LetrasAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DistanceAssignment, type ImpostorAssignment, type NativePrizeAward, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import type { StackPlayerPrizes } from '../../api/stackPrizes'
 import { getGameModule } from '../gameRuntime/registry'
 import OverlayGameHost, { OverlayPreplayCard, type OverlayMode } from '../gameRuntime/OverlayGameHost'
@@ -15,7 +15,6 @@ import { GAME_ACCESS_CAPABILITIES, resolveGameAccess } from '../settings/gameAcc
 import JoinForm from './JoinForm'
 import ParticipantQuiz from './ParticipantQuiz'
 import ParticipantPrizePromo from './ParticipantPrizePromo'
-import ParticipantInstagramFollow from './ParticipantInstagramFollow'
 import AssignmentView from './AssignmentView'
 import ValidateView from './ValidateView'
 import ResultView from './ResultView'
@@ -118,7 +117,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     blocked?: boolean
   } | null>(null)
   const [stackPlayerPrizes, setStackPlayerPrizes] = useState<StackPlayerPrizes | null>(null)
-  const [participantInstagram, setParticipantInstagram] = useState<ParticipantInstagramState | null>(null)
   const [basketAssignment, setBasketAssignment] = useState<BasketAssignment | null>(null)
   const [basketResult, setBasketResult] = useState<BasketStageResult | null>(null)
   const [driveAssignment, setDriveAssignment] = useState<DistanceAssignment | null>(null)
@@ -1062,7 +1060,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
           }
           setDriveStackPrizes(player.stackPrizes ?? null)
           setStackPlayerPrizes(player.stackPrizes ?? null)
-          setParticipantInstagram(player.instagram ?? null)
           setNativeAwards(player.nativePrizes ?? [])
           setPrizeUnavailable(player.prizeUnavailable ?? [])
           setPrizeEmailOnly(player.prizeNotification?.play === false)
@@ -1494,15 +1491,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                         hint={overlayModule.overlayHint}
                         onPlay={handleDismissOverlay}
                       />
-                      {gameType === 'BASKET' && currentGameMeta?.instagram?.required && playerToken && (
-                        <ParticipantInstagramFollow
-                          gameId={gameId}
-                          playerToken={playerToken}
-                          username={currentGameMeta.instagram.username}
-                          state={participantInstagram}
-                          onChange={setParticipantInstagram}
-                        />
-                      )}
                     </>
                   )}
                   {step === 'result' && t1merResult && (
@@ -1556,6 +1544,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       ranking={currentGameMeta?.ranking}
                       expired={(basketResult ?? basketController.result)!.expired}
                     />
+                  )}
+                  {step === 'result' && gameType === 'BASKET' && currentGameMeta?.stackPrizeRules && playerToken && (
+                    <StackResultPrizes gameId={gameId} gameType="BASKET" playerToken={playerToken}
+                      initialEmailOnly={prizeEmailOnly} onOutcomeChange={setPrizeOutcome} />
                   )}
                   {step === 'result' && gameType === 'STACK' && stackResult && (
                     <StackParticipantResult
@@ -1624,16 +1616,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       />
                     </>
                   )}
-                  {step === 'result' && gameType === 'BASKET' && currentGameMeta?.instagram?.required && playerToken && (
-                    <ParticipantInstagramFollow
-                      gameId={gameId}
-                      playerToken={playerToken}
-                      username={currentGameMeta.instagram.username}
-                      state={participantInstagram}
-                      onChange={setParticipantInstagram}
-                    />
-                  )}
-                  {playerToken && gameType !== 'CROSS' && (!sharedPrizeGame || (!(isDistanceGame ? driveStackPrizes : gameType === 'STACK' ? stackPlayerPrizes : null) && (!currentGameMeta?.lifecycleState || nativeAwards.length > 0 || step === 'result'))) && (
+                  {playerToken && gameType !== 'CROSS' && (!sharedPrizeGame || (!(isDistanceGame ? driveStackPrizes : gameType === 'STACK' ? stackPlayerPrizes : currentGameMeta?.stackPrizeRules) && (!currentGameMeta?.lifecycleState || nativeAwards.length > 0 || step === 'result'))) && (
                     <NativePrizeClaims
                       key={`${gameId}:${playerToken}:${nativePrizeVersion}`}
                       gameId={gameId}

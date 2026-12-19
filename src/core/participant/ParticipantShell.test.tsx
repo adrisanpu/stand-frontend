@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PublicApiError, publicApi, type MobileAssignment, type StackAssignment, type PublicGameResponse, type PlayerResponse, type PlayerAssignment } from '../../api/publicApi'
 import { DEFAULT_STACK_CONFIG } from '../../games/stack/stackLogic'
+import { DEFAULT_BASKET_CONFIG } from '../../games/basket/basketLogic'
 import { DEFAULT_CROSS_CONFIG, type CrossResult, type CrossStageConfig } from '../../games/cross/crossTypes'
 import type { GameStageProps } from '../gameRuntime/contract'
 import { saveStoredDriveAttempt } from '../../games/drive/driveAttemptStorage'
@@ -17,6 +18,7 @@ vi.mock('../../api/publicApi', async (importOriginal) => {
   return {
     ...actual,
     publicApi: { getGame: vi.fn(), getEmpareja2Catalog: vi.fn(), getPlayer: vi.fn(), join: vi.fn(), play: vi.fn(), requestEmailCode: vi.fn(), resumeEmailRegistration: vi.fn(), uploadParticipantPhoto: vi.fn(), validate: vi.fn(), spinRuleta: vi.fn(), startDriveAttempt: vi.fn(), finishDriveAttempt: vi.fn(),
+      createInstagramLink: vi.fn(),
       walletPassUrl: vi.fn((token: string, platform: string) => `/wallet/${platform}?token=${token}`),
     },
   }
@@ -225,6 +227,38 @@ describe('CROSS participant flow', () => {
 })
 
 describe('ParticipantShell STACK integration', () => {
+  it('shows one personalized PREMIO prompt instead of the web follow check for a reserved BASKET prize', async () => {
+    const basket = {
+      gameType: 'BASKET' as const, playerId: 1, score: 3, rank: 1,
+      attempt: {
+        attemptId: 'a1', status: 'finished' as const, configVersion: '1' as const, configSnapshot: DEFAULT_BASKET_CONFIG,
+        startedAt: '2026-01-01T00:00:00Z', expiresAt: '2026-01-01T00:01:00Z', serverNow: '2026-01-01T00:00:31Z',
+      },
+    }
+    vi.mocked(publicApi.getGame).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'BASKET', isActive: true, playMode: 'mobile', joinChannel: 'web',
+      playerCount: 1, validatedCount: 0, recentPairs: [], joinUrl: '', basketConfig: DEFAULT_BASKET_CONFIG,
+      stackPrizeRules: [{ condition: 'top_finish', topX: 3, names: ['Copa'], requireInstagramFollow: true }],
+      instagram: { required: true, username: 'marca' },
+    })
+    savePlayerSession('GAME1234', 'token', basket)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'BASKET', playerToken: 'token', assignment: basket, prizes: [],
+      stackPrizes: {
+        state: 'open', walletUrl: null, finalPrizesPending: false, instagramDm: true, instagramUsername: 'marca',
+        awards: [{ id: 'cup', source: 'stand', condition: 'top_finish', name: 'Copa', state: 'instagram_required' }],
+      },
+    })
+    vi.mocked(publicApi.createInstagramLink).mockResolvedValue({
+      required: true, username: 'marca', linked: false, status: 'not_linked', isFollowing: false,
+      igUsername: null, chatUrl: 'https://ig.me/m/marca?ref=opaque', verifiedAt: null, checkedAt: null,
+    })
+    renderParticipant()
+    expect(await screen.findByRole('link', { name: 'Abrir chat en Instagram' })).toHaveAttribute('href', 'https://ig.me/m/marca?ref=opaque')
+    expect(screen.getByText('PREMIO')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Comprobar/ })).not.toBeInTheDocument()
+  })
+
   it('starts and finishes DRIVE once and shows the confirmed result', async () => {
     const drive = { gameType: 'DRIVE' as const, playerId: 1, displayName: 'Alex', attempt: null }
     vi.mocked(publicApi.getGame).mockResolvedValue({
