@@ -129,14 +129,14 @@ describe('Instagram integration frontend', () => {
     expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ requireInstagramFollow: true })])
   })
 
-  it('adds Instagram requirement label to participant prize promotions', () => {
+  it('keeps the Instagram requirement out of participant prize promotions', () => {
     const promos = stackPrizePromotions(
       [{ condition: 'completed', requireInstagramFollow: true, names: ['Camiseta'] }],
       (es) => es,
       undefined,
       true,
     )
-    expect(promos[0].heading).toContain('Seguir en Instagram')
+    expect(promos[0].heading).toBe('Completa la partida')
   })
 
   it('renders participant Instagram verification flow and handles follow check and conflict states', async () => {

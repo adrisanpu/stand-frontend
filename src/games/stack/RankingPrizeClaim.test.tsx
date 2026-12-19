@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { publicApi, type PlayerResponse } from '../../api/publicApi'
-import RankingPrizeClaim from './RankingPrizeClaim'
+import RankingPrizeClaim, { StackResultPrizes } from './RankingPrizeClaim'
 
 vi.mock('../../api/publicApi', () => ({ publicApi: {
   getPlayer: vi.fn(),
@@ -21,6 +21,24 @@ beforeEach(() => {
   vi.mocked(publicApi.getPlayer).mockResolvedValue(response)
 })
 afterEach(() => { cleanup(); vi.useRealTimers() })
+
+it.each(['STACK', 'BASKET'] as const)('keeps %s outcome pending until Instagram claim is verified', async gameType => {
+  const onOutcomeChange = vi.fn()
+  vi.mocked(publicApi.getPlayer).mockResolvedValue({
+    ...response, gameType, prizes: [],
+    assignment: { gameType, playerId: 1, displayName: 'Winner', attempt: null },
+    stackPrizes: {
+      state: 'closed', walletUrl: null, finalPrizesPending: false,
+      instagramUsername: 'marca',
+      awards: [{ id: 'reserved', name: 'Copa', source: 'stand', condition: 'completed', state: 'instagram_required' }],
+    },
+  })
+  render(<StackResultPrizes gameId="GAME1" gameType={gameType} playerToken="session" onOutcomeChange={onOutcomeChange} />)
+  expect(await screen.findByText('Sigue a @marca para recoger tu premio')).toBeInTheDocument()
+  expect(onOutcomeChange).toHaveBeenCalledWith('pending')
+  expect(onOutcomeChange).not.toHaveBeenCalledWith('won')
+  expect(screen.queryByRole('img', { name: /^QR / })).not.toBeInTheDocument()
+})
 
 it('shows the server-issued ranking claim and generates its QR locally', async () => {
   render(<RankingPrizeClaim gameId="GAME1" playerToken="session" />)

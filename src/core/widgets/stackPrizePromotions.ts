@@ -27,7 +27,7 @@ export function stackPrizePromotions(
         : rule.condition === 'top_final' ? `${t('TOP FINAL', 'FINAL TOP')} ${rule.topX ?? ''}`.trim()
         : rule.condition === 'top_finish' ? `TOP ${rule.topX ?? ''}`.trim()
           : ''
-    const heading = rule.requireInstagramFollow
+    const heading = rule.requireInstagramFollow && !participant
       ? [baseHeading, t('Seguir en Instagram', 'Follow on Instagram')].filter(Boolean).join(' · ')
       : baseHeading
     const prizes = rule.prizes ?? rule.names.map((name) => ({ id: name, name }))

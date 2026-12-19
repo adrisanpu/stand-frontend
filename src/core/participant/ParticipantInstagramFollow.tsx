@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PublicApiError, publicApi, type ParticipantInstagramState } from '../../api/publicApi'
 import { useParticipantLanguage } from './participantLanguage'
 
@@ -8,6 +8,9 @@ type Props = {
   username: string | null
   state: ParticipantInstagramState | null
   onChange: (next: ParticipantInstagramState) => void
+  dm?: boolean
+  dmStatus?: ParticipantInstagramState['status'] | null
+  onRefresh?: () => void
 }
 
 function isSafeIgLink(url: string | null | undefined): url is string {
@@ -20,16 +23,40 @@ function isSafeIgLink(url: string | null | undefined): url is string {
   }
 }
 
-export default function ParticipantInstagramFollow({ gameId, playerToken, username, state, onChange }: Props) {
+export default function ParticipantInstagramFollow({ gameId, playerToken, username, state, onChange, dm, dmStatus, onRefresh }: Props) {
   const { language } = useParticipantLanguage()
   const tr = (es: string, en: string) => (language === 'en' ? en : es)
   const [busy, setBusy] = useState<'link' | 'check' | null>(null)
   const [error, setError] = useState('')
 
   const handle = username ? `@${username.replace(/^@/, '')}` : tr('la cuenta oficial', 'the official account')
-  const status = state?.status ?? 'not_linked'
-  const isFollowing = state?.isFollowing === true || status === 'following'
+  const status = (dm ? dmStatus : state?.status) ?? 'not_linked'
+  const isFollowing = !dm && (state?.isFollowing === true || status === 'following')
   const chatUrl = isSafeIgLink(state?.chatUrl) ? state.chatUrl : null
+  const [dmLink, setDmLink] = useState<string | null>(null)
+  const [linkFailed, setLinkFailed] = useState(false)
+  const [revision, setRevision] = useState(0)
+
+  useEffect(() => {
+    if (!dm) return
+    let cancelled = false
+    setDmLink(null)
+    setLinkFailed(false)
+    // A real anchor keeps the app handoff inside the original tap on mobile.
+    publicApi.createInstagramLink(gameId, playerToken).then(next => {
+      if (cancelled) return
+      if (isSafeIgLink(next.chatUrl)) setDmLink(next.chatUrl)
+      else setLinkFailed(true)
+    }).catch(() => { if (!cancelled) setLinkFailed(true) })
+    return () => { cancelled = true }
+  }, [dm, gameId, playerToken, revision])
+
+  useEffect(() => {
+    if (!dm || !onRefresh) return
+    const refresh = () => { if (document.visibilityState === 'visible') onRefresh() }
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [dm, onRefresh])
 
   const openInstagramChat = async () => {
     if (busy) return
@@ -82,7 +109,7 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
     >
       <div className="flex items-center justify-between gap-2">
         <p className="font-semibold">
-          {tr(`Requisito de premio: seguir a ${handle}`, `Prize requirement: follow ${handle}`)}
+          {tr(`Sigue a ${handle} para recoger tu premio`, `Follow ${handle} to claim your prize`)}
         </p>
         {isFollowing && (
           <span role="status" className="shrink-0 rounded-full bg-green-500/20 px-2 py-0.5 text-xs font-medium text-green-300">
@@ -94,24 +121,34 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
       {isFollowing ? (
         <p className="text-xs text-green-200/90">
           {tr(
-            `¡Listo! Hemos verificado que sigues a ${handle}${state?.igUsername ? ` como @${state.igUsername}` : ''}.`,
-            `All set! We verified that you follow ${handle}${state?.igUsername ? ` as @${state.igUsername}` : ''}.`,
+            'Seguimiento verificado.',
+            'Follow verified.',
           )}
         </p>
       ) : (
         <>
-          <p className="text-xs text-textSub">
+          {dm ? <div className="space-y-2">
+            <p>{tr('Abre el chat en la app de Instagram y envía ', 'Open the chat in the Instagram app and send ')}<strong>PREMIO</strong>.</p>
+            <p>{tr(
+              `Si aún no sigues a ${handle}, toca el nombre del chat, sigue la cuenta y vuelve para pulsar «Ya sigo».`,
+              `If you don’t follow ${handle} yet, tap the chat name, follow the account and return to tap “Ya sigo”.`,
+            )}</p>
+            <p className="text-xs text-textSub">{tr(
+              'Verificaremos el seguimiento automáticamente. Recibirás el QR en el chat y también podrás verlo aquí.',
+              'We’ll verify your follow automatically. Your QR will be available in the chat and here.',
+            )}</p>
+          </div> : <p className="text-xs text-textSub">
             {tr(
-              `Puedes jugar igualmente, pero para optar a premios con este requisito debes seguir a ${handle} antes de completar la partida o el cierre. Abre el chat de Instagram desde el móvil, sigue la cuenta y envía un saludo; después pulsa Comprobar.`,
-              `You can still play, but to be eligible for prizes with this requirement you must follow ${handle} before finishing or event close. Open the Instagram chat on mobile, follow the account and send a quick message, then tap Check.`,
+              'Envía un mensaje por el chat y pulsa Comprobar.',
+              'Send a chat message, then tap Check.',
             )}
-          </p>
+          </p>}
 
-          {status === 'not_following' && (
+          {!dm && status === 'not_following' && (
             <p role="status" className="text-xs text-amber-300">
               {tr(
-                `Cuenta vinculada${state?.igUsername ? ` (@${state.igUsername})` : ''}, pero todavía no figuras siguiendo a ${handle}. Síguela y pulsa Comprobar.`,
-                `Account linked${state?.igUsername ? ` (@${state.igUsername})` : ''}, but you are not following ${handle} yet. Follow the account and tap Check.`,
+                `Aún no sigues a ${handle}. Síguela y vuelve a comprobar.`,
+                `You are not following ${handle} yet. Follow and check again.`,
               )}
             </p>
           )}
@@ -123,7 +160,13 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
               )}
             </p>
           )}
-          {status === 'no_consent' && (
+          {dm && status === 'no_consent' && (
+            <p role="status" className="text-xs text-amber-300">
+              {tr('Instagram no ha permitido la comprobación. Tu premio sigue reservado.',
+                'Instagram did not allow verification. Your prize is still reserved.')}
+            </p>
+          )}
+          {!dm && status === 'no_consent' && (
             <p role="status" className="text-xs text-amber-300">
               {tr(
                 'Abre el chat oficial de Instagram y envía un mensaje para poder verificar tu seguimiento.',
@@ -140,7 +183,25 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          {dm ? <div className="space-y-2 pt-1">
+            {dmLink ? (
+              <a href={dmLink} target="_blank" rel="noopener noreferrer"
+                className="block rounded-xl bg-primary px-4 py-3 text-center font-semibold text-black">
+                {tr('Abrir chat en Instagram', 'Open Instagram chat')}
+              </a>
+            ) : linkFailed ? (
+              <button type="button" className="underline" onClick={() => setRevision(value => value + 1)}>
+                {tr('No se pudo preparar el chat. Reintentar', 'Could not prepare chat. Retry')}
+              </button>
+            ) : <p role="status">{tr('Preparando el chat…', 'Preparing chat…')}</p>}
+            <p className="text-xs text-textSub">{tr(
+              'Si no recibes respuesta, vuelve a abrir el chat desde aquí y envía PREMIO. Si persiste, avisa al equipo.',
+              'No response? Reopen the chat here and send PREMIO. If it persists, contact staff.',
+            )}</p>
+            {onRefresh && <button type="button" className="underline" onClick={onRefresh}>
+              {tr('Actualizar mis premios', 'Refresh my prizes')}
+            </button>}
+          </div> : <div className="flex flex-wrap items-center gap-2 pt-1">
             {chatUrl ? (
               <a
                 href={chatUrl}
@@ -172,7 +233,7 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
                 ? tr('Comprobando…', 'Checking…')
                 : tr('Ya lo sigo · Comprobar', 'I follow · Check')}
             </button>
-          </div>
+          </div>}
         </>
       )}
 

@@ -46,6 +46,7 @@ function PrizePendingIndicator() {
 
 export function StackResultPrizes({
   gameId,
+  gameType = 'STACK',
   playerToken,
   prizeCatalog,
   initialStackPrizes,
@@ -54,6 +55,7 @@ export function StackResultPrizes({
   onOutcomeChange,
 }: {
   gameId: string
+  gameType?: 'STACK' | 'BASKET'
   playerToken: string
   prizeCatalog?: PrizeCatalog
   initialStackPrizes?: StackPlayerPrizes | null
@@ -83,7 +85,7 @@ export function StackResultPrizes({
       let pending = false
       try {
         const result = await publicApi.getPlayer(playerToken, gameId)
-        if (!result.ok || result.gameId !== gameId || result.gameType !== 'STACK') {
+        if (!result.ok || result.gameId !== gameId || result.gameType !== gameType) {
           throw new Error('Invalid prize response')
         }
         if (cancelled) return
@@ -96,8 +98,9 @@ export function StackResultPrizes({
         setLoadError(false)
         onStackPrizesChange?.(result.stackPrizes ?? null)
         if (onOutcomeChange && (result.stackPrizes || rankingEntry)) {
-          const hasWon = Boolean(rankingEntry || (result.stackPrizes?.awards?.length ?? 0) > 0)
+          const hasWon = Boolean(rankingEntry || result.stackPrizes?.awards?.some(award => award.state !== 'instagram_required'))
           if (hasWon) onOutcomeChange('won')
+          else if (result.stackPrizes?.awards.some(award => award.state === 'instagram_required')) onOutcomeChange('pending')
           else if (pending) onOutcomeChange('pending')
           else if (result.stackPrizes?.state === 'closed') onOutcomeChange('lost')
         }
@@ -120,7 +123,7 @@ export function StackResultPrizes({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [gameId, playerToken, revision, onStackPrizesChange, onOutcomeChange])
+  }, [gameId, gameType, playerToken, revision, onStackPrizesChange, onOutcomeChange])
 
   const rankingPrize = (catalog ?? prizeCatalog)?.ranking
   const prizePending = stackPrizes?.pending === true

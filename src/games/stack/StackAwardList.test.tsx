@@ -1,11 +1,60 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
 import StackAwardList, { StackWallet } from './StackAwardList'
 import type { StackPlayerPrizes } from '../../api/stackPrizes'
 import { ParticipantLanguageProvider, ParticipantLanguageSelector } from '../../core/participant/participantLanguage'
 import { fireEvent } from '@testing-library/react'
+import { publicApi } from '../../api/publicApi'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+it('requests Instagram only for a reserved award and refreshes after verification without showing a QR', async () => {
+  const onRefresh = vi.fn()
+  vi.spyOn(publicApi, 'checkInstagramFollow').mockResolvedValue({
+    required: true, username: 'marca', linked: true, status: 'following', isFollowing: true,
+    igUsername: 'fan', chatUrl: null, verifiedAt: null, checkedAt: null,
+  })
+  const { rerender } = render(<StackAwardList gameId="GAME" playerToken="token" onRefresh={onRefresh}
+    data={{ ...data, instagramUsername: 'marca', awards: [{
+      ...data.awards[0], state: 'instagram_required', token: null,
+    }] }} />)
+  expect(screen.getByText('Sigue a @marca para recoger tu premio')).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: /^QR / })).not.toBeInTheDocument()
+  expect(screen.queryByText(/antes de completar/)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Comprobar/ }))
+  await waitFor(() => expect(onRefresh).toHaveBeenCalledOnce())
+  rerender(<StackAwardList gameId="GAME" playerToken="token" onRefresh={onRefresh} data={data} />)
+  expect(screen.queryByLabelText('Verificación de Instagram')).not.toBeInTheDocument()
+  expect(screen.getAllByRole('img', { name: 'QR Pizza' })).toHaveLength(2)
+})
+
+it('opens the personalized DM directly and refreshes the verified web backup without checking from the browser', async () => {
+  const onRefresh = vi.fn()
+  const check = vi.spyOn(publicApi, 'checkInstagramFollow')
+  vi.spyOn(publicApi, 'createInstagramLink').mockResolvedValue({
+    required: true, username: 'marca', linked: false, status: 'not_linked', isFollowing: false,
+    igUsername: null, chatUrl: 'https://ig.me/marca?ref=opaque', verifiedAt: null, checkedAt: null,
+  })
+  const { rerender } = render(<StackAwardList gameId="GAME" playerToken="token" onRefresh={onRefresh}
+    data={{ ...data, instagramDm: true, instagramUsername: 'marca', awards: [{
+      ...data.awards[0], state: 'instagram_required', token: null,
+    }] }} />)
+  expect(await screen.findByRole('link', { name: 'Abrir chat en Instagram' })).toHaveAttribute('href', 'https://ig.me/marca?ref=opaque')
+  expect(screen.getByText('PREMIO')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Comprobar/ })).not.toBeInTheDocument()
+  fireEvent(document, new Event('visibilitychange'))
+  expect(onRefresh).toHaveBeenCalledOnce()
+  expect(check).not.toHaveBeenCalled()
+  rerender(<StackAwardList emailOnly gameId="GAME" playerToken="token" data={{
+    ...data, awards: [{ ...data.awards[0], instagramDmState: 'uncertain' }],
+  }} />)
+  expect(screen.getByText(/Instagram sin confirmar/)).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'QR Pizza' })).toBeInTheDocument()
+})
+
+it('does not request Instagram without a prize waiting to be claimed', () => {
+  render(<StackAwardList gameId="GAME" playerToken="token" data={{ ...data, awards: [] }} />)
+  expect(screen.queryByLabelText('Verificación de Instagram')).not.toBeInTheDocument()
+})
 it('explains omitted prizes compactly using backend inventory reasons in both languages', () => {
   render(<ParticipantLanguageProvider><ParticipantLanguageSelector /><StackAwardList data={{
     walletUrl: null, state: 'closed', finalPrizesPending: false, awards: [],

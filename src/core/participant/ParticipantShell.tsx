@@ -1494,7 +1494,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                         hint={overlayModule.overlayHint}
                         onPlay={handleDismissOverlay}
                       />
-                      {sharedPrizeGame && currentGameMeta?.instagram?.required && playerToken && (
+                      {gameType === 'BASKET' && currentGameMeta?.instagram?.required && playerToken && (
                         <ParticipantInstagramFollow
                           gameId={gameId}
                           playerToken={playerToken}
@@ -1624,7 +1624,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       />
                     </>
                   )}
-                  {step === 'result' && sharedPrizeGame && currentGameMeta?.instagram?.required && playerToken && (
+                  {step === 'result' && gameType === 'BASKET' && currentGameMeta?.instagram?.required && playerToken && (
                     <ParticipantInstagramFollow
                       gameId={gameId}
                       playerToken={playerToken}

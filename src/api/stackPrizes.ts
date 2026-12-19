@@ -52,7 +52,8 @@ export type StackAward = {
   modelId?: PrizeModelId | null
   imageUrl?: string | null
   condition: StackPrizeCondition
-  state: 'available' | 'delivered' | 'queued' | 'sending' | 'confirmed' | 'reconciliation_required' | 'connection_required'
+  state: 'available' | 'delivered' | 'queued' | 'sending' | 'confirmed' | 'reconciliation_required' | 'connection_required' | 'instagram_required'
+  instagramDmState?: 'pending' | 'accepted' | 'failed' | 'uncertain'
   token?: string | null
   lastError?: string | null
   lastErrorStage?: string | null
@@ -63,6 +64,9 @@ export type StackAward = {
 }
 export type StackPlayerPrizes = {
   awards: StackAward[]
+  instagramUsername?: string | null
+  instagramDm?: boolean
+  instagramStatus?: import('./publicApi').ParticipantInstagramState['status'] | null
   inventoryReasons?: Record<string, string>
   walletUrl: string | null
   walletExpected?: boolean
