@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/api'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import type { GameConfigProps } from '../../core/types'
 import { saveErrorMessage, useGameConfigSaveRegistration } from '../../core/settings/gameConfigSave'
 import { useOperatorLanguage } from '../../core/shell/operatorLanguage'
@@ -22,7 +23,8 @@ const SKIN_LABELS: Record<StackSkin, string> = {
   baklava: 'Baklava de pistacho',
 }
 
-export default function StackGameConfig({ gameId, settings, settingsLoaded, onChange, onDraftChange, registerSave }: GameConfigProps) {
+export default function StackGameConfig({ gameId, settings, settingsLoaded, configRevision, access, onChange, onDraftChange, registerSave }: GameConfigProps) {
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId, configRevision, registerSave ? access : undefined)
   const { t } = useOperatorLanguage()
   const [config, setConfig] = useState<StackConfig>(settingsLoaded ? settings ?? {} : DEFAULT_STACK_CONFIG)
   const [status, setStatus] = useState<'loading' | 'ready' | 'saving' | 'saved' | 'error'>(settingsLoaded ? 'ready' : 'loading')
@@ -37,9 +39,10 @@ export default function StackGameConfig({ gameId, settings, settingsLoaded, onCh
       return
     }
     setStatus('loading')
-    void api.get<{ game?: { type?: { STACK?: unknown } } }>(`/v1/game?gameId=${encodeURIComponent(gameId)}`)
+    void api.get<{ configRevision: number; game?: { type?: { STACK?: unknown } } }>(`/v2/events/${encodeURIComponent(gameId)}`)
       .then((data) => {
         if (cancelled) return
+        loadRevision(data)
         if (!isStackConfig(data.game?.type?.STACK)) throw new Error('El servidor no devolvió una configuración válida de STACK.')
         setConfig(data.game.type.STACK)
         setStatus('ready')
@@ -50,7 +53,7 @@ export default function StackGameConfig({ gameId, settings, settingsLoaded, onCh
         setMessage(cause instanceof Error ? cause.message : 'No se pudo cargar la configuración.')
       })
     return () => { cancelled = true }
-  }, [gameId, settingsLoaded])
+  }, [gameId, settingsLoaded, loadRevision])
 
   const validate = () => {
     if (status === 'loading') return t('La configuración de STACK aún se está cargando.', 'The STACK configuration is still loading.')
@@ -69,7 +72,7 @@ export default function StackGameConfig({ gameId, settings, settingsLoaded, onCh
       perfectTolerance: config.perfectTolerance,
       skin: config.skin ?? 'blocks',
     }
-    await api.put('/v1/game', { gameId, settings: { stack: settings } })
+    await saveConfiguration({ settings: { stack: settings } })
     onChange(settings)
   }
 

@@ -5,6 +5,7 @@ import { useOperatorLanguage } from '../../core/shell/operatorLanguage'
 import SaveButton from '../../core/ui/SaveButton'
 import IconButton from '../../core/ui/IconButton'
 import { api } from '../../api/api'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import {
   DEFAULT_RULETA_CONFIG,
   isRuletaConfig,
@@ -68,11 +69,14 @@ export default function RuletaGameConfig({
   gameId,
   settings,
   settingsLoaded,
+  configRevision,
+  access,
   readOnly,
   onChange,
   onDraftChange,
   registerSave,
 }: GameConfigProps) {
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId, configRevision, registerSave ? access : undefined)
   const { t } = useOperatorLanguage()
   const translateRef = useRef(t)
   translateRef.current = t
@@ -106,7 +110,7 @@ export default function RuletaGameConfig({
 
   useEffect(() => {
     let cancelled = false
-    void Promise.resolve(api.get<{ ok?: boolean; catalog?: SharedPrizeItem[] }>('/v1/prizes/catalog'))
+    void Promise.resolve(api.get<{ ok?: boolean; catalog?: SharedPrizeItem[] }>('/v2/prizes/catalog'))
       .then((res) => {
         if (cancelled) return
         setCatalog(Array.isArray(res?.catalog) ? res.catalog : [])
@@ -117,7 +121,7 @@ export default function RuletaGameConfig({
         setCatalog([])
         setCatalogLoaded(true)
       })
-    void Promise.resolve(api.get<{ ok?: boolean; catalog?: InventoryEntry[] }>('/v1/prizes/inventory'))
+    void Promise.resolve(api.get<{ ok?: boolean; catalog?: InventoryEntry[] }>('/v2/prizes/inventory'))
       .then((res) => {
         if (cancelled || !Array.isArray(res?.catalog)) return
         const map: Record<string, { initialized?: boolean; available?: number }> = {}
@@ -142,9 +146,10 @@ export default function RuletaGameConfig({
     let cancelled = false
     setStatus('loading')
     setMessage('')
-    void api.get<{ game?: { type?: { RULETA?: unknown } } }>(`/v1/game?gameId=${encodeURIComponent(gameId ?? '')}`)
+    void api.get<{ configRevision: number; game?: { type?: { RULETA?: unknown } } }>(`/v2/events/${encodeURIComponent(gameId ?? '')}`)
       .then((data) => {
         if (cancelled) return
+        loadRevision(data)
         const config = data.game?.type?.RULETA
         if (!isRuletaConfig(config)) {
           throw new Error(translateRef.current('Configuración RULETA no válida.', 'Invalid RULETA configuration.'))
@@ -163,7 +168,7 @@ export default function RuletaGameConfig({
         )
       })
     return () => { cancelled = true }
-  }, [gameId, reload, settingsLoaded])
+  }, [gameId, reload, settingsLoaded, loadRevision])
 
   const linkedPrizes = useMemo(() => {
     const groups = new Map<string, { prizeId: string; panelLabels: string[] }>()
@@ -248,8 +253,7 @@ export default function RuletaGameConfig({
     const invalid = validate()
     if (invalid) throw new Error(invalid)
     const newSettings = buildPayload(panels, prizeReservations)
-    const response = await api.put<{ ok?: boolean }>('/v1/game', {
-      gameId,
+    const response = await saveConfiguration({
       settings: { ruleta: newSettings },
     })
     if (response.ok !== true) throw new Error(t('No se pudo guardar RULETA.', 'Could not save RULETA.'))

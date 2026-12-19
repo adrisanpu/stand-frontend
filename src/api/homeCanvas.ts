@@ -21,11 +21,11 @@ function confirmed(value: HomeCanvasResponse, gameId: string): HomeCanvasRespons
   return value
 }
 export async function getHomeCanvas(gameId: string): Promise<HomeCanvasResponse> {
-  return confirmed(await api.get(`/v1/game?gameId=${encodeURIComponent(gameId)}&home=true`), gameId)
+  return confirmed(await api.get(`/v2/events/${encodeURIComponent(gameId)}/home`), gameId)
 }
 export async function saveHomeCanvas(gameId: string, homeCanvas: HomeCanvasConfig, expectedHomeRevision: string): Promise<HomeCanvasResponse> {
   if (!validateHomeCanvas(homeCanvas)) throw new Error('Invalid home canvas')
-  const result = confirmed(await api.put('/v1/game', { gameId, homeCanvas, expectedHomeRevision }), gameId)
+  const result = confirmed(await api.put(`/v2/events/${encodeURIComponent(gameId)}/home`, { gameId, homeCanvas, expectedHomeRevision }), gameId)
   if ((['landscape', 'portrait'] as const).some(orientation => {
     const saved = result.homeCanvas[orientation], requested = homeCanvas[orientation]
     return saved.background?.key !== requested.background?.key || saved.background?.type !== requested.background?.type

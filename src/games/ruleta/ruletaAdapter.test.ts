@@ -79,7 +79,7 @@ describe('ruletaAdapter', () => {
     expect(publicApi.getPlayer).toHaveBeenCalledWith('tok', 'G1')
   })
 
-  it('refreshes verifiable nativePrizes and prizeOutcome from /v1/public/player', async () => {
+  it('refreshes verifiable nativePrizes and prizeOutcome from /v2/public/events/{id}/me', async () => {
     vi.mocked(publicApi.getPlayer).mockResolvedValueOnce({
       ok: true,
       gameId: 'G1',

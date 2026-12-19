@@ -46,6 +46,7 @@ function PrizePendingIndicator() {
 
 export function StackResultPrizes({
   gameId,
+  gameType = 'STACK',
   playerToken,
   prizeCatalog,
   initialStackPrizes,
@@ -54,6 +55,7 @@ export function StackResultPrizes({
   onOutcomeChange,
 }: {
   gameId: string
+  gameType?: 'STACK' | 'BASKET'
   playerToken: string
   prizeCatalog?: PrizeCatalog
   initialStackPrizes?: StackPlayerPrizes | null
@@ -64,7 +66,7 @@ export function StackResultPrizes({
   const { t } = useParticipantLanguage()
   const [prize, setPrize] = useState<PlayerPrize | null>(null)
   const [catalog, setCatalog] = useState<PrizeCatalog | undefined>()
-  const [stackPrizes, setStackPrizes] = useState<StackPlayerPrizes | undefined>(initialStackPrizes ?? undefined)
+  const [rewardSummary, setStackPrizes] = useState<StackPlayerPrizes | undefined>(initialStackPrizes ?? undefined)
   const [emailOnly, setEmailOnly] = useState(initialEmailOnly)
   const [loading, setLoading] = useState(!initialStackPrizes)
   const [loadError, setLoadError] = useState(false)
@@ -83,23 +85,24 @@ export function StackResultPrizes({
       let pending = false
       try {
         const result = await publicApi.getPlayer(playerToken, gameId)
-        if (!result.ok || result.gameId !== gameId || result.gameType !== 'STACK') {
+        if (!result.ok || result.gameId !== gameId || result.gameType !== gameType) {
           throw new Error('Invalid prize response')
         }
         if (cancelled) return
         const rankingEntry = result.prizes.find((entry) => entry.kind === 'ranking') ?? null
-        pending = result.stackPrizes?.pending === true
+        pending = result.rewardSummary?.pending === true
         setPrize(rankingEntry)
         setCatalog(result.prizeCatalog)
-        setStackPrizes(result.stackPrizes)
+        setStackPrizes(result.rewardSummary)
         setEmailOnly(result.prizeNotification?.play === false)
         setLoadError(false)
-        onStackPrizesChange?.(result.stackPrizes ?? null)
-        if (onOutcomeChange && (result.stackPrizes || rankingEntry)) {
-          const hasWon = Boolean(rankingEntry || (result.stackPrizes?.awards?.length ?? 0) > 0)
+        onStackPrizesChange?.(result.rewardSummary ?? null)
+        if (onOutcomeChange && (result.rewardSummary || rankingEntry)) {
+          const hasWon = Boolean(rankingEntry || result.rewardSummary?.awards?.some(award => award.state !== 'instagram_required'))
           if (hasWon) onOutcomeChange('won')
+          else if (result.rewardSummary?.awards.some(award => award.state === 'instagram_required')) onOutcomeChange('pending')
           else if (pending) onOutcomeChange('pending')
-          else if (result.stackPrizes?.state === 'closed') onOutcomeChange('lost')
+          else if (result.rewardSummary?.state === 'closed') onOutcomeChange('lost')
         }
       } catch {
         if (!cancelled) {
@@ -120,10 +123,10 @@ export function StackResultPrizes({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [gameId, playerToken, revision, onStackPrizesChange, onOutcomeChange])
+  }, [gameId, gameType, playerToken, revision, onStackPrizesChange, onOutcomeChange])
 
   const rankingPrize = (catalog ?? prizeCatalog)?.ranking
-  const prizePending = stackPrizes?.pending === true
+  const prizePending = rewardSummary?.pending === true
 
   return (
     <div className="space-y-3">
@@ -155,11 +158,11 @@ export function StackResultPrizes({
           {t('Mirad la pantalla del evento para ver el resultado en vivo.')}
         </p>
       ) : null}
-      {stackPrizes && (
+      {rewardSummary && (
         <>
-          <StackWallet url={stackPrizes.walletUrl} expected={stackPrizes.walletExpected} />
+          <StackWallet url={rewardSummary.walletUrl} expected={rewardSummary.walletExpected} />
           <StackAwardList
-            data={stackPrizes}
+            data={rewardSummary}
             gameId={gameId}
             playerToken={playerToken}
             onRefresh={retry}
@@ -175,7 +178,7 @@ export default function RankingPrizeClaim({ gameId, playerToken, prizeCatalog, c
   const { t } = useParticipantLanguage()
   const [prize, setPrize] = useState<PlayerPrize | null>(null)
   const [catalog, setCatalog] = useState<PrizeCatalog | undefined>()
-  const [stackPrizes, setStackPrizes] = useState<StackPlayerPrizes | undefined>()
+  const [rewardSummary, setStackPrizes] = useState<StackPlayerPrizes | undefined>()
   const [emailOnly, setEmailOnly] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -203,10 +206,10 @@ export default function RankingPrizeClaim({ gameId, playerToken, prizeCatalog, c
           throw new Error('Invalid prize response')
         }
         if (cancelled) return
-        pending = result.stackPrizes?.pending === true
+        pending = result.rewardSummary?.pending === true
         setPrize(result.prizes.find((entry) => entry.kind === 'ranking') ?? null)
         setCatalog(result.prizeCatalog)
-        setStackPrizes(result.stackPrizes)
+        setStackPrizes(result.rewardSummary)
         setEmailOnly(result.prizeNotification?.play === false)
         setLoadError(false)
       } catch {
@@ -232,7 +235,7 @@ export default function RankingPrizeClaim({ gameId, playerToken, prizeCatalog, c
   }, [gameId, playerToken, revision, enabled])
 
   const rankingPrize = (catalog ?? prizeCatalog)?.ranking
-  const prizePending = enabled && stackPrizes?.pending === true
+  const prizePending = enabled && rewardSummary?.pending === true
   const overlayVisible = enabled && (rank != null || prize)
   return (
     <>
@@ -278,9 +281,9 @@ export default function RankingPrizeClaim({ gameId, playerToken, prizeCatalog, c
             </p>
           ) : null
       )}
-      {enabled && stackPrizes && <>
-        <StackWallet url={stackPrizes.walletUrl} expected={stackPrizes.walletExpected} />
-        <StackAwardList data={stackPrizes} gameId={gameId} playerToken={playerToken} onRefresh={retry} emailOnly={emailOnly} />
+      {enabled && rewardSummary && <>
+        <StackWallet url={rewardSummary.walletUrl} expected={rewardSummary.walletExpected} />
+        <StackAwardList data={rewardSummary} gameId={gameId} playerToken={playerToken} onRefresh={retry} emailOnly={emailOnly} />
       </>}
     </>
   )

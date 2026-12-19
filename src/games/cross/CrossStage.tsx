@@ -52,10 +52,12 @@ function CrossRun(props: Props) {
   const [graphics, setGraphics] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [retry, setRetry] = useState(0)
   const host = useRef<HTMLDivElement>(null)
+  const background = useRef<HTMLCanvasElement>(null)
   const scene = useRef<ReturnType<typeof createCrossScene> | null>(null)
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null)
   const accumulator = useRef(0)
   const completed = useRef(false)
+  const autoStartRequested = useRef(false)
   const [ended, setEnded] = useState(false)
   const playing = phase === 'playing' && !result && !ended
   const unlocked = playing && !paused && graphics === 'ready'
@@ -80,7 +82,7 @@ function CrossRun(props: Props) {
     }
     canvas.addEventListener('webglcontextlost', lost)
     try {
-      view = createCrossScene(canvas, config.character, config.scenario)
+      view = createCrossScene(canvas, background.current!, config.character, config.scenario)
       view.render(sim, 0, latest.current.reducedMotion)
       scene.current = view
       setGraphics('ready')
@@ -100,6 +102,14 @@ function CrossRun(props: Props) {
   useEffect(() => {
     if (config.canStart === false || submissionError) setRequested(false)
   }, [config.canStart, submissionError])
+
+  useEffect(() => {
+    if (!config.autoStart || config.canStart === false || phase !== 'ready' || paused
+      || graphics !== 'ready' || result || ended || submissionError || !props.onStart
+      || autoStartRequested.current) return
+    autoStartRequested.current = true
+    props.onStart()
+  }, [config.autoStart, config.canStart, phase, paused, graphics, result, ended, submissionError, props.onStart])
 
   useLayoutEffect(() => {
     pointer.current = null
@@ -185,6 +195,7 @@ function CrossRun(props: Props) {
   const locked = phase === 'overlay_locked'
   return (
     <div className={`cross-stage cross-stage--${config.scenario}`} lang={config.language}>
+      <canvas className="cross-stage__background" ref={background} aria-hidden="true" />
       <div className="cross-stage__world" ref={host} aria-hidden="true" />
       {running && (
         <div className="cross-stage__gestures" aria-hidden="true"
@@ -229,7 +240,7 @@ function CrossRun(props: Props) {
       </>}
       {!locked && graphics === 'ready' && (
         <div className="cross-stage__panel">
-          {phase === 'ready' && !result && !ended && !submissionError && (
+          {!config.autoStart && phase === 'ready' && !result && !ended && !submissionError && (
             <button type="button" className="cross-stage__action"
               disabled={paused || requested || config.canStart === false || !props.onStart}
               onClick={() => {

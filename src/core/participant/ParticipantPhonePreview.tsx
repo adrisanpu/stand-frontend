@@ -75,8 +75,8 @@ function PhoneShell({
   const { language, t } = useParticipantLanguage()
   const game = getGameById(gameType)
   const registeredModule = getGameModule(gameType)
-  const logo = gameType === 'IMPOSTOR' ? undefined : logoUrl || game?.assets?.logo
-  const showLogo = !!logo && !(screen === 'form' && (logoUrl || bannerUrl))
+  const logo = logoUrl || game?.assets?.logo
+  const showLogo = !!logo && !(screen === 'form' && logoUrl)
 
   if (registeredModule) {
     if (mode === 'stage') {

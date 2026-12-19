@@ -52,7 +52,8 @@ export type StackAward = {
   modelId?: PrizeModelId | null
   imageUrl?: string | null
   condition: StackPrizeCondition
-  state: 'available' | 'delivered' | 'queued' | 'sending' | 'confirmed' | 'reconciliation_required' | 'connection_required'
+  state: 'available' | 'delivered' | 'queued' | 'sending' | 'confirmed' | 'reconciliation_required' | 'connection_required' | 'instagram_required'
+  instagramDmState?: 'pending' | 'accepted' | 'failed' | 'uncertain'
   token?: string | null
   lastError?: string | null
   lastErrorStage?: string | null
@@ -63,6 +64,9 @@ export type StackAward = {
 }
 export type StackPlayerPrizes = {
   awards: StackAward[]
+  instagramUsername?: string | null
+  instagramDm?: boolean
+  instagramStatus?: import('./publicApi').ParticipantInstagramState['status'] | null
   inventoryReasons?: Record<string, string>
   walletUrl: string | null
   walletExpected?: boolean
@@ -92,24 +96,22 @@ export type StackPrizeSettingsResponse = {
     inventoryReasons?: Record<string, string> | { prizeId: string; reason: string }[]
   }[]
 }
-/** Legacy route and DTO names remain shared by STACK and BASKET; gameId selects the actual game type. */
+/** Legacy DTO names are shared by ranking games; the event determines the game type. */
 export const stackPrizeApi = {
-  get: (gameId: string) => api.get<StackPrizeSettingsResponse>(`/v1/game/stack/prizes?gameId=${encodeURIComponent(gameId)}`),
+  get: (gameId: string) => api.get<StackPrizeSettingsResponse>(`/v2/events/${encodeURIComponent(gameId)}/rewards`),
   async saveRules(gameId: string, rules: StackPrizeRule[], expectedRevision: string, autoClose?: StackAutoCloseDuration | null) {
     const data = await api.put<{ ok: boolean; program: StackPrizeProgram; programRevision: string; autoClose?: StackAutoClose | null }>(
-      '/v1/game/stack/prizes', { gameId, action: 'rules', rules, expectedRevision, ...(autoClose !== undefined && { autoClose }) },
+      `/v2/events/${encodeURIComponent(gameId)}/rewards`, { gameId, action: 'rules', rules, expectedRevision, ...(autoClose !== undefined && { autoClose }) },
     )
     if (data?.ok !== true || data.program?.version !== 3 || typeof data.programRevision !== 'string')
       throw new Error('Reward conditions update not confirmed')
     return data
   },
   async save(gameId: string, program: StackPrizeProgram) {
-    const data = await api.put<{ ok: boolean; program: StackPrizeProgram }>('/v1/game/stack/prizes', { gameId, action: 'catalog', program })
+    const data = await api.put<{ ok: boolean; program: StackPrizeProgram }>(`/v2/events/${encodeURIComponent(gameId)}/rewards`, { gameId, action: 'catalog', program })
     if (data.ok !== true || data.program?.version !== 3) throw new Error('Invalid Stack prize response')
     return data.program
   },
-  close: (gameId: string, excludePlayerIds: number[] = []) =>
-    api.post<StackPrizeSettingsResponse>('/v1/game/stack/prizes', { gameId, excludePlayerIds }),
   retryEmail: (gameId: string, awardId: string) =>
-    api.post<StackPrizeSettingsResponse>('/v1/game/stack/prizes', { gameId, action: 'retry_email', awardId }),
+    api.post<StackPrizeSettingsResponse>(`/v2/events/${encodeURIComponent(gameId)}/rewards`, { gameId, action: 'retry_email', awardId }),
 }

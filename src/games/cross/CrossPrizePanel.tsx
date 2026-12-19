@@ -6,10 +6,10 @@ import { useParticipantLanguage } from '../../core/participant/participantLangua
 import StackAwardList, { StackWallet } from '../stack/StackAwardList'
 import Gachapon from './Gachapon'
 
-type PrizeData = Pick<PlayerResponse, 'stackPrizes' | 'nativePrizes' | 'prizeUnavailable' | 'prizeNotification' | 'prizeOutcome'>
+type PrizeData = Pick<PlayerResponse, 'rewardSummary' | 'nativePrizes' | 'prizeUnavailable' | 'prizeNotification' | 'prizeOutcome'>
 
 export function confirmedAwardIds(data: PrizeData) {
-  const shared = data.stackPrizes?.awards ?? []
+  const shared = data.rewardSummary?.awards ?? []
   return [...shared.filter(award => award.source === 'kivly'
     ? award.state === 'confirmed' : award.state === 'available' || award.state === 'delivered'),
     ...(data.nativePrizes ?? []).filter(award => award.state === 'available' || award.state === 'delivered'),
@@ -61,8 +61,8 @@ export default function CrossPrizePanel({ gameId, playerId, playerToken, onOutco
         || player.assignment.gameType !== 'CROSS' || player.assignment.playerId !== playerId) {
         throw new Error('Invalid CROSS player response')
       }
-      const { stackPrizes, nativePrizes, prizeNotification, prizeUnavailable, prizeOutcome } = player
-      setData({ stackPrizes, nativePrizes, prizeNotification, prizeUnavailable, prizeOutcome })
+      const { rewardSummary, nativePrizes, prizeNotification, prizeUnavailable, prizeOutcome } = player
+      setData({ rewardSummary, nativePrizes, prizeNotification, prizeUnavailable, prizeOutcome })
       if (prizeOutcome) onOutcomeChange(prizeOutcome)
       setFailed(false)
     } catch {
@@ -86,7 +86,7 @@ export default function CrossPrizePanel({ gameId, playerId, playerToken, onOutco
   if (failed) return <p role="alert">{t('No se pudieron actualizar los premios.')} <button type="button"
     className="underline" onClick={() => void refresh()}>{t('Reintentar actualización de premios')}</button></p>
   if (!data) return <p role="status">{t('Premios pendientes de confirmación')}</p>
-  const shared = data.stackPrizes
+  const shared = data.rewardSummary
   const emailOnly = data.prizeNotification?.play === false
   const sharedIds = new Set(shared?.awards.map(award => award.id))
   return <CapsuleReveal ids={confirmedAwardIds(data)} historyKey={`stand_cross_capsules:${gameId}:${playerId}`}>

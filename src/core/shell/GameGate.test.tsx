@@ -281,7 +281,7 @@ describe('GameGate – create/join view', () => {
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEST_IMPO', 'IMP123', 'IMPOSTOR'))
     expect(api.post).toHaveBeenCalledTimes(1)
-    expect(api.post).toHaveBeenCalledWith('/v1/game', {
+    expect(api.post).toHaveBeenCalledWith('/v2/events', {
       gameName: 'TEST_IMPO',
       gameType: 'IMPOSTOR',
       playMode: 'mobile',

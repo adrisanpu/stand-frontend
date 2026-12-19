@@ -49,7 +49,7 @@ describe('user media uploads', () => {
     const appearance = { colors: { primary: '#ff0000', accent: '#00ff00' }, themeMode: 'light' as const }
     vi.mocked(api.put).mockResolvedValueOnce({ ok: true })
     await saveAppearance(appearance)
-    expect(api.put).toHaveBeenCalledWith('/v1/user/media', { kind: 'appearance', appearance })
+    expect(api.put).toHaveBeenCalledWith('/v2/user/media', { kind: 'appearance', appearance })
     vi.mocked(api.put).mockRejectedValueOnce(new Error('No se pudo guardar'))
     await expect(saveAppearance(appearance)).rejects.toThrow('No se pudo guardar')
   })
@@ -73,7 +73,7 @@ describe('user media uploads', () => {
 
     await uploadLogo(file)
 
-    expect(api.post).toHaveBeenNthCalledWith(1, '/v1/user/media?action=upload-url', {
+    expect(api.post).toHaveBeenNthCalledWith(1, '/v2/user/media?action=upload-url', {
       files: [{
         kind: 'logo', fileName: file.name, contentType: file.type, sizeBytes: file.size,
         name: undefined,
@@ -85,8 +85,8 @@ describe('user media uploads', () => {
     expect(options.method).toBe('POST')
     expect(options.body.get('key')).toBe('signed-key')
     expect(options.body.get('file')).toBe(file)
-    expect(api.post).toHaveBeenNthCalledWith(2, '/v1/user/media', { items: [meta] })
-    expect(api.put).toHaveBeenCalledWith('/v1/user/media', { kind: 'logo', mediaId: meta.id })
+    expect(api.post).toHaveBeenNthCalledWith(2, '/v2/user/media', { items: [meta] })
+    expect(api.put).toHaveBeenCalledWith('/v2/user/media', { kind: 'logo', mediaId: meta.id })
   })
 
   it('does not register or select a logo when storage rejects the upload', async () => {

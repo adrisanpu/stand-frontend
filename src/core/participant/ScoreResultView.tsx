@@ -42,7 +42,7 @@ export function buildCenteredRankingWindow(
       meIndex = sorted.findIndex((entry) => entry.rank === current.rank)
     }
   }
-  if (meIndex === -1) {
+  if (current.rank != null && meIndex === -1) {
     meIndex = sorted.findIndex(
       (entry) => entry.username && entry.username.toLowerCase() === current.displayName.toLowerCase(),
     )
@@ -95,10 +95,11 @@ type Props = {
   profilePicUrl?: string | null
   rank?: number | null
   ranking?: PublicRankingEntry[]
+  provisional?: boolean
   playerTime?: number | null
   playerScore?: number | null
   scoreSuffix?: string
-  notice: string
+  notice: string | null
   children: ReactNode
 }
 
@@ -108,6 +109,7 @@ export default function ScoreResultView({
   profilePicUrl,
   rank,
   ranking,
+  provisional,
   playerTime,
   playerScore,
   scoreSuffix,
@@ -134,6 +136,7 @@ export default function ScoreResultView({
       {rank != null && (
         <p className="text-lg">
           {t('Posición: ')}<span className="font-bold">#{rank}</span>
+          {provisional && ' · Provisional'}
         </p>
       )}
       {rankingWindow.length > 0 && (
@@ -166,7 +169,7 @@ export default function ScoreResultView({
           </table>
         </section>
       )}
-      <p className="text-sm text-textSub">{notice}</p>
+      {notice && <p className="text-sm text-textSub">{notice}</p>}
     </div>
   )
 }

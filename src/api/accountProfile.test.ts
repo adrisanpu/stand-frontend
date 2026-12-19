@@ -13,7 +13,7 @@ it('uploads binary using the signed URL and returns the persistent key', async (
   vi.mocked(api.post).mockResolvedValue({ uploadUrls: [{ url: 'https://upload', key: 'photo-key', fields: { key: 'photo-key' } }] })
   const file = new File(['photo'], 'photo.png', { type: 'image/png' })
   expect(await uploadProfilePhoto(file)).toBe('photo-key')
-  expect(api.post).toHaveBeenCalledWith('/v1/user/media?action=upload-url', {
+  expect(api.post).toHaveBeenCalledWith('/v2/user/media?action=upload-url', {
     files: [{ kind: 'profile-photo', fileName: 'photo.png', contentType: 'image/png', sizeBytes: 5 }],
   })
   expect(fetch).toHaveBeenCalledWith('https://upload', { method: 'POST', body: expect.any(FormData) })
@@ -37,5 +37,5 @@ it('saves only profile fields and returns the saved user', async () => {
   const user = { userId: 'u', name: 'Ana', plan: 'FREE' }
   vi.mocked(api.put).mockResolvedValue({ user })
   expect(await saveAccountProfile('Ana', null)).toEqual(user)
-  expect(api.put).toHaveBeenCalledWith('/v1/user/me', { name: 'Ana', profilePhotoKey: null })
+  expect(api.put).toHaveBeenCalledWith('/v2/user/me', { name: 'Ana', profilePhotoKey: null })
 })

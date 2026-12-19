@@ -52,6 +52,43 @@ afterEach(() => {
 })
 
 describe('CrossStage', () => {
+  it('starts automatically only after the overlay unlocks and the scene is ready', () => {
+    const p = props()
+    const config = { ...p.config, autoStart: true }
+    gpu.draw.mockImplementationOnce(() => { throw new Error('WebGL') })
+    const { rerender } = render(<CrossStage {...p} config={config} phase="overlay_locked" />)
+    expect(p.onStart).not.toHaveBeenCalled()
+    rerender(<CrossStage {...p} config={config} phase="ready" />)
+    expect(p.onStart).not.toHaveBeenCalled()
+    expect(screen.queryByText('Start')).toBeNull()
+    fireEvent.click(screen.getByText('Retry 3D'))
+    expect(p.onStart).toHaveBeenCalledOnce()
+    rerender(<CrossStage {...p} config={config} phase="ready" />)
+    expect(p.onStart).toHaveBeenCalledOnce()
+  })
+
+  it('waits until starting is allowed and the stage is unpaused', () => {
+    const p = props()
+    const config = { ...p.config, autoStart: true, canStart: false }
+    const { rerender } = render(<CrossStage {...p} config={config} phase="ready" />)
+    rerender(<CrossStage {...p} config={{ ...config, canStart: true }} phase="ready" paused />)
+    expect(p.onStart).not.toHaveBeenCalled()
+    rerender(<CrossStage {...p} config={{ ...config, canStart: true }} phase="ready" />)
+    expect(p.onStart).toHaveBeenCalledOnce()
+  })
+
+  it('requires an explicit retry after an automatic start fails', () => {
+    const p = props()
+    const config = { ...p.config, autoStart: true }
+    const { rerender } = render(<CrossStage {...p} config={config} phase="ready" />)
+    rerender(<CrossStage {...p} config={{ ...config, canStart: false }} phase="ready" submissionError="Offline" />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Offline')
+    fireEvent.click(screen.getByText('Retry submission'))
+    expect(p.onRetrySubmit).toHaveBeenCalledOnce()
+    rerender(<CrossStage {...p} config={config} phase="ready" />)
+    expect(p.onStart).toHaveBeenCalledOnce()
+  })
+
   it('renders through lock, never starts before a successful frame, respects canStart and requests only once', () => {
     const p = props()
     gpu.draw.mockImplementationOnce(() => { throw new Error('WebGL') })
@@ -62,7 +99,7 @@ describe('CrossStage', () => {
     fireEvent.click(screen.getByText('Retry 3D'))
     expect(p.onReady).toHaveBeenCalledOnce()
     rerender(<CrossStage {...p} phase="overlay_locked" />)
-    expect(container.querySelector('canvas')).toBeTruthy()
+    expect(container.querySelector('.cross-stage__world canvas')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
     fireEvent.keyDown(window, { key: 'w' })
     advance(3)
@@ -113,21 +150,28 @@ describe('CrossStage', () => {
     const p = props()
     const { container, rerender, unmount } = render(<CrossStage {...p} />)
     const sim = engine()
+    const background = container.querySelector('.cross-stage__background')
+    expect(gpu.create).toHaveBeenLastCalledWith(
+      container.querySelector('.cross-stage__world canvas'), background, 'sudorin', 'barcelona')
     sim.getRow(1)!.vehicles = []
     fireEvent.keyDown(window, { key: 'ArrowUp' })
     advance(2)
     expect(p.config.onDistanceProgress).toHaveBeenCalledWith(1)
     const tick = sim.tick
-    fireEvent(container.querySelector('canvas')!, new Event('webglcontextlost', { cancelable: true }))
+    fireEvent(container.querySelector('.cross-stage__world canvas')!, new Event('webglcontextlost', { cancelable: true }))
     expect(p.onStageError).toHaveBeenCalledOnce()
     advance(10)
     expect(sim.tick).toBe(tick)
     expect(screen.getByText('001 m')).toBeVisible()
     fireEvent.click(screen.getByText('Retry 3D'))
+    expect(gpu.create).toHaveBeenLastCalledWith(
+      container.querySelector('.cross-stage__world canvas'), background, 'sudorin', 'barcelona')
     expect(engine()).toBe(sim)
     expect(sim.tick).toBe(tick)
     rerender(<CrossStage {...p} reducedMotion onComplete={vi.fn()}
       config={{ ...p.config, scenario: 'salamandra', character: 'blue-cube', language: 'es' }} />)
+    expect(gpu.create).toHaveBeenLastCalledWith(
+      container.querySelector('.cross-stage__world canvas'), background, 'blue-cube', 'salamandra')
     expect(engine()).toBe(sim)
     fireEvent.click(screen.getByRole('button', { name: 'Silenciar' }))
     expect(screen.getByRole('button', { name: 'Activar sonido' })).toBeVisible()

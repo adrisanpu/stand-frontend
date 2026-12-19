@@ -29,6 +29,7 @@ export type CrossStageConfig = CrossConfig & {
   language: 'es' | 'en'
   onDistanceProgress?: (meters: number) => void
   canStart?: boolean
+  autoStart?: boolean
   statusMessage?: string | null
   resetNonce?: number
 }

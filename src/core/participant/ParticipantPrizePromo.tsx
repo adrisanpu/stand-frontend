@@ -34,7 +34,7 @@ export default function ParticipantPrizePromo({
     <PrizeSpotlightCarousel
       items={items}
       compact={stickers}
-      className={stickers ? 'relative z-10 mb-3 min-w-0' : 'min-w-0'}
+      className="min-w-0"
     />
   )
 }

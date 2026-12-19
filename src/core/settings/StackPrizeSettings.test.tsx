@@ -5,7 +5,7 @@ import { kivlyApi } from '../../api/kivlyApi'
 import { fetchSharedPrizeCatalog } from '../../api/sharedPrizeCatalog'
 import StackPrizeSettings from './StackPrizeSettings'
 
-vi.mock('../../api/stackPrizes', () => ({ stackPrizeApi: { get: vi.fn(), save: vi.fn(), close: vi.fn(), retryEmail: vi.fn() } }))
+vi.mock('../../api/stackPrizes', () => ({ stackPrizeApi: { get: vi.fn(), save: vi.fn(), retryEmail: vi.fn() } }))
 vi.mock('../../api/kivlyApi', () => ({
   kivlyApi: {
     getAccountConnection: vi.fn(), listRewards: vi.fn(), getReward: vi.fn(),
@@ -173,7 +173,6 @@ it('shows missing Kivly phone and retries only the email, including after closur
   await waitFor(() => expect(stackPrizeApi.retryEmail).toHaveBeenCalledWith('ABC123', 'award_one'))
   expect(await screen.findByText(/Pendiente de envío/)).toBeInTheDocument()
   expect(stackPrizeApi.save).not.toHaveBeenCalled()
-  expect(stackPrizeApi.close).not.toHaveBeenCalled()
 })
 
 it.each([

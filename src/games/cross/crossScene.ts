@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { combineModel, releaseScene, StreetBatches } from './crossBatches'
+import { createCrossBackground } from './crossBackground'
 import { characterModels } from './crossCharacters'
 import type { CrossSimulation, TrafficLightPhase } from './crossSimulation'
 import type { CrossStageConfig } from './crossTypes'
@@ -38,8 +39,9 @@ function trafficLight(phase: TrafficLightPhase) {
   return signal.group
 }
 
-export function createCrossScene(canvas: HTMLCanvasElement, character: CrossStageConfig['character'],
+export function createCrossScene(canvas: HTMLCanvasElement, background: HTMLCanvasElement, character: CrossStageConfig['character'],
   scenario: CrossStageConfig['scenario']) {
+  const drawBackground = createCrossBackground(background)
   const night = scenario === 'salamandra'
   const scene = new THREE.Scene()
   const batches = new StreetBatches(scene)
@@ -168,6 +170,7 @@ export function createCrossScene(canvas: HTMLCanvasElement, character: CrossStag
     }
     batches.end()
     renderer.render(scene, camera)
+    drawBackground(canvas)
     return renderer.info.render
   }
 

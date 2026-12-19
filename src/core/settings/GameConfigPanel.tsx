@@ -83,7 +83,7 @@ function GameMechanicsPanel({ gameId, gameDefinition, settings, onSettingsChange
     const prefixes: Array<[string, string]> = [
       ['No se puede guardar: ', `${t('No se puede guardar:', 'Cannot save:')} `],
       ['No se pudo guardar el modo y acceso: ', `${t('No se pudo guardar el modo y acceso:', 'Could not save game mode and access:')} `],
-      ['El modo y acceso se guardaron, pero la configuración del juego no: ', `${t('El modo y acceso se guardaron, pero la configuración del juego no:', 'Game mode and access were saved, but game settings were not:')} `],
+      ['No se pudo guardar la configuración del juego: ', `${t('No se pudo guardar la configuración del juego:', 'Could not save game settings:')} `],
     ]
     for (const [spanish, translated] of prefixes) {
       if (message.startsWith(spanish)) {
@@ -143,25 +143,14 @@ function GameMechanicsPanel({ gameId, gameDefinition, settings, onSettingsChange
     pendingPatchRef.current = {}
     setSaving(true)
     setSaveState({ status: 'saving' })
-    let accessSaved = false
     try {
-      try {
-        access = await accessDraft.persist()
-        accessSaved = true
-      } catch (cause) {
-        throw new Error(`No se pudo guardar el modo y acceso: ${saveErrorMessage(cause, 'error desconocido.')}`)
-      }
-      if (rules) {
-        try {
-          await rules.save()
-        } catch (cause) {
-          throw new Error(`El modo y acceso se guardaron, pero la configuración del juego no: ${saveErrorMessage(cause, 'error desconocido.')}`)
-        }
-      }
+      if (rules) await rules.save()
+      else access = await accessDraft.persist()
     } catch (cause) {
       pendingPatchRef.current = {}
       setSaving(false)
-      fail(saveErrorMessage(cause, accessSaved ? 'No se pudo guardar la configuración del juego.' : 'No se pudo guardar.'))
+      const prefix = rules ? 'No se pudo guardar la configuración del juego: ' : 'No se pudo guardar el modo y acceso: '
+      fail(prefix + saveErrorMessage(cause, 'error desconocido.'))
       return
     }
     const patch: GameConfigSavedPatch = {

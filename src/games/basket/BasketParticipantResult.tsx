@@ -7,6 +7,7 @@ type Props = {
   profilePicUrl?: string | null
   score: number
   rank?: number | null
+  provisional?: boolean
   ranking?: PublicRankingEntry[]
   expired?: boolean
 }
@@ -16,7 +17,7 @@ export default function BasketParticipantResult({
   profilePicUrl,
   score,
   rank,
-  ranking,
+  ranking, provisional,
   expired = false,
 }: Props) {
   const { t } = useParticipantLanguage()
@@ -27,7 +28,7 @@ export default function BasketParticipantResult({
       displayName={displayName}
       profilePicUrl={profilePicUrl}
       rank={expired ? null : rank}
-      ranking={ranking}
+      ranking={ranking} provisional={provisional}
       playerScore={expired ? null : score}
       notice={
         expired

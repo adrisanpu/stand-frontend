@@ -87,8 +87,8 @@ it('uses the explicitly selected event and returns without terminating it', asyn
   const onReturn = vi.fn()
   render(<AppShell initialGame={{ gameId: 'NEW', gameName: 'NEW_EVENT', gameType: 'T1MER' }} onReturnToAdmin={onReturn} />)
   expect(await screen.findByTestId('qr')).toHaveAttribute('data-url', getJoinUrl('NEW', 'web'))
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=NEW')
-  expect(api.get).not.toHaveBeenCalledWith('/v1/game?gameId=ABC123')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/NEW')
+  expect(api.get).not.toHaveBeenCalledWith('/v2/events/ABC123')
   const adminButton = screen.getByRole('button', { name: 'Administración' })
   expect(adminButton).toHaveClass('fixed', 'bottom-3', 'right-3')
   expect(adminButton).not.toHaveTextContent('Administración')
@@ -156,14 +156,14 @@ it('refreshes signed URLs and removals without remounting widgets', async () => 
 })
 it('collects every STACK prize rule into the standalone prizes component', async () => {
   localStorage.setItem('gameType', 'STACK')
-  vi.mocked(api.get).mockResolvedValue(metadata('STACK', { stackPrizeRules: [
+  vi.mocked(api.get).mockResolvedValue(metadata('STACK', { rewardRules: [
     { condition: 'completed', names: ['Pizza'] }, { condition: 'top_finish', topX: 3, names: ['Copa'] }, { condition: 'raffle', names: ['Bolsa'] },
   ] }))
   render(<AppShell />)
   await screen.findByTestId('qr')
   expect(props('prizes').prizes.map((prize: { name: string }) => prize.name)).toEqual(['Pizza', 'Copa', 'Bolsa'])
-  expect(props('players').stackPrizes).toBeUndefined()
-  expect(props('ranking').stackPrizes).toBeUndefined()
+  expect(props('players').rewardSummary).toBeUndefined()
+  expect(props('ranking').rewardSummary).toBeUndefined()
 })
 it.each([true, false])('does not mount raffle when disabled or unavailable on plan (event=%s)', async event => {
   if (!event) state.plan = 'free'

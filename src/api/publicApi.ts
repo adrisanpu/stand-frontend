@@ -9,7 +9,7 @@ import { isRuletaResult, type RuletaSettings, type RuletaResult, type RuletaAssi
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 
 export class PublicApiError extends Error {
-  constructor(message: string, public readonly status: number, public readonly code?: string, public readonly retryAfter?: number) {
+  constructor(message: string, public readonly status: number, public readonly code?: string, public readonly retryAfter?: number, public readonly requestId?: string) {
     super(message)
     this.name = 'PublicApiError'
   }
@@ -34,9 +34,32 @@ async function publicRequest<T>(endpoint: string, options: RequestInit = {}): Pr
       || (data as { reason?: string }).reason
       || `HTTP ${response.status}`
     const retryAfter = Number(response.headers?.get('Retry-After') ?? (data as { retryAfter?: number }).retryAfter)
-    throw new PublicApiError(msg, response.status, code, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined)
+    throw new PublicApiError(msg, response.status, code, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined, data.requestId)
   }
   return data as T
+}
+
+const publicEvent = (gameId: string) => `/v2/public/events/${encodeURIComponent(gameId)}`
+const participantHeaders = (token: string) => ({ Authorization: `Bearer ${token}` })
+
+function participantPost<T>(path: string, { playerToken, ...body }: { playerToken: string; [field: string]: unknown }): Promise<T> {
+  return publicRequest<T>(path, {
+    method: 'POST',
+    headers: participantHeaders(playerToken),
+    body: JSON.stringify(body),
+  })
+}
+
+type AttemptRequest = { gameId: string; playerToken: string; attemptId: string }
+
+function startAttempt<T>(body: AttemptRequest) {
+  return participantPost<T>(`${publicEvent(body.gameId)}/me/attempts`, { ...body, action: 'start' })
+}
+
+function finishAttempt<T>(body: AttemptRequest) {
+  return participantPost<T>(`${publicEvent(body.gameId)}/me/attempts/${encodeURIComponent(body.attemptId)}/finish`, {
+    ...body, action: 'finish',
+  })
 }
 
 function isSafeWalletUrl(value: string | null | undefined): boolean {
@@ -103,6 +126,7 @@ export type PublicGameResponse = {
   validatedCount: number
   recentPairs: Array<{ label: string; characterNames: string[]; validatedAt: string }>
   ranking?: PublicRankingEntry[]
+  provisional?: boolean
   stackConfig?: StackConfig
   basketConfig?: BasketConfig
   driveConfig?: DriveConfig
@@ -116,9 +140,9 @@ export type PublicGameResponse = {
   basketFinishSupported?: boolean
   driveStartSnapshot?: boolean
   driveFinishSupported?: boolean
-  stackPrizeState?: 'open' | 'closing' | 'closed'
-  stackPrizeRules?: import('./stackPrizes').StackPrizePromotion[]
-  stackAutoCloseAt?: number
+  rewardState?: 'open' | 'closing' | 'closed'
+  rewardRules?: import('./stackPrizes').StackPrizePromotion[]
+  autoCloseAt?: number
   instagram?: {
     required: boolean
     username: string | null
@@ -408,14 +432,11 @@ async function uploadParticipantPhoto(file: File, playerToken: string): Promise<
     throw new Error('La foto debe ser JPG, PNG o WebP y no superar 5 MB.')
   }
 
-  const upload = await publicRequest<ParticipantPhotoUploadUrlResponse>('/v1/public/player/photo', {
-    method: 'POST',
-    body: JSON.stringify({
-      action: 'upload-url',
-      playerToken,
-      contentType: file.type,
-      sizeBytes: file.size,
-    }),
+  const upload = await participantPost<ParticipantPhotoUploadUrlResponse>('/v2/public/me/photo', {
+    action: 'upload-url',
+    playerToken,
+    contentType: file.type,
+    sizeBytes: file.size,
   })
   const formData = new FormData()
   for (const [name, value] of Object.entries(upload.uploadFields)) formData.append(name, value)
@@ -423,9 +444,8 @@ async function uploadParticipantPhoto(file: File, playerToken: string): Promise<
   const response = await fetch(upload.uploadUrl, { method: 'POST', body: formData })
   if (!response.ok) throw new Error(`No se pudo subir la foto (HTTP ${response.status}).`)
 
-  const completed = await publicRequest<ParticipantPhotoCompleteResponse>('/v1/public/player/photo', {
-    method: 'POST',
-    body: JSON.stringify({ action: 'complete', playerToken, photoKey: upload.photoKey }),
+  const completed = await participantPost<ParticipantPhotoCompleteResponse>('/v2/public/me/photo', {
+    action: 'complete', playerToken, photoKey: upload.photoKey,
   })
   return completed.profilePicUrl
 }
@@ -537,7 +557,7 @@ export type PlayerResponse = {
   assignment: PlayerAssignment | null
   prizes: PlayerPrize[]
   prizeCatalog?: PrizeCatalog
-  stackPrizes?: import('./stackPrizes').StackPlayerPrizes
+  rewardSummary?: import('./stackPrizes').StackPlayerPrizes
   nativePrizes?: NativePrizeAward[]
   prizeNotification?: PrizeNotification
   prizeOutcome?: PrizeOutcome
@@ -571,20 +591,15 @@ export type PublicScoreResponse = {
 export const publicApi = {
   walletPassUrl(token: string, platform: 'apple' | 'google'): string {
     const base = (API_BASE_URL ?? '').replace(/\/+$/, '')
-    return `${base}/v1/public/wallet/pass?${new URLSearchParams({ token, platform })}`
+    return `${base}/v2/public/wallet/pass?${new URLSearchParams({ token, platform })}`
   },
   async retryRewardEmail(gameId: string, playerToken: string, awardId: string): Promise<void> {
-    const data = await publicRequest<{ ok: boolean }>('/v1/public/reward-email/retry', {
-      method: 'POST',
-      body: JSON.stringify({ gameId, playerToken, awardId }),
-    })
+    const data = await participantPost<{ ok: boolean }>(`${publicEvent(gameId)}/me/reward-email/retry`, { gameId, playerToken, awardId })
     if (data?.ok !== true) throw new Error('Reward email retry not confirmed')
   },
   async completionReward(gameId: string, playerToken: string): Promise<KivlyCompletionReward> {
-    const data = await publicRequest<{ ok: boolean; reward: KivlyCompletionReward }>('/v1/public/kivly/reward', {
-      method: 'POST',
-      body: JSON.stringify({ gameId, playerToken }),
-    })
+    const data = await participantPost<{ ok: boolean; reward: KivlyCompletionReward }>(
+      `${publicEvent(gameId)}/me/kivly/reward`, { gameId, playerToken })
     if (data?.ok !== true || !data.reward
       || !['none', 'pending', 'confirmed'].includes(data.reward.status)
       || (data.reward.status !== 'none' && typeof data.reward.name !== 'string')
@@ -595,130 +610,89 @@ export const publicApi = {
     return data.reward
   },
   async spinRuleta(gameId: string, playerToken: string): Promise<RuletaResult> {
-    const response = await publicRequest<{ ok?: boolean; result?: unknown }>('/v1/public/ruleta/spin', {
-      method: 'POST',
-      body: JSON.stringify({ gameId, playerToken }),
-    })
+    const response = await participantPost<{ ok?: boolean; result?: unknown }>(
+      `${publicEvent(gameId)}/me/play/spin`, { gameId, playerToken })
     if (response.ok !== true || !isRuletaResult(response.result)) throw new Error('Invalid RULETA result')
     return response.result
   },
   getGame: (gameId: string) =>
-    publicRequest<PublicGameResponse>(`/v1/public/game?gameId=${encodeURIComponent(gameId)}`),
+    publicRequest<PublicGameResponse>(publicEvent(gameId)),
 
   getEmpareja2Catalog: (gameId: string, options: { offset?: number; limit?: number } = {}) => {
-    const params = new URLSearchParams({ gameId })
+    const params = new URLSearchParams()
     if (options.offset != null) params.set('offset', String(options.offset))
     if (options.limit != null) params.set('limit', String(options.limit))
-    return publicRequest<Empareja2PublicCatalogResponse>(`/v1/public/empareja2/catalog?${params.toString()}`)
+    return publicRequest<Empareja2PublicCatalogResponse>(`${publicEvent(gameId)}/catalog${params.size ? `?${params}` : ''}`)
   },
 
   requestEmailCode: (body: EmailRegistration) =>
-    publicRequest<EmailChallengeResponse>('/v1/public/email/request', { method: 'POST', body: JSON.stringify(body) }),
+    publicRequest<EmailChallengeResponse>(`${publicEvent(body.gameId)}/email/request`, { method: 'POST', body: JSON.stringify(body) }),
 
   resumeEmailRegistration: (body: ResumeEmailRequest) =>
-    publicRequest<EmailChallengeResponse | EmailDetailsResponse>('/v1/public/email/request', { method: 'POST', body: JSON.stringify(body) }),
+    publicRequest<EmailChallengeResponse | EmailDetailsResponse>(`${publicEvent(body.gameId)}/email/request`, { method: 'POST', body: JSON.stringify(body) }),
 
   join: (body: JoinRequest) =>
-    publicRequest<JoinResponse>('/v1/public/join', { method: 'POST', body: JSON.stringify(body) }),
+    publicRequest<JoinResponse>(`${publicEvent(body.gameId)}/sessions`, { method: 'POST', body: JSON.stringify(body) }),
 
   uploadParticipantPhoto,
 
   validate: (body: { gameId: string; playerToken: string; codes: string[] }) =>
-    publicRequest<ValidateResponse>('/v1/public/validate', { method: 'POST', body: JSON.stringify(body) }),
+    participantPost<ValidateResponse>(`${publicEvent(body.gameId)}/me/play/validate`, body),
 
   score: (body: { gameId: string; playerToken: string; timer: string; score: number }) =>
-    publicRequest<PublicScoreResponse>('/v1/public/score', { method: 'POST', body: JSON.stringify(body) }),
+    participantPost<PublicScoreResponse>(`${publicEvent(body.gameId)}/me/play/score`, body),
 
-  startStackAttempt: (body: { gameId: string; playerToken: string; attemptId: string }) =>
-    publicRequest<StackStartResponse>('/v1/public/score', {
-      method: 'POST',
-      body: JSON.stringify({ ...body, action: 'start' }),
-    }),
+  startStackAttempt: startAttempt<StackStartResponse>,
 
-  startBasketAttempt: (body: { gameId: string; playerToken: string; attemptId: string }) =>
-    publicRequest<BasketStartResponse>('/v1/public/score', {
-      method: 'POST',
-      body: JSON.stringify({ ...body, action: 'start' }),
-    }),
+  startBasketAttempt: startAttempt<BasketStartResponse>,
 
-  finishBasketAttempt: (body: { gameId: string; playerToken: string; attemptId: string; shots: readonly BasketShot[] }) =>
-    publicRequest<BasketFinishResponse>('/v1/public/score', {
-      method: 'POST',
-      body: JSON.stringify({ ...body, action: 'finish' }),
-    }),
+  finishBasketAttempt: (body: AttemptRequest & { shots: readonly BasketShot[] }) => finishAttempt<BasketFinishResponse>(body),
 
-  finishStackAttempt: (body: { gameId: string; playerToken: string; attemptId: string; placements: readonly StackPlacement[] }) =>
-    publicRequest<StackFinishResponse>('/v1/public/score', {
-      method: 'POST',
-      body: JSON.stringify({ ...body, action: 'finish' }),
-    }),
+  finishStackAttempt: (body: AttemptRequest & { placements: readonly StackPlacement[] }) => finishAttempt<StackFinishResponse>(body),
 
-  startDriveAttempt: (body: { gameId: string; playerToken: string; attemptId: string }) =>
-    publicRequest<DriveStartResponse>('/v1/public/score', {
-      method: 'POST',
-      body: JSON.stringify({ ...body, action: 'start' }),
-    }),
+  startDriveAttempt: startAttempt<DriveStartResponse>,
 
-  finishDriveAttempt: (body: {
-    gameId: string
-    playerToken: string
-    attemptId: string
+  finishDriveAttempt: (body: AttemptRequest & {
     distance: number
     reason?: DriveAttempt['finishReason']
-  }) =>
-    publicRequest<DriveFinishResponse>('/v1/public/score', {
-      method: 'POST',
-      body: JSON.stringify({ ...body, action: 'finish' }),
-    }),
+  }) => finishAttempt<DriveFinishResponse>(body),
 
   getPlayer: (playerToken: string, gameId?: string) =>
-    publicRequest<PlayerResponse>('/v1/public/player', {
-      method: 'POST',
-      body: JSON.stringify({ gameId, playerToken }),
+    publicRequest<PlayerResponse>(gameId ? `${publicEvent(gameId)}/me` : '/v2/public/me', {
+      method: 'GET', headers: participantHeaders(playerToken),
     }),
 
   async createInstagramLink(gameId: string, playerToken: string): Promise<ParticipantInstagramState> {
-    const data = await publicRequest<{ ok: boolean; instagram: ParticipantInstagramState }>('/v1/public/instagram/link', {
-      method: 'POST',
-      body: JSON.stringify({ gameId, playerToken }),
-    })
+    const data = await participantPost<{ ok: boolean; instagram: ParticipantInstagramState }>(
+      `${publicEvent(gameId)}/me/instagram/link`, { gameId, playerToken })
     if (data?.ok !== true || !data.instagram) throw new Error('Invalid Instagram link response')
     return data.instagram
   },
 
   async checkInstagramFollow(gameId: string, playerToken: string): Promise<ParticipantInstagramState> {
-    const data = await publicRequest<{ ok: boolean; instagram: ParticipantInstagramState }>('/v1/public/instagram/check', {
-      method: 'POST',
-      body: JSON.stringify({ gameId, playerToken }),
-    })
+    const data = await participantPost<{ ok: boolean; instagram: ParticipantInstagramState }>(
+      `${publicEvent(gameId)}/me/instagram/check`, { gameId, playerToken })
     if (data?.ok !== true || !data.instagram) throw new Error('Invalid Instagram check response')
     return data.instagram
   },
 
   submitQuiz: (gameId: string, playerToken: string, answers: import('../core/formConfig').QuizAnswers, revision: string) =>
-    publicRequest<PlayerResponse>('/v1/public/player', {
-      method: 'POST',
-      body: JSON.stringify({ gameId, playerToken, action: 'quiz', answers, revision }),
-    }),
+    participantPost<PlayerResponse>(`${publicEvent(gameId)}/me/quiz`, { gameId, playerToken, action: 'quiz', answers, revision }),
 
   play: (gameId: string, playerToken: string, revision: number, requestId: string, move: MobileMove) =>
-    publicRequest<PlayerResponse>('/v1/public/player', {
-      method: 'POST',
-      body: JSON.stringify({ gameId, playerToken, action: 'play', revision, requestId, ...move }),
-    }),
+    participantPost<PlayerResponse>(`${publicEvent(gameId)}/me/play/play`, { gameId, playerToken, action: 'play', revision, requestId, ...move }),
 
   redeem: async (prizeToken: string, gameId?: string): Promise<RedeemResponse> => {
-    const url = `${API_BASE_URL}/v1/public/redeem`
+    const url = `${API_BASE_URL}/v2/public/redeem`
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prizeToken, ...(gameId ? { gameId } : {}) }),
     })
-    const data = (await response.json().catch(() => ({}))) as RedeemResponse & { error?: string; message?: string }
+    const data = (await response.json().catch(() => ({}))) as RedeemResponse & { code?: string; message?: string; requestId?: string }
     if (!response.ok) {
-      const err = new Error(data.error || data.message || `HTTP ${response.status}`) as Error & { status?: number }
-      err.status = response.status
-      throw err
+      const code = data.code ?? data.error
+      throw new PublicApiError(code || data.message || `HTTP ${response.status}`, response.status, code, undefined, data.requestId)
     }
     return data
   },

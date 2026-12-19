@@ -16,7 +16,7 @@ export type SharedPrizeCatalog = {
 }
 
 export async function fetchSharedPrizeCatalog(): Promise<SharedPrizeCatalog> {
-  const result = await api.get<{ ok: boolean; catalog: unknown; revision: number }>('/v1/prizes/catalog')
+  const result = await api.get<{ ok: boolean; catalog: unknown; revision: number }>('/v2/prizes/catalog')
   if (result?.ok !== true || !Array.isArray(result.catalog) || !Number.isSafeInteger(result.revision)
     || !result.catalog.every((prize: unknown) => typeof prize === 'object' && prize !== null
       && 'id' in prize && typeof prize.id === 'string'
@@ -35,7 +35,7 @@ export async function saveSharedPrizeCatalog(catalog: SharedPrize[], expectedRev
     imageKey,
     ...(modelId !== undefined ? { modelId } : {}),
   }))
-  const result = await api.put<{ ok: boolean; revision: number }>('/v1/prizes/catalog', {
+  const result = await api.put<{ ok: boolean; revision: number }>('/v2/prizes/catalog', {
     catalog: normalized, expectedRevision,
   })
   if (result?.ok !== true || !Number.isSafeInteger(result.revision) || result.revision <= expectedRevision) {
@@ -49,7 +49,7 @@ export async function uploadSharedPrizeImage(file: File): Promise<string> {
     || file.size < 1 || file.size > MAX_PRIZE_IMAGE_BYTES) {
     throw new Error('Invalid prize image')
   }
-  const result = await api.post<{ ok: boolean; key: string; uploadUrl: string }>('/v1/prizes/catalog', {
+  const result = await api.post<{ ok: boolean; key: string; uploadUrl: string }>('/v2/prizes/catalog', {
     action: 'upload-url', contentType: 'image/png', sizeBytes: file.size,
   })
   if (result?.ok !== true || !result.key || !result.uploadUrl) throw new Error('No upload URL received')

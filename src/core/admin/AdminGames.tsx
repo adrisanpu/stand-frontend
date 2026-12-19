@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
-import { archiveOperatorGame, deleteOperatorGamePermanently, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame, type OperatorGame } from '../../api/operatorGames'
+import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame, type OperatorGame } from '../../api/operatorGames'
 import { games as catalog, getGameById } from '../../games'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import GameConfigurationDialog from './GameConfigurationDialog'
@@ -88,15 +88,22 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
     return () => { cancelled = true }
   }, [version, archived])
 
-  const closing = games.some(game => game.lifecycleState === 'closing' || game.stackPrizeState === 'closing')
+  const closing = games.some(game => game.lifecycleState === 'closing' || game.rewardState === 'closing')
   useEffect(() => {
     if (!closing || busyId !== null || actionError || configureId) return
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void listOperatorGames(archived).then(result => {
+      const operations = games.filter(game => game.lifecycleState === 'closing' && game.operationId)
+      const refresh = operations.length
+        ? Promise.all(games.map(async game => operations.includes(game)
+          ? { ...game, ...await getCloseOperation(game.gameId, game.operationId!) } : game))
+        : listOperatorGames(archived)
+      void refresh.then(result => {
         if (!cancelled) setGames(result)
-      }).catch(() => {
-        if (!cancelled) setActionError(t(
+      }).catch(error => {
+        if (!cancelled) setActionError(error?.code === 'CloseFailed'
+          ? t('El cierre ha fallado. Recarga las partidas para comprobar su estado.', 'Closing failed. Reload events to check their status.')
+          : t(
           'No se pudo actualizar el estado de las partidas. Recarga para comprobarlo.',
           'Could not update event status. Reload events to check it.',
         ))
@@ -131,7 +138,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
   const typeGames = games.filter(game => typeOf(game) === selectedType)
   const statusLabel = (game: OperatorGame) => {
     if (archived) return t('Archivada', 'Archived')
-    if (game.lifecycleState === 'closing' || (!game.lifecycleState && game.stackPrizeState === 'closing')) return t('Cerrando', 'Closing')
+    if (game.lifecycleState === 'closing' || (!game.lifecycleState && game.rewardState === 'closing')) return t('Cerrando', 'Closing')
     if (game.isActive === true) return t('Activa', 'Active')
     if (game.isActive === false) return t('Pausada', 'Paused')
     return t('No disponible', 'Unavailable')
@@ -139,7 +146,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
   const sortValue = (game: OperatorGame) => {
     switch (sort.column) {
       case 'name': return game.gameName
-      case 'status': return archived || game.isActive !== undefined || game.lifecycleState === 'closing' || game.stackPrizeState === 'closing'
+      case 'status': return archived || game.isActive !== undefined || game.lifecycleState === 'closing' || game.rewardState === 'closing'
         ? statusLabel(game) : undefined
       case 'created': return game.createdAt ? Date.parse(game.createdAt) : undefined
       case 'players': return game.playerCount
@@ -190,8 +197,8 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
 
   const renderActions = (game: OperatorGame | undefined) => {
     const stack = ['STACK', 'DRIVE', 'CROSS'].includes(game?.gameType.toUpperCase() ?? '')
-    const isClosing = !!game && (game.lifecycleState === 'closing' || (!game.lifecycleState && game.stackPrizeState === 'closing'))
-    const canEnter = !!game && (game.isActive === true || !!game.lifecycleState || (stack && (game.stackPrizeState === 'closing' || game.stackPrizeState === 'closed')))
+    const isClosing = !!game && (game.lifecycleState === 'closing' || (!game.lifecycleState && game.rewardState === 'closing'))
+    const canEnter = !!game && (game.isActive === true || !!game.lifecycleState || (stack && (game.rewardState === 'closing' || game.rewardState === 'closed')))
     const blocked = !game || busyId !== null || !!actionError
     const activityLabel = isClosing ? t('Cerrando…', 'Closing…') : game?.isActive ? t('Pausar', 'Pause') : t('Reanudar', 'Resume')
     return <>

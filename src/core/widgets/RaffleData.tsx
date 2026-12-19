@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback, useState } from 'react'
 import { api } from '../../api/api'
+import { drawRaffle } from '../../api/raffle'
 import { usePolling } from '../../hooks/usePolling'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { HOME_TITLE_TEXT, HOME_BODY_TEXT } from '../ui/homeTypography'
@@ -100,7 +101,7 @@ export default function RaffleData({ gameId, gameName, refreshInterval = 10000, 
     }
 
     // Fetch winners — throws on error so usePolling can apply backoff
-    const data = await api.get<GameDataResponse>(`/v1/game?gameName=${encodeURIComponent(gameName)}`)
+    const data = await api.get<GameDataResponse>(`/v2/events/by-name?gameName=${encodeURIComponent(gameName)}`)
     if (!data.ok) throw new Error('API response not ok')
 
     if (data.game?.gameType) {
@@ -141,7 +142,7 @@ export default function RaffleData({ gameId, gameName, refreshInterval = 10000, 
         }
       } catch (_) {}
 
-      await api.post('/v1/game/raffle', { gameId, numberOfWinners, applicableOnlyValidated })
+      await drawRaffle({ gameId, numberOfWinners, applicableOnlyValidated })
 
       // Update lastAutoRaffleTime so the next interval is counted from now
       try {
@@ -232,7 +233,7 @@ export default function RaffleData({ gameId, gameName, refreshInterval = 10000, 
     const next = !currentDelivered
     try {
       setWinners(prev => prev.map(w => w.raffleId === raffleId ? { ...w, prizeDelivered: next } : w))
-      await api.put('/v1/game', {
+      await api.put(`/v2/events/${encodeURIComponent(gameId)}/delivery`, {
         gameId,
         settings: {
           prizeDelivered: {

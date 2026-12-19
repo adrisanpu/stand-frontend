@@ -54,7 +54,7 @@ export default function Login() {
       expiresAt,
     })
     setAuth(tokens.accessToken)
-    void api.post('/v1/user', {}).catch((err) => {
+    void api.post('/v2/user', {}).catch((err) => {
       console.warn('User bootstrap failed (non-blocking):', err)
     })
     navigate(returnUrl, { replace: true })

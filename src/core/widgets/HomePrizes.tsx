@@ -44,14 +44,15 @@ export default function HomePrizes({ prizes, gameId, gameName, refreshInterval =
 
   usePolling(async () => {
     if (!needsCounters || !gameName) return
-    const data = await api.get<CountersResponse>(`/v1/game?gameName=${encodeURIComponent(gameName)}`)
+    const data = await api.get<CountersResponse>(`/v2/events/by-name?gameName=${encodeURIComponent(gameName)}`)
     if (!data.ok) throw new Error('API response not ok')
     const next: Partial<Record<PrizeSlot, number>> = {
       validation: data.validatedCount ?? 0,
       raffle: Array.isArray(data.raffleWinners) ? data.raffleWinners.length : 0,
     }
     if (rankingLimit != null) {
-      const score = await api.get<ScoreResponse>(`/v1/game/score?gameId=${encodeURIComponent(gameId)}&limit=${rankingLimit}`)
+      const limit = Math.min(100, Math.max(1, rankingLimit))
+      const score = await api.get<ScoreResponse>(`/v2/events/${encodeURIComponent(gameId)}/leaderboard?limit=${limit}`)
       next.ranking = Array.isArray(score.results) ? Math.min(score.results.length, rankingLimit) : 0
     }
     setCounts(next)

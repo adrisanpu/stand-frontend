@@ -104,7 +104,7 @@ function basketMeta(overrides: Partial<PublicGameResponse> = {}): PublicGameResp
     basketConfig: DEFAULT_BASKET_CONFIG,
     basketStartSnapshot: true,
     basketFinishSupported: true,
-    stackPrizeState: 'open',
+    rewardState: 'open',
     ...overrides,
   }
 }

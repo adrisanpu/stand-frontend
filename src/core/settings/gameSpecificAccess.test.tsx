@@ -5,15 +5,15 @@ import Empareja2Config from '../../games/empareja2/GameConfig'
 import T1merConfig from '../../games/t1mer/GameConfig'
 import { OperatorLanguageProvider, OperatorLanguageSelector } from '../shell/operatorLanguage'
 
-vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn() } }))
+vi.mock('../../api/api', () => ({ api: { get: vi.fn(), patch: vi.fn() } }))
 vi.mock('../widgets/QRCode', () => ({ default: () => null }))
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.get).mockResolvedValue({
-    ok: true, game: { playMode: 'master', joinChannel: 'instagram', participantFields: { email: { required: true } } },
+    ok: true, configRevision: 1, game: { playMode: 'master', joinChannel: 'instagram', participantFields: { email: { required: true } } },
     settings: { empareja2: { numPairs: 4 } }, empareja2CatalogPairCount: 10,
   })
-  vi.mocked(api.put).mockResolvedValue({ ok: true })
+  vi.mocked(api.patch).mockResolvedValue({ ok: true, configRevision: 2 })
 })
 afterEach(cleanup)
 
@@ -36,7 +36,7 @@ describe.each([
     expect(save).toHaveAccessibleName(/^Save/)
     expect(save).toBeEnabled()
     expect(api.get).toHaveBeenCalledTimes(requests)
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
     expect(onChange).not.toHaveBeenCalled()
   })
 
@@ -47,7 +47,7 @@ describe.each([
     await waitFor(() => expect(save).toBeEnabled())
     fireEvent.click(save)
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
-    const body = vi.mocked(api.put).mock.calls[0][1]
+    const body = vi.mocked(api.patch).mock.calls[0][1]
     expect(body).not.toHaveProperty('joinChannel')
     expect(body).not.toHaveProperty('playMode')
     expect(onChange.mock.calls[0][0]).not.toHaveProperty('joinChannel')
@@ -59,6 +59,6 @@ describe.each([
     render(<Config gameId="ABC123" gameName="Event" settings={{}} onChange={vi.fn()} />)
     expect(await screen.findByText('Sin conexión')).toHaveAttribute('role', 'alert')
     expect(screen.getByRole('button', { name: 'Guardar configuración' })).toBeDisabled()
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
   })
 })

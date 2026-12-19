@@ -32,7 +32,7 @@ export default function CrossPreview({ config }: { config: CrossConfig }) {
       onStart={() => setPhase('playing')} onComplete={value => { setResult(value); setPhase('finished') }} />
     {phase === 'playing' && <button type="button"
       className="absolute left-2 top-16 z-10 rounded-lg bg-black/80 px-2 py-1 text-xs text-white"
-      onClick={() => frame.current?.querySelector('canvas')?.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))}>
+      onClick={() => frame.current?.querySelector('.cross-stage__world canvas')?.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))}>
       {t('Simular fallo 3D', 'Simulate 3D failure')}
     </button>}
     {result && <div className="absolute inset-0 z-20 overflow-auto space-y-3 bg-black/80 p-4 text-center text-white">

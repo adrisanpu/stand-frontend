@@ -11,7 +11,7 @@ vi.mock('../../auth/useCurrentUser', () => ({ useCurrentUser: () => ({ plan: 'ev
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(api.get).mockImplementation(async url => url === '/v1/prizes/inventory' ? {
+  vi.mocked(api.get).mockImplementation(async url => url === '/v2/prizes/inventory' ? {
     ok: true, mode: 'reservations', catalog: [{
       id: 'welcome', name: 'Premio bienvenida', source: 'stand', games: [{ gameId: 'EV', name: 'Evento', active: true, limit: 15 }], canjeados: 0,
       inventory: { initialized: true, available: 12, assigned: 3, historicalAssigned: 0,
@@ -27,7 +27,7 @@ afterEach(cleanup)
 
 it('allows deleting an uninitialized STAND prize without any event', async () => {
   let removed = false
-  vi.mocked(api.get).mockImplementation(async url => url === '/v1/prizes/inventory' ? {
+  vi.mocked(api.get).mockImplementation(async url => url === '/v2/prizes/inventory' ? {
     ok: true, mode: 'reservations', imports: {}, unresolved: 0, catalog: removed ? [] : [{
       id: 'welcome', name: 'Premio bienvenida', source: 'stand', games: [], canjeados: 0,
       inventory: { initialized: false, available: 0, assigned: 0, historicalAssigned: 0,
@@ -44,7 +44,7 @@ it('allows deleting an uninitialized STAND prize without any event', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
   expect(await screen.findByText('Premio eliminado.')).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByRole('rowheader', { name: 'Premio bienvenida' })).not.toBeInTheDocument())
-  expect(api.put).toHaveBeenCalledWith('/v1/prizes/catalog', { catalog: [], expectedRevision: 1 })
+  expect(api.put).toHaveBeenCalledWith('/v2/prizes/catalog', { catalog: [], expectedRevision: 1 })
 })
 
 async function selectPrize() {
@@ -65,7 +65,7 @@ it('provides one shared catalog container without selecting a game', async () =>
   expect(screen.getByRole('region', { name: 'Catálogo e inventario de premios' })).toBeInTheDocument()
   expect(screen.queryByText(/compartidos por todas las partidas/)).not.toBeInTheDocument()
   expect(screen.queryByRole('combobox', { name: 'Partida' })).not.toBeInTheDocument()
-  expect(api.get).toHaveBeenCalledWith('/v1/prizes/catalog')
+  expect(api.get).toHaveBeenCalledWith('/v2/prizes/catalog')
   expect(screen.getAllByRole('table')).toHaveLength(1)
   const row = within(screen.getByRole('rowheader', { name: 'Premio bienvenida' }).closest('tr')!)
   expect(row.queryByRole('button')).not.toBeInTheDocument()
@@ -89,7 +89,7 @@ it('edits the master prize in one flat catalog instead of per-event panels', asy
   fireEvent.change(screen.getByPlaceholderText('Nombre del premio'), { target: { value: 'Premio bienvenida actualizado' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   expect(await screen.findByText('Premio guardado en el catálogo general.')).toBeInTheDocument()
-  expect(api.put).toHaveBeenCalledWith('/v1/prizes/catalog', {
+  expect(api.put).toHaveBeenCalledWith('/v2/prizes/catalog', {
     catalog: [{ id: 'welcome', name: 'Premio bienvenida actualizado', imageKey: null }], expectedRevision: 1,
   })
   expect(screen.getAllByRole('rowheader')).toHaveLength(1)
@@ -98,7 +98,7 @@ it('edits the master prize in one flat catalog instead of per-event panels', asy
 
 it('keeps catalog editing available when balances fail without inventing zero stock', async () => {
   vi.mocked(api.get).mockImplementation(async url => {
-    if (url === '/v1/prizes/inventory') throw new Error('Inventory unavailable')
+    if (url === '/v2/prizes/inventory') throw new Error('Inventory unavailable')
     return { ok: true, catalog: [{ id: 'welcome', name: 'Premio bienvenida', imageKey: null }], revision: 1 }
   })
   render(<OperatorLanguageProvider><PrizeAdministration /></OperatorLanguageProvider>)

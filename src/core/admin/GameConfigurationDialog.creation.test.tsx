@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   vi.mocked(api.post).mockResolvedValue({ game })
-  vi.mocked(api.get).mockResolvedValue({ ok: true, game, configuration: {}, rewardConditionsRevision: 'revision' })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, game, configuration: {}, configRevision: 1, rewardConditionsRevision: 'revision' })
 })
 afterEach(() => { cleanup(); localStorage.clear() })
 
@@ -58,8 +58,8 @@ it('prepends creation to the same configuration modal and keeps its normal tabs'
   expect(screen.getByRole('tab', { name: 'Sorteo' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Jugar' })).toBeDisabled()
   expect(api.post).toHaveBeenCalledTimes(1)
-  expect(api.post).toHaveBeenCalledWith('/v1/game', expect.objectContaining({ gameName: 'NEW_EVENT', gameType: 'T1MER' }))
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=NEW&configuration=true')
+  expect(api.post).toHaveBeenCalledWith('/v2/events', expect.objectContaining({ gameName: 'NEW_EVENT', gameType: 'T1MER' }))
+  expect(api.get).toHaveBeenCalledWith('/v2/events/NEW/configuration')
   expect(localStorage.getItem('gameId')).toBe('OLD')
 })
 

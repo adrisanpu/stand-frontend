@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { GameConfigProps } from '../../core/types'
 import { api } from '../../api/api'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import { saveErrorMessage, useGameConfigSaveRegistration } from '../../core/settings/gameConfigSave'
 import { useOperatorLanguage } from '../../core/shell/operatorLanguage'
 import SaveButton from '../../core/ui/SaveButton'
@@ -40,10 +41,13 @@ export default function LetrasGameConfig({
   gameId,
   settings,
   settingsLoaded,
+  configRevision,
+  access,
   onChange,
   onDraftChange,
   registerSave,
 }: GameConfigProps) {
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId, configRevision, registerSave ? access : undefined)
   const { t } = useOperatorLanguage()
   const [objectiveWord, setObjectiveWord] = useState<string>(
     (settings as LetrasSettings | null)?.objectiveWord ?? DEFAULT_SETTINGS.objectiveWord,
@@ -80,8 +84,9 @@ export default function LetrasGameConfig({
     setLoadError('')
     ;(async () => {
       try {
-        const data = await api.get<GameDataResponse>(`/v1/game?gameId=${encodeURIComponent(gameId)}`)
+        const data = await api.get<GameDataResponse & { configRevision: number }>(`/v2/events/${encodeURIComponent(gameId)}`)
         if (cancelled) return
+        loadRevision(data)
         if (!data.ok) throw new Error('No se pudo cargar la configuración.')
         const backend = data.settings?.letras
         if (backend?.objectiveWord) {
@@ -99,7 +104,7 @@ export default function LetrasGameConfig({
       }
     })()
     return () => { cancelled = true }
-  }, [gameId, settingsLoaded])
+  }, [gameId, settingsLoaded, loadRevision])
 
   const handleObjectiveWordChange = (value: string) => {
     const cleaned = value.replace(/[^\p{L}]/gu, '').toUpperCase().slice(0, 40)
@@ -122,8 +127,7 @@ export default function LetrasGameConfig({
       accentColor: normalizeHexColor(accentColor, DEFAULT_LETRAS_ACCENT_COLOR),
     }
     if (gameId) {
-      await api.put('/v1/game', {
-        gameId,
+      await saveConfiguration({
         settings: {
           letras: newSettings,
         },

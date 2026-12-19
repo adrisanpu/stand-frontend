@@ -17,6 +17,7 @@ export interface RankingEntry {
 
 interface RankingResponse {
   ok: boolean
+  provisional?: boolean
   gameId: string
   limit: number
   results: RankingEntry[]
@@ -43,7 +44,7 @@ function truncateUsername(username: string | undefined, maxLen: number, anonymou
 }
 
 function rankingFetchLimit(topX: number | undefined, maxPrizeRanking: number | undefined): number {
-  return Math.max(DEFAULT_DISPLAY_COUNT, topX ?? 0, maxPrizeRanking ?? 0)
+  return Math.min(100, Math.max(DEFAULT_DISPLAY_COUNT, topX ?? 0, maxPrizeRanking ?? 0))
 }
 
 export default function Ranking({
@@ -64,15 +65,17 @@ export default function Ranking({
   const isDistance = normalizedType === 'DRIVE' || normalizedType === 'CROSS'
   const isScoreGame = ['STACK', 'BASKET', 'DRIVE', 'CROSS'].includes(normalizedType)
   const [ranking, setRanking] = useState<RankingEntry[] | null>(null)
+  const [provisional, setProvisional] = useState(false)
 
   const limit = rankingFetchLimit(topX, maxPrizeRanking)
 
   const fetchRanking = async () => {
     if (!gameId) return
     const data = await api.get<RankingResponse>(
-      `/v1/game/score?gameId=${encodeURIComponent(gameId)}&limit=${limit}`
+      `/v2/events/${encodeURIComponent(gameId)}/leaderboard?limit=${limit}`
     )
     if (!data.ok) throw new Error('API response not ok')
+    setProvisional(data.provisional === true)
     setRanking(Array.isArray(data.results) ? data.results : [])
   }
 
@@ -99,6 +102,7 @@ export default function Ranking({
     >
       <h2 className={`font-bold text-textMain flex flex-wrap items-center gap-2 flex-shrink-0 ${HOME_TITLE_TEXT} ${compact ? 'mb-1' : 'mb-2 sm:mb-4'}`}>
         {t('Ranking', 'Leaderboard')}
+        {provisional && <span className={HOME_BODY_TEXT}>{t('Provisional', 'Provisional')}</span>}
         {isStale && <span className={`${HOME_BODY_TEXT} font-normal text-yellow-500`}>● {t('sin señal', 'offline')}</span>}
       </h2>
       <div

@@ -12,12 +12,12 @@ beforeEach(() => { vi.clearAllMocks() })
 
 it('preserves initial review progress in owner list, detail and configuration responses', async () => {
   const reviewedGame = { ...game, setupReview: progress }
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [reviewedGame] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [reviewedGame] })
   expect((await listOperatorGames())[0].setupReview).toEqual(progress)
   vi.mocked(api.get).mockResolvedValue({ ok: true, game: reviewedGame })
   expect((await getOperatorGame('NEW')).setupReview).toEqual(progress)
   vi.mocked(api.get).mockResolvedValue({
-    ok: true, game: reviewedGame, configuration: {}, rewardConditionsRevision: 'conditions',
+    ok: true, game: reviewedGame, configuration: {}, configRevision: 1, rewardConditionsRevision: 'conditions',
   })
   expect((await getOperatorGameConfiguration('NEW')).game.setupReview).toEqual(progress)
 })
@@ -51,7 +51,7 @@ it.each([
 it('requires a server-confirmed section and new revision before confirming a save', async () => {
   vi.mocked(api.put).mockResolvedValue({ ok: true, gameId: 'NEW', setupReview: progress })
   await expect(updateSetupReview('NEW', 'appearance', true, 'r1')).resolves.toEqual(progress)
-  expect(api.put).toHaveBeenCalledWith('/v1/game', {
+  expect(api.put).toHaveBeenCalledWith('/v2/events/NEW/setup-review', {
     gameId: 'NEW', setupReview: { section: 'appearance', confirmed: true, expectedRevision: 'r1', version: 2 },
   })
 })
@@ -73,7 +73,7 @@ it('persists reset separately and requires completed to clear', async () => {
   await expect(updateSetupReview('NEW', 'appearance', false, 'r1')).rejects.toThrow('not confirmed')
   vi.mocked(api.put).mockResolvedValue({ ok: true, gameId: 'NEW', setupReview: reset })
   await expect(updateSetupReview('NEW', 'appearance', false, 'r1')).resolves.toEqual(reset)
-  expect(api.put).toHaveBeenLastCalledWith('/v1/game', {
+  expect(api.put).toHaveBeenLastCalledWith('/v2/events/NEW/setup-review', {
     gameId: 'NEW', setupReview: { section: 'appearance', confirmed: false, expectedRevision: 'r1', version: 2 },
   })
 })
@@ -84,7 +84,7 @@ it('finishes only on explicit server confirmation with all seven sections', asyn
   const completed = { ...progress, version: 2, confirmedSections: [...SETUP_REVIEW_SECTIONS], completed: true }
   vi.mocked(api.put).mockResolvedValue({ ok: true, gameId: 'NEW', setupReview: completed })
   await expect(finishSetupReview('NEW', 'r1')).resolves.toEqual(completed)
-  expect(api.put).toHaveBeenLastCalledWith('/v1/game', {
+  expect(api.put).toHaveBeenLastCalledWith('/v2/events/NEW/setup-review', {
     gameId: 'NEW', setupReview: { finish: true, expectedRevision: 'r1', version: 2 },
   })
 })

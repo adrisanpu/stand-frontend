@@ -14,7 +14,7 @@ import * as empareja2Contributions from '../../games/empareja2/contributions'
 import { DEFAULT_STACK_CONFIG } from '../../games/stack/stackLogic'
 import { GAME_ACCESS_CAPABILITIES } from './gameAccess'
 
-vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }))
+vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn(), patch: vi.fn(), post: vi.fn() } }))
 vi.mock('../../games/stack/BlockPreview', () => ({ default: () => <div data-testid="block-preview" /> }))
 vi.mock('../admin/GameFormSettings', () => ({
   default: ({ gameId }: { gameId: string }) => <div data-testid="shared-form-settings">{gameId}</div>,
@@ -31,7 +31,7 @@ function definition(id: string, GameConfigComponent?: React.ComponentType<GameCo
 }
 
 function gameResponse(game: Record<string, unknown> = {}) {
-  return { ok: true, game: { playMode: 'master', joinChannel: 'instagram', participantFields: { email: { required: true } }, ...game } }
+  return { ok: true, configRevision: 4, game: { playMode: 'master', joinChannel: 'instagram', participantFields: { email: { required: true } }, ...game } }
 }
 
 beforeEach(() => {
@@ -41,6 +41,7 @@ beforeEach(() => {
   vi.mocked(api.get).mockImplementation(async () => {
     return gameResponse()
   })
+  vi.mocked(api.patch).mockResolvedValue({ ok: true, configRevision: 5 })
   vi.mocked(api.put).mockResolvedValue({ ok: true })
 })
 afterEach(cleanup)
@@ -118,7 +119,7 @@ describe('unified game configuration save', () => {
     expect(screen.queryByLabelText('Mostrar teléfono (opcional)')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: GAME_CONFIG_SAVE_LABEL })).not.toBeInTheDocument()
     expect(api.get).not.toHaveBeenCalled()
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
   })
   it('does not edit raffle visibility from general game configuration', async () => {
     vi.mocked(api.get).mockResolvedValue(gameResponse({ showRaffleOnHome: false }))
@@ -127,7 +128,7 @@ describe('unified game configuration save', () => {
     expect(screen.queryByLabelText('Mostrar sorteo en el home')).not.toBeInTheDocument()
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(api.put).toHaveBeenCalledWith('/v1/game', expect.not.objectContaining({ showRaffleOnHome: expect.anything() }))
+    expect(api.patch).toHaveBeenCalledWith('/v2/events/ABC123/configuration', expect.not.objectContaining({ showRaffleOnHome: expect.anything() }), { 'If-Match': '4' })
   })
 
   it.each(['EMPAREJA2', 'T1MER', 'RULETA'])('does not load club registration for %s', async (id) => {
@@ -148,8 +149,8 @@ describe('unified game configuration save', () => {
     expect(kivlyApi.listRewards).not.toHaveBeenCalled()
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
-    expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'ABC123', playMode: 'mobile', joinChannel: 'web' })
-    expect(vi.mocked(api.put).mock.calls.every(([path]) => !path.includes('kivly'))).toBe(true)
+    expect(api.patch).toHaveBeenCalledWith('/v2/events/ABC123/configuration', { gameId: 'ABC123', playMode: 'mobile', joinChannel: 'web' }, { 'If-Match': '4' })
+    expect(vi.mocked(api.patch).mock.calls.every(([path]) => !path.includes('kivly'))).toBe(true)
   })
 
   it('does not save legacy STACK rewards when saving game rules', async () => {
@@ -164,7 +165,7 @@ describe('unified game configuration save', () => {
     await waitFor(() => expect(footer()).toBeEnabled())
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
-    expect(vi.mocked(api.put).mock.calls.every(([path]) => !path.includes('kivly'))).toBe(true)
+    expect(vi.mocked(api.patch).mock.calls.every(([path]) => !path.includes('kivly'))).toBe(true)
   })
 
   it('allows saving game rules when the read-only Kivly indicator cannot load', async () => {
@@ -190,17 +191,15 @@ describe('unified game configuration save', () => {
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(onSaved.mock.calls[0][0]).not.toHaveProperty('participantFields')
-    expect(api.put).toHaveBeenCalledWith('/v1/game', {
-      gameId: 'ABC123', playMode: 'mobile', joinChannel: 'web',
-    })
-    const writes = vi.mocked(api.put).mock.calls.filter(([, body]) => 'participantFields' in (body as Record<string, unknown>))
+    expect(api.patch).toHaveBeenCalledWith('/v2/events/ABC123/configuration', expect.objectContaining({ gameId: 'ABC123', playMode: 'mobile', joinChannel: 'web' }), { 'If-Match': '4' })
+    const writes = vi.mocked(api.patch).mock.calls.filter(([, body]) => 'participantFields' in (body as Record<string, unknown>))
     expect(writes).toHaveLength(0)
   })
 
   it('reports mechanics access persistence failures without exposing participant field controls', async () => {
     vi.mocked(api.get).mockResolvedValue(gameResponse({ playMode: 'mobile' }))
     let resolvePut: (value: unknown) => void = () => {}
-    vi.mocked(api.put).mockImplementationOnce(() => new Promise((resolve) => { resolvePut = resolve }))
+    vi.mocked(api.patch).mockImplementationOnce(() => new Promise((resolve) => { resolvePut = resolve }))
     const { onSaved } = mount(definition('T1MER'))
     expect(screen.queryByLabelText('Mostrar teléfono (opcional)')).not.toBeInTheDocument()
     await waitFor(() => expect(footer()).toBeEnabled())
@@ -217,12 +216,12 @@ describe('unified game configuration save', () => {
     await waitFor(() => expect(footer()).toBeEnabled())
     const word = screen.getByRole('textbox', { name: 'Palabra objetivo' })
     fireEvent.change(word, { target: { value: 'PIZZA' } })
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
     fireEvent.click(footer())
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/v1/game', {
-      gameId: 'ABC123',
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/v2/events/ABC123/configuration', {
+      gameId: 'ABC123', playMode: 'mobile', joinChannel: 'web',
       settings: { letras: { objectiveWord: 'PIZZA', primaryColor: '#1B7F5C', accentColor: '#D4A037' } },
-    }))
+    }, { 'If-Match': '4' }))
   })
 
   it('saves the selected EMPAREJA2 difficulty without an information icon', async () => {
@@ -236,18 +235,18 @@ describe('unified game configuration save', () => {
     expect(screen.queryByRole('button', { name: 'Información sobre la dificultad' })).not.toBeInTheDocument()
     fireEvent.change(slider, { target: { value: '2' } })
     expect(screen.getByText('parejas seleccionadas')).toHaveTextContent('2 parejas seleccionadas')
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
     await waitFor(() => expect(footer()).toBeEnabled())
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(api.put).toHaveBeenCalledWith('/v1/game', {
-      gameId: 'ABC123', settings: { empareja2: { numPairs: 2 } },
-    })
+    expect(api.patch).toHaveBeenCalledWith('/v2/events/ABC123/configuration', {
+      gameId: 'ABC123', playMode: 'mobile', joinChannel: 'web', settings: { empareja2: { numPairs: 2 } },
+    }, { 'If-Match': '4' })
   })
 
   it('publishes multiple complete pair drafts only when saving the configuration', async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
-      if (url.startsWith('/v1/game/empareja2/catalog')) return { ok: true, pairs: [] }
+      if (url.startsWith('/v2/events/ABC123/catalog')) return { ok: true, pairs: [] }
       return { ...gameResponse({ gameId: 'ABC123', gameName: 'Game', gameType: 'EMPAREJA2' }),
         settings: { empareja2: { numPairs: 2 } }, empareja2CatalogPairCount: 5 }
     })
@@ -274,7 +273,7 @@ describe('unified game configuration save', () => {
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(upload).toHaveBeenCalledTimes(1)
-    expect(api.put).toHaveBeenCalledWith('/v1/game/empareja2/catalog', expect.objectContaining({
+    expect(api.put).toHaveBeenCalledWith('/v2/events/ABC123/catalog', expect.objectContaining({
       gameId: 'ABC123', numPairs: 2, pairs: expect.arrayContaining([expect.any(Array)]),
     }))
     upload.mockRestore()
@@ -282,7 +281,7 @@ describe('unified game configuration save', () => {
 
   it('retries an uncertain publication using the same operation without reuploading', async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
-      if (url.startsWith('/v1/game/empareja2/catalog')) return { ok: true, pairs: [] }
+      if (url.startsWith('/v2/events/ABC123/catalog')) return { ok: true, pairs: [] }
       return { ...gameResponse({ gameId: 'ABC123', gameName: 'Game', gameType: 'EMPAREJA2' }),
         settings: { empareja2: { numPairs: 2 } }, empareja2CatalogPairCount: 5 }
     })
@@ -293,7 +292,7 @@ describe('unified game configuration save', () => {
     URL.revokeObjectURL = vi.fn()
     let attempts = 0
     vi.mocked(api.put).mockImplementation(async (url) => {
-      if (url === '/v1/game/empareja2/catalog' && attempts++ === 0) throw new Error('Conexión perdida')
+      if (url === '/v2/events/ABC123/catalog' && attempts++ === 0) throw new Error('Conexión perdida')
       return { ok: true }
     })
     const { onSaved } = mount(definition('EMPAREJA2', Empareja2Config))
@@ -310,7 +309,7 @@ describe('unified game configuration save', () => {
     expect(screen.getByRole('button', { name: 'Añadir pareja' })).toBeDisabled()
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    const writes = vi.mocked(api.put).mock.calls.filter(([url]) => url === '/v1/game/empareja2/catalog')
+    const writes = vi.mocked(api.put).mock.calls.filter(([url]) => url === '/v2/events/ABC123/catalog')
     expect(writes).toHaveLength(2)
     expect(writes[1][1]).toEqual(writes[0][1])
     expect(upload).toHaveBeenCalledTimes(1)
@@ -360,15 +359,15 @@ describe('unified game configuration save', () => {
     await waitFor(() => expect(footer()).toBeEnabled())
     await waitFor(() => expect(screen.queryByText('Cargando configuración...')).not.toBeInTheDocument())
     expect(screen.getByText('Participante')).toBeInTheDocument()
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
     expect(onSettingsChange).not.toHaveBeenCalled()
 
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
-    expect(api.put).toHaveBeenCalledTimes(1)
-    expect(api.put).toHaveBeenCalledWith('/v1/game', {
+    expect(api.patch).toHaveBeenCalledTimes(1)
+    expect(api.patch).toHaveBeenCalledWith('/v2/events/ABC123/configuration', {
       gameId: 'ABC123', playMode: 'mobile', joinChannel: 'web',
-    })
+    }, { 'If-Match': '4' })
     expect(onSaved).toHaveBeenCalledWith({
       playMode: 'mobile', joinChannel: 'web',
     })
@@ -382,7 +381,7 @@ describe('unified game configuration save', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({
       playMode: 'mobile', joinChannel: 'web',
     })))
-    expect(api.put).toHaveBeenCalledTimes(1)
+    expect(api.patch).toHaveBeenCalledTimes(1)
   })
 
   it('blocks saving when access fails to load and allows retry', async () => {
@@ -391,32 +390,32 @@ describe('unified game configuration save', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión')
     expect(footer()).toBeDisabled()
     fireEvent.click(footer())
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
     expect(onSaved).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }))
     await waitFor(() => expect(footer()).toBeEnabled())
   })
 
   it('reports rule save failures explicitly and does not apply or close', async () => {
-    vi.mocked(api.put).mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(new Error('Servidor caído'))
+    vi.mocked(api.patch).mockRejectedValueOnce(new Error('Servidor caído'))
     const { onSaved, onSettingsChange } = mount(definition('EMPAREJA2', Empareja2Config))
     await waitFor(() => expect(footer()).toBeEnabled())
     await waitFor(() => expect(screen.queryByText('Cargando configuración...')).not.toBeInTheDocument())
     fireEvent.click(footer())
-    expect(await screen.findByText('El modo y acceso se guardaron, pero la configuración del juego no: Servidor caído')).toBeInTheDocument()
+    expect(await screen.findByText('No se pudo guardar la configuración del juego: Servidor caído')).toBeInTheDocument()
     expect(onSaved).not.toHaveBeenCalled()
     expect(onSettingsChange).not.toHaveBeenCalled()
     expect(footer()).toBeEnabled()
   })
 
   it('reports access save failures without saving rules', async () => {
-    vi.mocked(api.put).mockRejectedValueOnce(new Error('Acceso rechazado'))
+    vi.mocked(api.patch).mockRejectedValueOnce(new Error('Acceso rechazado'))
     const { onSaved } = mount(definition('T1MER', T1merConfig))
     await waitFor(() => expect(footer()).toBeEnabled())
     await waitFor(() => expect(screen.queryByText('Cargando configuración...')).not.toBeInTheDocument())
     fireEvent.click(footer())
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar el modo y acceso: Acceso rechazado')
-    expect(api.put).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar la configuración del juego: Acceso rechazado')
+    expect(api.patch).toHaveBeenCalledTimes(1)
     expect(onSaved).not.toHaveBeenCalled()
   })
 
@@ -428,7 +427,7 @@ describe('unified game configuration save', () => {
     await waitFor(() => expect(footer()).toBeEnabled())
     fireEvent.click(footer())
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
     expect(onSaved).not.toHaveBeenCalled()
   })
 
@@ -438,12 +437,12 @@ describe('unified game configuration save', () => {
     fireEvent.change(screen.getByPlaceholderText('STAND'), { target: { value: '' } })
     fireEvent.click(footer())
     expect(await screen.findByRole('alert')).toHaveTextContent('La palabra objetivo no puede estar vacía')
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
   })
 
   it('disables the form and footer while saving', async () => {
     let resolvePut: (value: unknown) => void = () => {}
-    vi.mocked(api.put).mockImplementationOnce(() => new Promise((resolve) => { resolvePut = resolve }))
+    vi.mocked(api.patch).mockImplementationOnce(() => new Promise((resolve) => { resolvePut = resolve }))
     const { onSaved, onSavingChange } = mount(definition('LETRAS', LetrasConfig), { objectiveWord: 'STAND' })
     await waitFor(() => expect(footer()).toBeEnabled())
     fireEvent.click(footer())
@@ -452,8 +451,8 @@ describe('unified game configuration save', () => {
     expect(screen.getByPlaceholderText('STAND')).toBeDisabled()
     expect(onSavingChange).toHaveBeenLastCalledWith(true)
     fireEvent.click(busy)
-    expect(api.put).toHaveBeenCalledTimes(1)
-    await act(async () => { resolvePut({ ok: true }) })
+    expect(api.patch).toHaveBeenCalledTimes(1)
+    await act(async () => { resolvePut({ ok: true, configRevision: 5 }) })
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
     expect(onSaved.mock.calls[0][0]).toMatchObject({ objectiveWord: 'STAND', playMode: 'mobile', joinChannel: 'web' })
     expect(onSavingChange).toHaveBeenLastCalledWith(false)

@@ -75,7 +75,7 @@ it('reports checkout failures and allows retry without submitting profile edits'
   mount()
   fireEvent.click(screen.getByRole('button', { name: 'Activar 24h' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Error al iniciar el pago')
-  expect(api.post).toHaveBeenCalledWith('/v1/billing/checkout', {})
+  expect(api.post).toHaveBeenCalledWith('/v2/billing/checkout', {})
   expect(screen.getByRole('button', { name: 'Activar 24h' })).toBeEnabled()
   expect(saveAccountProfile).not.toHaveBeenCalled()
 })

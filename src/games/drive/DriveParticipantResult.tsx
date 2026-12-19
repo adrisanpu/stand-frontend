@@ -8,6 +8,7 @@ type Props = {
   profilePicUrl?: string | null
   distance: number
   rank?: number | null
+  provisional?: boolean
   ranking?: PublicRankingEntry[]
   expired?: boolean
   unrecoverable?: boolean
@@ -20,7 +21,7 @@ export default function DriveParticipantResult({
   profilePicUrl,
   distance,
   rank,
-  ranking,
+  ranking, provisional,
   expired = false,
   unrecoverable = false,
   interruptedRecovered = false,
@@ -41,8 +42,6 @@ export default function DriveParticipantResult({
       ? t('Te has quedado atrás')
       : finishReason === 'offroad'
       ? t('Salida de la calzada')
-      : finishReason === 'collision'
-      ? t('Colisión en la avenida')
       : finishReason === 'interrupted' || interruptedRecovered
       ? t('Partida interrumpida · distancia guardada')
       : null
@@ -53,7 +52,7 @@ export default function DriveParticipantResult({
     ? t('Tu intento ya había comenzado y no se pudo recuperar el progreso local del navegador. Solo se permite un intento por participante.')
     : interruptedRecovered
     ? t('La partida se interrumpió al recargar o cerrar; hemos registrado la última distancia guardada en el ranking.')
-    : t('Tu distancia ha quedado registrada en el ranking. Solo un intento por participante.')
+    : null
 
   return (
     <ScoreResultView
@@ -61,7 +60,7 @@ export default function DriveParticipantResult({
       displayName={displayName}
       profilePicUrl={profilePicUrl}
       rank={noScore ? null : rank}
-      ranking={ranking}
+      ranking={ranking} provisional={provisional}
       playerScore={noScore ? null : distance}
       scoreSuffix=" m"
       notice={notice}

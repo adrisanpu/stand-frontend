@@ -6,8 +6,10 @@ import { uploadLibraryImage, uploadLogo } from '../../api/userMedia'
 import { formDraft, validateFormDraft, type GameFormResponse } from '../formConfig'
 import GameFormSettings from './GameFormSettings'
 import { initialHomeCanvas } from '../home/canvasModel'
+import { validateEventLogo } from './eventLogo'
 
 vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }))
+vi.mock('./eventLogo', () => ({ validateEventLogo: vi.fn().mockResolvedValue(undefined) }))
 const user = vi.hoisted(() => ({ plan: 'event' }))
 vi.mock('../../auth/useCurrentUser', () => ({ useCurrentUser: () => user }))
 vi.mock('../widgets/QRCode', () => ({ default: ({ data }: { data: string }) => <span data-testid="qr">{data}</span> }))
@@ -25,11 +27,11 @@ beforeEach(() => {
     questions: [],
   }
   vi.mocked(api.get).mockImplementation(async path => {
-    if (path.endsWith('&home=true')) return {
+    if (path.endsWith('/home')) return {
       ok: true, gameId: 'EVENT', gameType: 'T1MER', readOnly: false, homeRevision: 'home-one',
       homeCanvas: initialHomeCanvas(true, true), homeBackgroundUrls: { landscape: null, portrait: null },
     }
-    if (path === '/v1/user/media') return { ok: true, logo: { items: [
+    if (path === '/v2/user/media') return { ok: true, logo: { items: [
       { id: 'image', key: 'users/owner/logos/image.png', name: 'Saved image', url: 'https://image.test/signed.png' },
     ], selectedId: null, selected: null } }
     return structuredClone(snapshot)
@@ -51,11 +53,11 @@ async function mount() {
 
 it('loads the selected event and saves keys and expected revision, not signed URLs', async () => {
   const { dirty } = await mount()
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=EVENT&form=true')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/EVENT/form')
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
   expect(await screen.findByText('Formulario guardado y confirmado.')).toBeInTheDocument()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'EVENT', form: {
+  expect(api.put).toHaveBeenCalledWith('/v2/events/EVENT/form', { gameId: 'EVENT', form: {
     ...formDraft(snapshot), expectedRevision: 'r1',
   } })
   expect(JSON.stringify(vi.mocked(api.put).mock.calls)).not.toContain('signed.png')
@@ -117,7 +119,7 @@ it('retains the saved shared logo and allows removing it without a library', asy
   const { rerender } = render(<GameFormSettings gameId="EVENT" section="client" onSectionDirtyChange={sectionDirty} />)
   await screen.findByLabelText('Subir logo')
   expect(screen.queryByRole('button', { name: 'Abrir biblioteca de logos' })).not.toBeInTheDocument()
-  expect(api.get).not.toHaveBeenCalledWith('/v1/user/media')
+  expect(api.get).not.toHaveBeenCalledWith('/v2/user/media')
   const preview = screen.getByRole('region', { name: 'Vista previa' })
   expect(preview.querySelector('img')).toHaveAttribute('src', 'https://image.test/signed.png')
   fireEvent.click(screen.getByRole('button', { name: 'Quitar logo' }))
@@ -143,13 +145,24 @@ it('uploads a form logo without selecting the account logo and previews it local
   fireEvent.change(screen.getByLabelText('Subir logo'), { target: { files: [file] } })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Quitar logo' })).toBeEnabled())
   expect(screen.getByRole('tabpanel', { name: 'Registro' }).querySelector('img')).toHaveAttribute('src', 'https://image.test/signed.png')
-  expect(api.post).toHaveBeenCalledWith('/v1/user/media', { items: [meta] })
+  expect(api.post).toHaveBeenCalledWith('/v2/user/media', { items: [meta] })
   expect(api.put).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
   await screen.findByText('Formulario guardado y confirmado.')
   expect(snapshot.formConfig.logoKey).toBe(meta.key)
   expect(api.put).toHaveBeenCalledTimes(1)
-  expect(vi.mocked(api.put).mock.calls[0][0]).toBe('/v1/game')
+  expect(vi.mocked(api.put).mock.calls[0][0]).toBe('/v2/events/EVENT/form')
+})
+
+it('rejects an undersized event logo before uploading it', async () => {
+  vi.mocked(validateEventLogo).mockRejectedValueOnce(new Error('dimensions'))
+  await mount()
+  fireEvent.change(screen.getByLabelText('Subir logo'), {
+    target: { files: [new File(['image'], 'small.png', { type: 'image/png' })] },
+  })
+  expect(await screen.findByRole('alert')).toHaveTextContent('al menos 960 píxeles')
+  expect(api.post).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: 'Quitar logo' })).not.toBeInTheDocument()
 })
 
 it('keeps the existing form logo on library or upload failures', async () => {
@@ -157,7 +170,7 @@ it('keeps the existing form logo on library or upload failures', async () => {
   snapshot.logoUrl = 'https://image.test/old.png'
   await mount()
   const originalGet = vi.mocked(api.get).getMockImplementation()!
-  vi.mocked(api.get).mockImplementation(path => path === '/v1/user/media'
+  vi.mocked(api.get).mockImplementation(path => path === '/v2/user/media'
     ? Promise.reject(new Error('Library unavailable')) : originalGet(path))
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
   const meta = { id: 'new', key: 'users/owner/logos/new.png', kind: 'logo' as const,
@@ -455,9 +468,9 @@ it('registers library uploads without selecting a global logo and preserves lega
     ? { ok: true, uploadUrls: [{ id: 'image', url: 'https://upload.test', fields: { key: meta.key }, meta }] } : { ok: true })
   expect(await uploadLibraryImage(file)).toEqual(meta)
   expect(api.put).not.toHaveBeenCalled()
-  expect(api.post).toHaveBeenCalledWith('/v1/user/media', { items: [meta] })
+  expect(api.post).toHaveBeenCalledWith('/v2/user/media', { items: [meta] })
   await uploadLogo(file)
-  expect(api.put).toHaveBeenCalledWith('/v1/user/media', { kind: 'logo', mediaId: 'image' })
+  expect(api.put).toHaveBeenCalledWith('/v2/user/media', { kind: 'logo', mediaId: 'image' })
 })
 
 it('retains and saves both tab drafts with the same revision and shared appearance', async () => {
@@ -475,9 +488,9 @@ it('retains and saves both tab drafts with the same revision and shared appearan
   expect(screen.queryByRole('button', { name: 'Recargar formulario' })).not.toBeInTheDocument()
   expect(screen.queryByRole('tab', { name: 'Home' })).not.toBeInTheDocument()
   expect(api.get).toHaveBeenCalledTimes(2)
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=EVENT&form=true')
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=EVENT&home=true')
-  expect(api.get).not.toHaveBeenCalledWith('/v1/user/media')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/EVENT/form')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/EVENT/home')
+  expect(api.get).not.toHaveBeenCalledWith('/v2/user/media')
   expect(api.put).not.toHaveBeenCalled()
   expect(api.post).not.toHaveBeenCalled()
   rerender(<GameFormSettings gameId="EVENT" section="registration" />)
@@ -500,7 +513,7 @@ it('retains and saves both tab drafts with the same revision and shared appearan
   rerender(<GameFormSettings gameId="EVENT" section="registration" />)
   fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
   await screen.findByText('Formulario guardado y confirmado.')
-  expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'EVENT', form: expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/EVENT/form', { gameId: 'EVENT', form: expect.objectContaining({
     expectedRevision: 'r1',
     participantFields: expect.objectContaining({ address: expect.objectContaining({ enabled: true }) }),
     formConfig: expect.objectContaining({ registrationTitle: 'Join us', quizTitle: 'Tell us',

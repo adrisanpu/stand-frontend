@@ -217,7 +217,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     setData((previous) => previous ? {
       ...previous, program: saved, enabled: true,
     } : previous)
-    onPersist({ stackPrizeProgram: saved, prizeCatalog: {} })
+    onPersist({ rewardProgram: saved, prizeCatalog: {} })
     setMessage(t('Premios guardados. Los premios ya ganados se conservan.', 'Prizes saved. Previously earned prizes are preserved.'))
     try { setData(await stackPrizeApi.get(gameId)) } catch {
       setMessage(t('Premios guardados. No se pudo refrescar la disponibilidad; recarga para verla actualizada.',

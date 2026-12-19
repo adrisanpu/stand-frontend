@@ -20,8 +20,8 @@ function defaultClub(connection: KivlyAccountConnection): KivlyClubSettings {
 function connectionError(cause: unknown, t: (spanish: string, english?: string) => string) {
   const status = cause && typeof cause === 'object' && 'status' in cause ? cause.status : undefined
   if (status === 404) return t(
-    'La ruta de Kivly no está disponible en el backend. Despliega la versión del backend que incluye /v1/kivly.',
-    'The Kivly endpoint is not available on the backend. Deploy the backend version that includes /v1/kivly.',
+    'La ruta de Kivly no está disponible en el backend. Despliega la versión del backend que incluye /v2/kivly.',
+    'The Kivly endpoint is not available on the backend. Deploy the backend version that includes /v2/kivly.',
   )
   if (status === 401 || status === 403) return t(
     'Tu sesión no está autorizada. Vuelve a iniciar sesión e inténtalo de nuevo.',

@@ -19,8 +19,18 @@
 }
 .cross-stage__gestures { touch-action: none; }
 .cross-stage__world { grid-template: 100% / 100%; }
-.cross-stage canvas { width: min(100%, 56.25cqh); height: 100%; }
-.cross-stage--barcelona canvas { image-rendering: pixelated; }
+.cross-stage__background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(18px);
+  transform: scale(1.15);
+  pointer-events: none;
+}
+.cross-stage__world canvas { width: min(100%, 56.25cqh); height: 100%; }
+.cross-stage--barcelona .cross-stage__world canvas { image-rendering: pixelated; }
 .cross-stage__hud, .cross-stage__buttons {
   position: absolute;
   left: 50%;

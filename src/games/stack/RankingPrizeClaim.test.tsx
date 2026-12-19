@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { publicApi, type PlayerResponse } from '../../api/publicApi'
-import RankingPrizeClaim from './RankingPrizeClaim'
+import RankingPrizeClaim, { StackResultPrizes } from './RankingPrizeClaim'
 
 vi.mock('../../api/publicApi', () => ({ publicApi: {
   getPlayer: vi.fn(),
+  createInstagramLink: vi.fn().mockResolvedValue({ chatUrl: 'https://ig.me/m/marca?ref=opaque' }),
   walletPassUrl: vi.fn((token: string, platform: string) => `/wallet/${platform}?token=${token}`),
   retryRewardEmail: vi.fn(),
 } }))
@@ -21,6 +22,24 @@ beforeEach(() => {
   vi.mocked(publicApi.getPlayer).mockResolvedValue(response)
 })
 afterEach(() => { cleanup(); vi.useRealTimers() })
+
+it.each(['STACK', 'BASKET'] as const)('keeps %s outcome pending until Instagram claim is verified', async gameType => {
+  const onOutcomeChange = vi.fn()
+  vi.mocked(publicApi.getPlayer).mockResolvedValue({
+    ...response, gameType, prizes: [],
+    assignment: { gameType, playerId: 1, displayName: 'Winner', attempt: null },
+    rewardSummary: {
+      state: 'closed', walletUrl: null, finalPrizesPending: false,
+      instagramUsername: 'marca',
+      awards: [{ id: 'reserved', name: 'Copa', source: 'stand', condition: 'completed', state: 'instagram_required' }],
+    },
+  })
+  render(<StackResultPrizes gameId="GAME1" gameType={gameType} playerToken="session" onOutcomeChange={onOutcomeChange} />)
+  expect(await screen.findByText('Sigue a @marca para recoger tu premio')).toBeInTheDocument()
+  expect(onOutcomeChange).toHaveBeenCalledWith('pending')
+  expect(onOutcomeChange).not.toHaveBeenCalledWith('won')
+  expect(screen.queryByRole('img', { name: /^QR / })).not.toBeInTheDocument()
+})
 
 it('shows the server-issued ranking claim and generates its QR locally', async () => {
   render(<RankingPrizeClaim gameId="GAME1" playerToken="session" />)
@@ -43,18 +62,18 @@ it('keeps the result overlay scrollable from its beginning on short screens', as
 
 it('shows inventory reasons for a finished player without grants and clears them on the next poll', async () => {
   vi.useFakeTimers()
-  const stackPrizes = {
+  const rewardSummary = {
     walletUrl: null, state: 'closed' as const, finalPrizesPending: false, awards: [],
     inventoryReasons: { pizza: 'InventoryOutOfStock' },
   }
-  vi.mocked(publicApi.getPlayer).mockResolvedValue({ ...response, prizes: [], stackPrizes })
+  vi.mocked(publicApi.getPlayer).mockResolvedValue({ ...response, prizes: [], rewardSummary })
   render(<RankingPrizeClaim gameId="GAME1" playerToken="session" rank={1} />)
   await act(async () => {})
   expect(screen.getByText('Se ha agotado el stock compartido del premio.')).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Posición: #1' })).toBeInTheDocument()
   expect(screen.queryByRole('img')).not.toBeInTheDocument()
   vi.mocked(publicApi.getPlayer).mockResolvedValue({
-    ...response, prizes: [], stackPrizes: { ...stackPrizes, inventoryReasons: {} },
+    ...response, prizes: [], rewardSummary: { ...rewardSummary, inventoryReasons: {} },
   })
   await act(async () => { vi.advanceTimersByTime(30000) })
   expect(screen.queryByText('Se ha agotado el stock compartido del premio.')).not.toBeInTheDocument()
@@ -63,13 +82,13 @@ it('shows inventory reasons for a finished player without grants and clears them
 
 it('shows a loading animation and polls quickly while the prize is being prepared', async () => {
   vi.useFakeTimers()
-  const stackPrizes = { walletUrl: null, state: 'open' as const, finalPrizesPending: false, awards: [], pending: true }
-  vi.mocked(publicApi.getPlayer).mockResolvedValue({ ...response, prizes: [], stackPrizes })
+  const rewardSummary = { walletUrl: null, state: 'open' as const, finalPrizesPending: false, awards: [], pending: true }
+  vi.mocked(publicApi.getPlayer).mockResolvedValue({ ...response, prizes: [], rewardSummary })
   render(<RankingPrizeClaim gameId="GAME1" playerToken="session" rank={2} />)
   await act(async () => {})
   expect(screen.getByText('Preparando tu premio…')).toBeInTheDocument()
   vi.mocked(publicApi.getPlayer).mockResolvedValue({
-    ...response, prizes: [], stackPrizes: { ...stackPrizes, pending: false },
+    ...response, prizes: [], rewardSummary: { ...rewardSummary, pending: false },
   })
   await act(async () => { vi.advanceTimersByTime(2000) })
   expect(publicApi.getPlayer).toHaveBeenCalledTimes(2)
@@ -85,7 +104,7 @@ it('shows no prize or QR when the server does not grant a ranking claim', async 
 
 it('preserves the Kivly Wallet link and STAND QR access with email delivery', async () => {
   vi.mocked(publicApi.getPlayer).mockResolvedValue({
-    ...response, prizes: [], stackPrizes: {
+    ...response, prizes: [], rewardSummary: {
       deliveryChannel: 'email', walletUrl: 'https://club.kivly.store/add-to-wallet',
       walletExpected: true, state: 'open', finalPrizesPending: false,
       awards: [
@@ -145,7 +164,7 @@ it('does not show a claim from a mismatched game response', async () => {
 
 it('keeps Kivly Wallet accessible while hiding STAND Wallet passes', async () => {
   vi.mocked(publicApi.getPlayer).mockResolvedValue({
-    ...response, prizes: [], stackPrizes: {
+    ...response, prizes: [], rewardSummary: {
       walletUrl: 'https://club.kivly.store/add-to-wallet', state: 'open', finalPrizesPending: false,
       awards: [{ id: 'unit', name: 'Pizza', source: 'stand', condition: 'completed', state: 'available', token: 'qr' }],
     },
@@ -165,7 +184,7 @@ it('keeps Kivly Wallet accessible while hiding STAND Wallet passes', async () =>
 
 it.each([null, 'https://other.example/add-to-wallet'])('keeps prizes accessible without a usable wallet link (%s)', async (walletUrl) => {
   vi.mocked(publicApi.getPlayer).mockResolvedValue({
-    ...response, prizes: [], stackPrizes: {
+    ...response, prizes: [], rewardSummary: {
       walletUrl, state: 'open', finalPrizesPending: false,
       awards: [{ id: 'unit', name: 'Pizza', source: 'stand', condition: 'completed', state: 'available', token: 'qr' }],
     },
@@ -178,7 +197,7 @@ it.each([null, 'https://other.example/add-to-wallet'])('keeps prizes accessible 
 it('keeps STAND and Kivly prize claims available across prize refreshes', async () => {
   vi.useFakeTimers()
   vi.mocked(publicApi.getPlayer).mockResolvedValue({
-    ...response, prizes: [], stackPrizes: {
+    ...response, prizes: [], rewardSummary: {
       walletUrl: 'https://club.kivly.store/add-to-wallet', state: 'open', finalPrizesPending: false,
       awards: [
         { id: 'unit', name: 'Pizza', source: 'stand', condition: 'completed', state: 'available', token: 'qr' },

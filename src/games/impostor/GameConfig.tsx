@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { GameConfigProps } from '../../core/types'
 import { api } from '../../api/api'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import { saveErrorMessage, useGameConfigSaveRegistration } from '../../core/settings/gameConfigSave'
 import { useOperatorLanguage } from '../../core/shell/operatorLanguage'
 import SaveButton from '../../core/ui/SaveButton'
@@ -20,7 +21,8 @@ type GameDataResponse = {
 
 const DEFAULT_WORDS = ['playa', 'montana', 'pizza', 'cine', 'futbol', 'musica']
 
-export default function ImpostorGameConfig({ gameId, settings, settingsLoaded, onChange, onDraftChange, registerSave }: GameConfigProps) {
+export default function ImpostorGameConfig({ gameId, settings, settingsLoaded, configRevision, access, onChange, onDraftChange, registerSave }: GameConfigProps) {
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId, configRevision, registerSave ? access : undefined)
   const { t } = useOperatorLanguage()
   const s = (settings || {}) as ImpostorSettings
   const [maxPlayers, setMaxPlayers] = useState<number>(s.maxPlayers ?? 8)
@@ -43,8 +45,9 @@ export default function ImpostorGameConfig({ gameId, settings, settingsLoaded, o
     setLoaded(false)
     ;(async () => {
       try {
-        const data = await api.get<GameDataResponse>(`/v1/game?gameId=${encodeURIComponent(gameId)}`)
+        const data = await api.get<GameDataResponse & { configRevision: number }>(`/v2/events/${encodeURIComponent(gameId)}`)
         if (cancelled) return
+        loadRevision(data)
         if (!data.ok) throw new Error('No se pudo cargar la configuración.')
         const max = data.settings?.impostor?.maxPlayers ?? data.game?.maxPlayers
         const words = data.settings?.impostor?.words
@@ -58,7 +61,7 @@ export default function ImpostorGameConfig({ gameId, settings, settingsLoaded, o
     return () => {
       cancelled = true
     }
-  }, [gameId, settingsLoaded])
+  }, [gameId, settingsLoaded, loadRevision])
 
   const validate = () => !loaded ? t('La configuración no está disponible.', 'Settings are unavailable.') : null
 
@@ -69,7 +72,7 @@ export default function ImpostorGameConfig({ gameId, settings, settingsLoaded, o
       maxPlayers: Math.max(3, Math.min(25, Math.floor(maxPlayers))),
       words: normalizedWords.length ? normalizedWords : DEFAULT_WORDS,
     }
-    if (gameId) await api.put('/v1/game', { gameId, settings: { impostor: payload } })
+    if (gameId) await saveConfiguration({ settings: { impostor: payload } })
     onChange(payload)
   }
 

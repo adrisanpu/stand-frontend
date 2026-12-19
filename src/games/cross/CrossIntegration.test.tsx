@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../api/api'
 import { getGameModule } from '../../core/gameRuntime/registry'
@@ -9,6 +9,7 @@ import PlayableGamePreview from '../../core/admin/PlayableGamePreview'
 import { CapsuleReveal, confirmedAwardIds } from './CrossPrizePanel'
 import { CROSS_CHARACTERS, DEFAULT_CROSS_CONFIG, isCrossConfig, type CrossResult, type CrossStageConfig } from './crossTypes'
 import CrossGameConfig from './GameConfig'
+import { renderConfigThumbnails } from './configThumbnails'
 import './module'
 
 vi.mock('./CrossStage', () => ({
@@ -18,15 +19,16 @@ vi.mock('./CrossStage', () => ({
       {phase === 'playing' && <button onClick={() => onComplete({ distance: 9, durationSeconds: 4, finishReason: 'lag' })}>Finish</button>}
     </div>,
 }))
+vi.mock('./configThumbnails', () => ({ renderConfigThumbnails: vi.fn(() => []) }))
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear() })
 
 describe('CROSS configuration and preview', () => {
   it('accepts the 12 cosmetic combinations and saves just the selected IDs', async () => {
-    const put = vi.spyOn(api, 'put').mockResolvedValue({ ok: true })
+    const put = vi.spyOn(api, 'patch').mockResolvedValue({ ok: true, configRevision: 5 })
     const draft = vi.fn()
     const register = vi.fn<[GameConfigSaveRegistration | null], void>()
-    render(<CrossGameConfig gameId="g" gameName="CROSS" settingsLoaded settings={DEFAULT_CROSS_CONFIG}
+    render(<CrossGameConfig gameId="g" gameName="CROSS" settingsLoaded configRevision={4} settings={DEFAULT_CROSS_CONFIG}
       onChange={vi.fn()} onDraftChange={draft} registerSave={register} />)
     for (const character of Object.keys(CROSS_CHARACTERS)) {
       for (const scenario of ['barcelona', 'salamandra']) {
@@ -35,15 +37,16 @@ describe('CROSS configuration and preview', () => {
     }
     expect(isCrossConfig({ ...DEFAULT_CROSS_CONFIG, character: 'constructor' })).toBe(false)
     expect(isCrossConfig({ ...DEFAULT_CROSS_CONFIG, scenario: 'unknown' })).toBe(false)
-    const [avatar, scene] = screen.getAllByRole('combobox')
-    expect(avatar.querySelectorAll('option')).toHaveLength(6)
-    fireEvent.change(avatar, { target: { value: 'blue-cube' } })
-    fireEvent.change(scene, { target: { value: 'salamandra' } })
+    expect(screen.getAllByRole('radio')).toHaveLength(8)
+    fireEvent.click(screen.getByRole('radio', { name: 'Cubo azul' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Salamandra · Noche navideña' }))
+    expect(screen.getByRole('radio', { name: 'Cubo azul' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Salamandra · Noche navideña' })).toBeChecked()
     const cross = { ...DEFAULT_CROSS_CONFIG, character: 'blue-cube', scenario: 'salamandra' }
     expect(draft).toHaveBeenLastCalledWith(cross)
     expect(put).not.toHaveBeenCalled()
     await register.mock.calls[0][0]?.save()
-    expect(put).toHaveBeenCalledWith('/v1/game', { gameId: 'g', settings: { cross } })
+    expect(put).toHaveBeenCalledWith('/v2/events/g/configuration', { gameId: 'g', settings: { cross } }, { 'If-Match': '4' })
   })
 
   it('renders a locked form and playable trial without transport, tokens or saved participation', () => {
@@ -66,12 +69,33 @@ describe('CROSS configuration and preview', () => {
     expect(fetch).not.toHaveBeenCalled()
     expect(storage).not.toHaveBeenCalled()
   })
+
+  it('shows preview failures with retry and keeps options disabled in read-only mode', async () => {
+    vi.mocked(renderConfigThumbnails).mockReturnValueOnce(['barcelona'])
+    render(<CrossGameConfig gameId="g" gameName="CROSS" settingsLoaded configRevision={4} settings={DEFAULT_CROSS_CONFIG}
+      onChange={vi.fn()} readOnly />)
+    expect(screen.getByRole('radio', { name: 'Sudorín' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Barcelona · Atardecer voxel' })).toBeDisabled()
+    await waitFor(() => expect(screen.getByText('Vista previa no disponible')).toBeInTheDocument())
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron mostrar algunas vistas previas.')
+  })
+
+  it('retries failed thumbnails without changing the selection', async () => {
+    vi.mocked(renderConfigThumbnails).mockReturnValueOnce(['barcelona'])
+    render(<CrossGameConfig gameId="g" gameName="CROSS" settingsLoaded configRevision={4} settings={DEFAULT_CROSS_CONFIG}
+      onChange={vi.fn()} />)
+    await screen.findByText('Vista previa no disponible')
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect(screen.queryByText('Vista previa no disponible')).toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Barcelona · Atardecer voxel' })).toBeChecked()
+  })
 })
 
 describe('CROSS presentation', () => {
   it('does not mistake queued or failed club awards for confirmed prizes', () => {
     const base = { source: 'kivly' as const, condition: 'completed' as const, name: 'Premio' }
-    expect(confirmedAwardIds({ stackPrizes: { walletUrl: null, state: 'open', finalPrizesPending: true, awards: [
+    expect(confirmedAwardIds({ rewardSummary: { walletUrl: null, state: 'open', finalPrizesPending: true, awards: [
       { ...base, id: '1', state: 'queued' }, { ...base, id: '2', state: 'confirmed' },
       { ...base, id: '3', state: 'reconciliation_required' }, { ...base, id: '4', state: 'sending' },
     ] } })).toEqual(['2'])

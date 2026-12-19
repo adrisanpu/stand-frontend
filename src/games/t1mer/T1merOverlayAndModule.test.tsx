@@ -192,8 +192,8 @@ describe('T1MER decoupled module, adapter, and overlay flow', () => {
 
     renderT1merParticipant()
     expect(await screen.findByText('¡BOOM! Sin premio')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Ver escena' }))
-    expect(screen.getByRole('button', { name: 'Ver resultado y premios' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver escena' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver resultado y premios' })).not.toBeInTheDocument()
     expect(screen.getByRole('timer')).not.toHaveTextContent('??:??.?')
     expect(screen.getByRole('timer')).toHaveTextContent(/^10:4/)
   })

@@ -388,15 +388,15 @@ export default function JoinForm({ gameId, gameMeta, onJoined, preview = false }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="participant-form space-y-4">
+      {gameMeta.formConfig && <FormHeader title={gameMeta.formConfig.registrationTitle}
+        description={gameMeta.formConfig.registrationDescription}
+        logoUrl={gameMeta.formLogoUrl} bannerUrl={gameMeta.formBannerUrl} />}
       <div className="overlay-game-host__step-progress" aria-hidden="true">
         <div className="overlay-game-host__quiz-track">
           <div className="overlay-game-host__quiz-fill" style={{ width: `${(step / 3) * 100}%` }} />
         </div>
         <span className="font-mono text-xs text-textSub tabular-nums">{step} / 3</span>
       </div>
-      {gameMeta.formConfig && <FormHeader title={gameMeta.formConfig.registrationTitle}
-        description={gameMeta.formConfig.registrationDescription}
-        logoUrl={gameMeta.formLogoUrl} bannerUrl={gameMeta.formBannerUrl} />}
       {step === 1 && <div key="join-step-1" className="overlay-game-host__step-body">
       <div>
         <label className="block text-sm mb-1" htmlFor="join-email">

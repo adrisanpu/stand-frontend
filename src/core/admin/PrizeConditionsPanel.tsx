@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../../api/api'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import { getOperatorGameConfiguration, type OperatorGameConfiguration } from '../../api/operatorGames'
 import type { ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
@@ -54,6 +55,7 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
   const translate = useRef(t)
   translate.current = t
   const gameId = data.game.gameId
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId)
   const channelDirty = !!draft && !!confirmed && !sameChannels(draft, confirmed)
   const dirty = conditionDirty || channelDirty || uncertain || conditionUncertain
 
@@ -62,10 +64,11 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
     setLoading(true)
     setChannelError(false)
     try {
-      const response = await api.get<{ ok?: boolean; game?: { prizeNotification?: PrizeNotification } }>(
-        `/v1/game?gameId=${encodeURIComponent(gameId)}&configuration=true`)
+      const response = await api.get<{ ok?: boolean; configRevision: number; game?: { prizeNotification?: PrizeNotification } }>(
+        `/v2/events/${encodeURIComponent(gameId)}/configuration`)
       const value = readChannels(response)
       if (!alive.current || request !== requestId.current) return
+      loadRevision(response)
       setConfirmed(value)
       if (!preserveDraft) setDraft(value)
       setUncertain(false)
@@ -80,7 +83,7 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
     } finally {
       if (alive.current && request === requestId.current) setLoading(false)
     }
-  }, [gameId])
+  }, [gameId, loadRevision])
 
   useEffect(() => {
     alive.current = true
@@ -127,8 +130,7 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
       }
       if (channelDirty) {
         try {
-          const response = await api.put<{ ok?: boolean; game?: { gameId?: string; prizeNotification?: PrizeNotification } }>(
-            '/v1/game', { gameId, prizeNotification: draft })
+          const response = await saveConfiguration({ prizeNotification: draft })
           if (response?.ok !== true || response.game?.gameId !== gameId
             || !response.game.prizeNotification || !sameChannels(response.game.prizeNotification, draft))
             throw new Error('Notification update not confirmed')

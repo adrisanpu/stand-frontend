@@ -12,7 +12,7 @@ export type FormHeaderProps = {
 export function FormHeader({ title, description, logoUrl, bannerUrl }: FormHeaderProps) {
   return <header className="space-y-3">
     {bannerUrl && <img src={bannerUrl} alt="" className="max-h-44 w-full rounded-xl object-cover" />}
-    {logoUrl && <img src={logoUrl} alt="" className="mx-auto max-h-32 sm:max-h-36 max-w-[88%] object-contain" />}
+    {logoUrl && <img src={logoUrl} alt="" className="participant-form-logo mx-auto max-h-32 sm:max-h-36 max-w-[88%] object-contain" />}
     {title && <h2 className="break-words text-2xl font-semibold">{title}</h2>}
     {description && <p className="whitespace-pre-wrap break-words text-sm">{description}</p>}
   </header>

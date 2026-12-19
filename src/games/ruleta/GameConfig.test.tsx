@@ -7,7 +7,7 @@ import RuletaGameConfig from './GameConfig'
 vi.mock('../../api/api', () => ({
   api: {
     get: vi.fn(),
-    put: vi.fn(),
+    patch: vi.fn(),
   },
 }))
 
@@ -15,7 +15,7 @@ describe('RuletaGameConfig', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(api.get).mockImplementation(async (url: string) => {
-      if (url.startsWith('/v1/prizes/catalog')) {
+      if (url.startsWith('/v2/prizes/catalog')) {
         return {
           ok: true,
           catalog: [
@@ -25,7 +25,7 @@ describe('RuletaGameConfig', () => {
           revision: 1,
         }
       }
-      if (url.startsWith('/v1/prizes/inventory')) {
+      if (url.startsWith('/v2/prizes/inventory')) {
         return {
           ok: true,
           catalog: [
@@ -35,6 +35,7 @@ describe('RuletaGameConfig', () => {
         }
       }
       return {
+        configRevision: 4,
         game: {
           type: {
             RULETA: {
@@ -49,7 +50,7 @@ describe('RuletaGameConfig', () => {
         },
       }
     })
-    vi.mocked(api.put).mockResolvedValue({ ok: true })
+    vi.mocked(api.patch).mockResolvedValue({ ok: true, configRevision: 5 })
   })
 
   it('shows shared reservation once when multiple panels link the same prize and saves settings.ruleta', async () => {
@@ -70,7 +71,7 @@ describe('RuletaGameConfig', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
 
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/v1/game', {
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/v2/events/GAME1/configuration', {
       gameId: 'GAME1',
       settings: {
         ruleta: {
@@ -82,7 +83,7 @@ describe('RuletaGameConfig', () => {
           prizeReservations: { shirt: 7 },
         },
       },
-    }))
+    }, { 'If-Match': '4' }))
     expect(onChange).toHaveBeenCalled()
   })
 })

@@ -18,7 +18,7 @@ it('requests a paginated owner client list and validates the response', async ()
   await expect(listClients('previous')).resolves.toEqual({
     clients: [client], nextCursor: 'opaque',
   })
-  expect(api.get).toHaveBeenCalledWith('/v1/clients?limit=25&cursor=previous')
+  expect(api.get).toHaveBeenCalledWith('/v2/clients?limit=25&cursor=previous')
 })
 
 it('loads a client history by opaque verified-email identity', async () => {
@@ -36,7 +36,7 @@ it('loads a client history by opaque verified-email identity', async () => {
   }
   vi.mocked(api.get).mockResolvedValue({ ok: true, ...history })
   await expect(getClientHistory(client.id)).resolves.toEqual(history)
-  expect(api.get).toHaveBeenCalledWith(`/v1/clients/${client.id}`)
+  expect(api.get).toHaveBeenCalledWith(`/v2/clients/${client.id}`)
 })
 
 it('requests and validates history restricted to the selected event', async () => {
@@ -46,7 +46,7 @@ it('requests and validates history restricted to the selected event', async () =
   }
   vi.mocked(api.get).mockResolvedValue({ ok: true, client, participations: [participation] })
   await expect(getClientHistory(client.id, 'EVENT1')).resolves.toMatchObject({ participations: [participation] })
-  expect(api.get).toHaveBeenCalledWith(`/v1/clients/${client.id}?gameId=EVENT1`)
+  expect(api.get).toHaveBeenCalledWith(`/v2/clients/${client.id}?gameId=EVENT1`)
   await expect(getClientHistory(client.id, 'OTHER')).rejects.toThrow('Invalid client history response')
 })
 
@@ -65,7 +65,7 @@ it('requests a globally filtered numbered page with its exact total', async () =
     })
 
     await expect(searchClients(2, 'Ana')).resolves.toEqual({ clients: [client], page: 2, total: 26 })
-    expect(api.get).toHaveBeenCalledWith('/v1/clients?page=2&search=Ana')
+    expect(api.get).toHaveBeenCalledWith('/v2/clients?page=2&search=Ana')
     vi.mocked(api.get).mockResolvedValue({
       ok: true, clients: [client], page: 2, total: 1, pageSize: 25,
     })
@@ -76,5 +76,5 @@ it('requests a globally filtered numbered page with its exact total', async () =
 it('includes the selected event in the directory request', async () => {
   vi.mocked(api.get).mockResolvedValue({ ok: true, clients: [], page: 1, total: 0, pageSize: 25 })
   await searchClients(1, 'Ana', 'EVENT 1')
-  expect(api.get).toHaveBeenCalledWith('/v1/clients?page=1&search=Ana&gameId=EVENT+1')
+  expect(api.get).toHaveBeenCalledWith('/v2/clients?page=1&search=Ana&gameId=EVENT+1')
 })

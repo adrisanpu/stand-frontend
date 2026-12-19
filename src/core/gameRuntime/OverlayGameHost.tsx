@@ -39,12 +39,10 @@ export interface OverlayGameHostProps<TConfig = Record<string, unknown>, TResult
   onStageComplete: (result: TResult) => void
   onRetrySubmit?: () => void
   onStageError?: (error: Error) => void
-  /** Rendered inside the translucent overlay card when overlayMode !== 'hidden'. */
+  /** Rendered in the frameless central content when overlayMode !== 'hidden'. */
   overlayContent?: ReactNode
-  /** Optional prize stickers above the overlay card. */
+  /** Optional compact prize promotion at the top, separate from the centered content. */
   prizePromo?: ReactNode
-  /** Optional minimize toggle for result overlays so users can inspect the final scene. */
-  allowMinimizeResult?: boolean
   /** Scope fixed-corner chrome & viewport height inside an embedded admin phone preview frame. */
   contained?: boolean
   exiting?: boolean
@@ -117,6 +115,7 @@ export function OverlayPreplayCard({
         <section aria-label={t('Ranking actual')} className="overlay-game-host__ranking text-left">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-textSub pb-2">
             {t('Ranking actual')}
+            {gameMeta?.provisional && ' · Provisional'}
           </h2>
           <ol className="text-sm">
             {ranking.map((entry) => (
@@ -169,15 +168,12 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
   onStageError,
   overlayContent,
   prizePromo,
-  allowMinimizeResult = false,
   contained = false,
   exiting = false,
   graphicsBlocked = null,
 }: OverlayGameHostProps<TConfig, TResult>) {
-  const { t } = useParticipantLanguage()
   const reducedMotion = usePrefersReducedMotion()
   const [tabHidden, setTabHidden] = useState(() => (typeof document !== 'undefined' ? document.hidden : false))
-  const [resultMinimized, setResultMinimized] = useState(false)
 
   useEffect(() => {
     const onVisibility = () => setTabHidden(document.hidden)
@@ -185,13 +181,9 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
 
-  useEffect(() => {
-    if (overlayMode !== 'result') setResultMinimized(false)
-  }, [overlayMode])
-
   const Stage = module.StageComponent
   const isBlocked = Boolean(graphicsBlocked)
-  const overlayVisible = overlayMode !== 'hidden' && !(overlayMode === 'result' && resultMinimized)
+  const overlayVisible = overlayMode !== 'hidden'
   const effectivePhase: GameStagePhase = overlayMode === 'modal' ? 'overlay_locked' : stagePhase
 
   return (
@@ -239,34 +231,17 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
           aria-hidden={isBlocked ? true : undefined}
         >
           <div className="overlay-game-host__viewport">
-            {prizePromo}
-            <div className="overlay-game-host__center relative w-full">
+            <div className="overlay-game-host__language">
               <ParticipantLanguageSelector />
+            </div>
+            {prizePromo && <div className="overlay-game-host__prizes">{prizePromo}</div>}
+            <div className="overlay-game-host__center relative w-full">
               <div className="play-card card relative overlay-game-host__card">
                 {overlayContent}
-                {allowMinimizeResult && overlayMode === 'result' && (
-                  <button
-                    type="button"
-                    onClick={() => setResultMinimized(true)}
-                    className="w-full text-xs text-textSub underline pt-1"
-                  >
-                    {t('Ver escena')}
-                  </button>
-                )}
               </div>
             </div>
           </div>
         </div>
-      )}
-
-      {allowMinimizeResult && overlayMode === 'result' && resultMinimized && !isBlocked && (
-        <button
-          type="button"
-          onClick={() => setResultMinimized(false)}
-          className="overlay-game-host__float-toggle"
-        >
-          {t('Ver resultado y premios')}
-        </button>
       )}
 
       {graphicsBlocked && (

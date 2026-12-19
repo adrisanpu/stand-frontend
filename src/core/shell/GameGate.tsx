@@ -3,6 +3,7 @@ import { games } from '../../games'
 import type { GameDefinition } from '../types'
 import { IDEAL_FOR_LABELS } from '../types'
 import { api } from '../../api/api'
+import { listEvents } from '../../api/eventList'
 import { useCurrentUser } from '../../auth/useCurrentUser'
 import { getFeaturesByPlan } from '../../auth/featureFlags'
 import { useStandLogo } from '../theme'
@@ -108,22 +109,7 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
     
     setLoadingGames(true)
     try {
-      // Fetch user games from API: GET /v1/game?gameType=TYPE
-      // Response format: { ok: true, games: [...], count: number, gameType: string, ownerUserId: string }
-      const response = await api.get<{
-        ok: boolean
-        games: UserGame[]
-        count: number
-        gameType: string
-        ownerUserId: string
-      }>(`/v1/game?gameType=${encodeURIComponent(gameType.toUpperCase())}`)
-      
-      // Handle response format
-      if (response && response.ok && Array.isArray(response.games)) {
-        setUserGames(response.games)
-      } else {
-        setUserGames([])
-      }
+      setUserGames(await listEvents<UserGame>({ gameType: gameType.toUpperCase() }))
     } catch (e: any) {
       // If endpoint fails, just show empty list
       console.warn('Could not fetch user games:', e.message)
@@ -196,7 +182,7 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
           createdAt: string
           updatedAt: string
         }
-      }>('/v1/game', { 
+      }>('/v2/events', {
         gameName: gameId.toUpperCase(),
         gameType: selectedGame.id,
         ...resolveGameAccess(selectedGame.id),
@@ -237,7 +223,7 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
           createdAt: string
           maxPlayers: number
         }
-      }>(`/v1/game?gameName=${encodeURIComponent(gameId.toUpperCase())}`)
+      }>(`/v2/events/by-name?gameName=${encodeURIComponent(gameId.toUpperCase())}`)
 
       if (response.game && response.game.gameId && response.game.gameName) {
         onGameCreated(response.game.gameName, response.game.gameId, response.game.gameType || selectedGame.id)

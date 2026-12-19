@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import type { GameConfigProps } from '../../core/types'
 import { api } from '../../api/api'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import { saveErrorMessage, useGameConfigSaveRegistration } from '../../core/settings/gameConfigSave'
 import { useOperatorLanguage } from '../../core/shell/operatorLanguage'
 import SaveButton from '../../core/ui/SaveButton'
@@ -27,7 +28,8 @@ interface GameDataResponse {
   empareja2CatalogPairCount?: number
 }
 
-export default function Empareja2GameConfig({ gameId, gameName: _gameName, settings, settingsLoaded, onChange, onDraftChange, registerSave }: GameConfigProps) {
+export default function Empareja2GameConfig({ gameId, gameName: _gameName, settings, settingsLoaded, configRevision, access, onChange, onDraftChange, registerSave }: GameConfigProps) {
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId, configRevision, registerSave ? access : undefined)
   const { t } = useOperatorLanguage()
   const [numPairsInput, setNumPairsInput] = useState<string>(
     (settings as Empareja2Settings | null)?.numPairs != null
@@ -65,8 +67,9 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
     setLoadError('')
     ;(async () => {
       try {
-        const data = await api.get<GameDataResponse>(`/v1/game?gameId=${encodeURIComponent(gameId)}`)
+        const data = await api.get<GameDataResponse & { configRevision: number }>(`/v2/events/${encodeURIComponent(gameId)}`)
         if (cancelled) return
+        loadRevision(data)
         if (!data.ok || !data.game) throw new Error('No se pudo cargar la configuración.')
         if (data.empareja2CatalogPairCount != null) setCatalogPairCount(data.empareja2CatalogPairCount)
         const backend = data.settings?.empareja2
@@ -81,7 +84,7 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
     return () => {
       cancelled = true
     }
-  }, [gameId, settingsLoaded])
+  }, [gameId, settingsLoaded, loadRevision])
 
   const validate = () => {
     if (!loaded) return loadError || t('La configuración del juego aún se está cargando.', 'The game configuration is still loading.')
@@ -104,8 +107,9 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
     }
     if (gameId) {
       if (draftPairs.length) {
-        if (!registerSave) {
-          await api.put('/v1/game', { gameId, participantFields: { email: { required: emailRequired } } })
+        if (registerSave && access) await saveConfiguration({})
+        else if (!registerSave) {
+          await saveConfiguration({ participantFields: { email: { required: emailRequired } } })
         }
         let publication = pendingPublication
         if (!publication) {
@@ -116,7 +120,7 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
         }
         let result: { ok: boolean }
         try {
-          result = await api.put<{ ok: boolean }>('/v1/game/empareja2/catalog', { gameId, ...publication })
+          result = await api.put<{ ok: boolean }>(`/v2/events/${encodeURIComponent(gameId)}/catalog`, { gameId, ...publication })
         } catch (error) {
           const status = (error as { status?: number }).status
           if (status != null && status >= 400 && status < 500) {
@@ -133,8 +137,7 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
         operationId.current = null
         setPendingPublication(null)
       } else {
-        await api.put('/v1/game', {
-          gameId,
+        await saveConfiguration({
           ...(!registerSave ? { participantFields: { email: { required: emailRequired } } } : {}),
           settings: { empareja2: { numPairs: numPairsClamped } },
         })

@@ -14,7 +14,7 @@ vi.mock('../../api/operatorGames', () => ({ getOperatorGameConfiguration: async 
 
 const data: OperatorGameConfiguration = {
   ok: true, game: { gameId: 'NEW', gameName: 'New event', gameType: 'STACK', isActive: true, lifecycleState: 'active' },
-  configuration: {}, rewardConditionsRevision: 'native',
+  configuration: {}, configRevision: 1, rewardConditionsRevision: 'native',
 }
 let snapshot: StackPrizeSettingsResponse
 beforeEach(() => {

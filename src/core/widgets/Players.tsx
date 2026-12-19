@@ -37,7 +37,7 @@ export default function Players({ gameName, gameType, refreshInterval = 10000, c
 
   const fetchCount = async () => {
     if (!gameName) return
-    const data = await api.get<GameDataResponse>(`/v1/game?gameName=${encodeURIComponent(gameName)}`)
+    const data = await api.get<GameDataResponse>(`/v2/events/by-name?gameName=${encodeURIComponent(gameName)}`)
     if (!data.ok) throw new Error('API response not ok')
     setPlayerCount(data.playerCount ?? 0)
   }

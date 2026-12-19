@@ -7,6 +7,7 @@ type Props = {
   profilePicUrl?: string | null
   score: number | null
   rank?: number | null
+  provisional?: boolean
   ranking?: PublicRankingEntry[]
   excluded?: boolean
   blocked?: boolean
@@ -22,7 +23,7 @@ export default function StackParticipantResult({
   profilePicUrl,
   score,
   rank,
-  ranking,
+  ranking, provisional,
   excluded = false,
   blocked = false,
   submitting = false,
@@ -56,7 +57,7 @@ export default function StackParticipantResult({
         displayName={displayName}
         profilePicUrl={profilePicUrl}
         rank={noScore ? null : rank}
-        ranking={ranking}
+        ranking={ranking} provisional={provisional}
         playerScore={noScore ? null : score}
         notice={notice}
       >

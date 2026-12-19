@@ -9,7 +9,7 @@ import GameConfigurationDialog from './GameConfigurationDialog'
 import type { GameFormResponse } from '../formConfig'
 import { initialHomeCanvas } from '../home/canvasModel'
 
-vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }))
+vi.mock('../../api/api', () => ({ api: { get: vi.fn(), patch: vi.fn(), put: vi.fn(), post: vi.fn() } }))
 vi.mock('../../api/kivlyApi', () => ({ kivlyApi: { getAccountConnection: async () => ({ connected: false, locationId: null, locations: [] }) } }))
 const userPlan = vi.hoisted(() => ({ plan: 'event' }))
 vi.mock('../../auth/useCurrentUser', () => ({ useCurrentUser: () => ({ plan: userPlan.plan, loading: false }) }))
@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   userPlan.plan = 'event'
   snapshot = {
-    ok: true, game: { gameId: 'SELECTED', gameName: 'Selected event', gameType: 'STACK', isActive: true, lifecycleState: 'active',
+    ok: true, configRevision: 4, game: { gameId: 'SELECTED', gameName: 'Selected event', gameType: 'STACK', isActive: true, lifecycleState: 'active',
       type: { STACK: { ...DEFAULT_STACK_CONFIG } } },
     configuration: { ...DEFAULT_STACK_CONFIG }, rewardConditionsRevision: 'native-revision',
   }
@@ -33,26 +33,27 @@ beforeEach(() => {
       rules: [{ id: 'rule', condition: 'completed', groups: [{ allocations: [{ prizeId: 'pizza', quantity: 1 }] }] }] },
   }
   vi.mocked(api.get).mockImplementation(async url => structuredClone(
-    url === '/v1/prizes/catalog' ? { ok: true, catalog: [], revision: 1 }
-      : url === '/v1/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 }
-      : url === '/v1/user/media' ? { ok: true, logo: { items: [], selectedId: null, selected: null } }
-      : url.startsWith('/v1/game/stack/prizes') ? prizes
-      : url.endsWith('&home=true') ? {
+    url === '/v2/prizes/catalog' ? { ok: true, catalog: [], revision: 1 }
+      : url === '/v2/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 }
+      : url === '/v2/user/media' ? { ok: true, logo: { items: [], selectedId: null, selected: null } }
+      : url.endsWith('/rewards') ? prizes
+      : url.endsWith('/home') ? {
         ok: true, gameId: 'SELECTED', gameType: 'STACK', readOnly: false, homeRevision: 'home-r1',
         homeCanvas: initialHomeCanvas(true, true), homeBackgroundUrls: { landscape: null, portrait: null },
-      } : url.endsWith('&form=true') ? {
+      } : url.endsWith('/form') ? {
         ok: true, gameId: 'SELECTED', gameType: 'STACK', revision: 'form-r1', locked: false, readOnly: false,
         joinUrl: '/play/SELECTED', logoUrl: null, bannerUrl: null,
         formConfig: { registrationTitle: '', registrationDescription: '', quizTitle: '', quizDescription: '',
           logoKey: null, bannerKey: null, appearance: null, quizMoment: 'disabled' },
         participantFields: { email: { required: true }, phone: { enabled: true, required: true } }, questions: [],
       } : snapshot))
+  vi.mocked(api.patch).mockImplementation(async (_, body) => {
+    const request = body as { settings: { stack: Record<string, unknown> } }
+    snapshot.configuration = { ...snapshot.configuration, ...request.settings.stack }
+    return { ok: true, game: snapshot.game, configRevision: ++snapshot.configRevision }
+  })
   vi.mocked(api.put).mockImplementation(async (_, body) => {
-    const request = body as { settings?: { stack: Record<string, unknown> }; rules?: StackPrizeSettingsResponse['program']['rules'] }
-    if (request.settings) {
-      snapshot.configuration = { ...snapshot.configuration, ...request.settings.stack }
-      return { ok: true, game: snapshot.game }
-    }
+    const request = body as { rules?: StackPrizeSettingsResponse['program']['rules'] }
     return { ok: true, program: { ...prizes.program, rules: request.rules }, programRevision: 'new-revision' }
   })
 })
@@ -147,7 +148,7 @@ it('keeps form drafts across sections and guards closing until discard is explic
     participantFields: { email: { required: true }, phone: { enabled: true, required: true } }, questions: [],
   }
   const originalGet = vi.mocked(api.get).getMockImplementation()!
-  vi.mocked(api.get).mockImplementation(path => path.endsWith('&form=true') ? Promise.resolve(form) : originalGet(path))
+  vi.mocked(api.get).mockImplementation(path => path.endsWith('/form') ? Promise.resolve(form) : originalGet(path))
   const close = mount()
   await screen.findByRole('tab', { name: 'Juego' })
   expect(screen.getByRole('tab', { name: 'Juego' })).toHaveAttribute('aria-selected', 'true')
@@ -191,8 +192,8 @@ it('keeps form drafts across sections and guards closing until discard is explic
   fireEvent.click(screen.getByRole('tab', { name: 'Cuestionario' }))
   expect(screen.queryByLabelText('Título del cuestionario')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=SELECTED&form=true')
-  expect(vi.mocked(api.get).mock.calls.filter(([url]) => url.endsWith('&form=true'))).toHaveLength(1)
+  expect(api.get).toHaveBeenCalledWith('/v2/events/SELECTED/form')
+  expect(vi.mocked(api.get).mock.calls.filter(([url]) => url.endsWith('/form'))).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
   expect(screen.getByRole('alertdialog', { name: 'Descartar cambios' })).toBeInTheDocument()
   expect(close).not.toHaveBeenCalled()
@@ -257,7 +258,7 @@ it('loads the selected instance and shows a raffle-only tab', async () => {
   localStorage.setItem('gameId', 'OTHER')
   mount()
   await ready()
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=SELECTED&configuration=true')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/SELECTED/configuration')
   expect(screen.getByRole('dialog')).toHaveAccessibleName('Selected event')
   expect(screen.queryByLabelText(/teléfono/)).not.toBeInTheDocument()
   expect(screen.getByRole('tablist', { name: 'Secciones de configuración' })).toBeInTheDocument()
@@ -287,11 +288,11 @@ it('saves only mechanics, verifies persistence and leaves conditions and registr
   fireEvent.change(screen.getByLabelText('Velocidad inicial'), { target: { value: '3' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
   expect(await screen.findByText('Configuración guardada.')).toBeInTheDocument()
-  expect(api.put).toHaveBeenCalledTimes(1)
-  expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'SELECTED', settings: { stack: {
+  expect(api.patch).toHaveBeenCalledTimes(1)
+  expect(api.patch).toHaveBeenCalledWith('/v2/events/SELECTED/configuration', { gameId: 'SELECTED', settings: { stack: {
     initialSpeed: 3, speedIncrement: DEFAULT_STACK_CONFIG.speedIncrement, maxSpeed: DEFAULT_STACK_CONFIG.maxSpeed,
     perfectTolerance: DEFAULT_STACK_CONFIG.perfectTolerance, skin: 'blocks',
-  } } })
+  } } }, { 'If-Match': '4' })
 })
 
 it('previews assigned prizes and unsaved delivery channels without awarding or saving', async () => {
@@ -325,15 +326,14 @@ it('previews assigned prizes and unsaved delivery channels without awarding or s
 })
 
 it('saves conditions before channels and reconciles an unconfirmed channel write without resaving conditions', async () => {
-  const originalPut = vi.mocked(api.put).getMockImplementation()!
   let channelAttempts = 0
-  vi.mocked(api.put).mockImplementation(async (url, body) => {
-    if (url === '/v1/game' && typeof body === 'object' && body !== null && 'prizeNotification' in body) {
+  vi.mocked(api.patch).mockImplementation(async (url, body) => {
+    if (url === '/v2/events/SELECTED/configuration' && typeof body === 'object' && body !== null && 'prizeNotification' in body) {
       channelAttempts += 1
       if (channelAttempts === 1) throw new Error('network')
-      return { ok: true, game: { gameId: 'SELECTED', prizeNotification: body.prizeNotification } }
+      return { ok: true, configRevision: 5, game: { gameId: 'SELECTED', prizeNotification: body.prizeNotification } }
     }
-    return originalPut(url, body)
+    throw new Error('Unexpected PATCH')
   })
   mount()
   await ready()
@@ -342,14 +342,16 @@ it('saves conditions before channels and reconciles an unconfirmed channel write
   fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   expect(await screen.findByText(/Las condiciones se guardaron, pero no se pudo confirmar/)).toBeInTheDocument()
-  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v1/game/stack/prizes', '/v1/game'])
+  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
+  expect(api.patch).toHaveBeenCalledTimes(1)
   expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Comprobar canales' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeEnabled())
   expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   expect(await screen.findByText('Premios guardados.')).toBeInTheDocument()
-  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v1/game/stack/prizes', '/v1/game', '/v1/game'])
+  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
+  expect(api.patch).toHaveBeenCalledTimes(2)
 })
 
 it('does not send changed channels when conditions cannot be confirmed', async () => {
@@ -361,7 +363,7 @@ it('does not send changed channels when conditions cannot be confirmed', async (
   fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   expect(await screen.findByText(/Los canales no se han enviado/)).toBeInTheDocument()
-  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v1/game/stack/prizes'])
+  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
   expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
   expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
 })
@@ -369,7 +371,7 @@ it('does not send changed channels when conditions cannot be confirmed', async (
 it('uses the account-selected logo in the email example', async () => {
   const originalGet = vi.mocked(api.get).getMockImplementation()!
   const logo = { id: 'selected', kind: 'logo', contentType: 'image/png', url: 'https://example.test/account-logo.png' }
-  vi.mocked(api.get).mockImplementation(async url => url === '/v1/user/media'
+  vi.mocked(api.get).mockImplementation(async url => url === '/v2/user/media'
     ? { ok: true, logo: { selectedId: 'selected', selected: logo, items: [logo] } }
     : originalGet(url))
   mount()
@@ -399,7 +401,7 @@ it('saves rules only with the server revision and refreshes the revision for sub
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await screen.findByText(/Condiciones guardadas/)
-  expect(api.put).toHaveBeenCalledWith('/v1/game/stack/prizes', {
+  expect(api.put).toHaveBeenCalledWith('/v2/events/SELECTED/rewards', {
     gameId: 'SELECTED', action: 'rules', expectedRevision: 'original-revision',
     rules: [expect.objectContaining({ id: expect.any(String), groups: [{ allocations: [{ prizeId: 'pizza', quantity: 2 }] }] })],
   })
@@ -468,8 +470,21 @@ it('warns before discarding drafts and prevents closing during writes', async ()
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
+it('keeps the draft revision when a later activity check reads a newer configuration', async () => {
+  mount()
+  await ready()
+  fireEvent.change(screen.getByLabelText('Velocidad inicial'), { target: { value: '3' } })
+  snapshot.configRevision = 7
+  vi.mocked(api.patch).mockRejectedValueOnce(Object.assign(new Error('Conflict'), { status: 412 }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar')
+  expect(api.patch).toHaveBeenCalledTimes(1)
+  expect(vi.mocked(api.patch).mock.calls[0][2]).toEqual({ 'If-Match': '4' })
+  expect(screen.getByRole('button', { name: 'Guardar configuración' })).toBeDisabled()
+})
+
 it('does not announce success when persistence or responses cannot be confirmed', async () => {
-  vi.mocked(api.put).mockResolvedValue({ ok: false })
+  vi.mocked(api.patch).mockResolvedValue({ ok: false })
   mount()
   await ready()
   fireEvent.change(screen.getByLabelText('Velocidad inicial'), { target: { value: '3' } })
@@ -481,7 +496,7 @@ it('does not announce success when persistence or responses cannot be confirmed'
 
 it('restores game settings without discarding registration drafts, even after a failed reload', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
-  vi.mocked(api.put).mockResolvedValue({ ok: false })
+  vi.mocked(api.patch).mockResolvedValue({ ok: false })
   mount()
   fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Dirección (opcional)' }))
@@ -526,8 +541,8 @@ it('assigns catalog prizes and ranking conditions together for a new T1MER event
   snapshot.configuration = {}
   snapshot.prizeCatalog = {}
   vi.mocked(api.get).mockImplementation(async url => structuredClone(
-    url === '/v1/prizes/catalog' ? { ok: true, catalog: [{ id: 'medal', name: 'Medal', imageKey: null }], revision: 1 }
-      : url === '/v1/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 } : snapshot,
+    url === '/v2/prizes/catalog' ? { ok: true, catalog: [{ id: 'medal', name: 'Medal', imageKey: null }], revision: 1 }
+      : url === '/v2/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 } : snapshot,
   ))
   vi.mocked(api.put).mockImplementation(async (_, body) => {
     snapshot.prizeCatalog = (body as { prizeCatalog: OperatorGameConfiguration['prizeCatalog'] }).prizeCatalog
@@ -547,7 +562,7 @@ it('assigns catalog prizes and ranking conditions together for a new T1MER event
   fireEvent.change(top, { target: { value: '7' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await screen.findByText('Guardado.')
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/SELECTED/prize-catalog', expect.objectContaining({
     gameId: 'SELECTED', preserveRewardConditions: false,
     prizeCatalog: expect.objectContaining({ ranking: expect.objectContaining({ sharedPrizeId: 'medal', topX: 7 }) }),
   }))
@@ -609,7 +624,7 @@ it('blocks closing throughout the persistence confirmation', async () => {
     .mockImplementationOnce(async () => structuredClone(snapshot))
     .mockImplementationOnce(() => new Promise(resolve => { confirm = resolve }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
-  await waitFor(() => expect(api.put).toHaveBeenCalledOnce())
+  await waitFor(() => expect(api.patch).toHaveBeenCalledOnce())
   expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(onClose).not.toHaveBeenCalled()
@@ -639,7 +654,7 @@ it.each(['visibility', 'launch'])('blocks closing during raffle %s', async actio
   await waitFor(() => expect(screen.getByRole('switch', { name: 'Mostrar sorteo en el home' })).toBeEnabled())
   let finish!: (value: unknown) => void
   if (action === 'visibility') {
-    vi.mocked(api.put).mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    vi.mocked(api.patch).mockImplementation(() => new Promise(resolve => { finish = resolve }))
     fireEvent.click(screen.getByRole('switch', { name: 'Mostrar sorteo en el home' }))
   } else {
     vi.mocked(api.post).mockImplementation(() => new Promise(resolve => { finish = resolve }))
@@ -648,6 +663,6 @@ it.each(['visibility', 'launch'])('blocks closing during raffle %s', async actio
   expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(onClose).not.toHaveBeenCalled()
-  await act(async () => finish({ ok: true, winners: [] }))
+  await act(async () => finish({ ok: true, configRevision: 5, winners: [] }))
   expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeEnabled()
 })

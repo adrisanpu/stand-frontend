@@ -9,12 +9,13 @@ type Props = {
   gameId: string
   time: number
   rank: number | null
+  provisional?: boolean
   ranking?: PublicRankingEntry[]
   prizeCatalog?: PrizeCatalog
   showPrizePromo?: boolean
 }
 
-export default function T1merParticipantResult({ gameId, time, rank, ranking, prizeCatalog, showPrizePromo = true }: Props) {
+export default function T1merParticipantResult({ gameId, time, rank, ranking, provisional, prizeCatalog, showPrizePromo = true }: Props) {
   const { t } = useParticipantLanguage()
   const assignment = loadAssignment(gameId)
   const displayName =
@@ -26,8 +27,8 @@ export default function T1merParticipantResult({ gameId, time, rank, ranking, pr
       title={t('¡Hecho!')}
       displayName={displayName}
       profilePicUrl={profilePicUrl}
-      rank={rank}
-      ranking={ranking}
+      rank={ranking?.find(entry => entry.playerId === assignment?.playerId)?.rank ?? rank}
+      ranking={ranking} provisional={provisional}
       playerTime={time}
       notice={t('Solo un intento. Mira el ranking en la pantalla del evento.')}
     >

@@ -18,6 +18,7 @@ import LanguageSelect from '../ui/LanguageSelect'
 import ConfigurationActions from '../ui/ConfigurationActions'
 import { hasOverlayGameModule } from '../gameRuntime/registry'
 import { FORM_SECTIONS, formSectionEqual, withFormSection, type FormSection } from './formSections'
+import { validateEventLogo } from './eventLogo'
 
 function RegistrationFieldCard({ name, type, enabled, enableLabel, onEnabledChange, required, requiredLabel, onRequiredChange, locked = false }: {
   name: string; type: string; enabled: boolean; enableLabel: string
@@ -337,7 +338,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
             </fieldset>
           )}
           {(!section || section === 'client') && <fieldset disabled={!features.advancedCustomization} className="space-y-2 rounded-lg border border-current/15 p-2">
-            <legend className="px-1 text-sm font-medium">{t('Logo del formulario y cuestionario', 'Registration and questionnaire logo')}</legend>
+            <legend className="px-1 text-sm font-medium">{t('Logo de la partida', 'Event logo')}</legend>
             {!features.advancedCustomization && <p className="text-xs">{t('Disponible en el plan Event 24h.', 'Available on the Event 24h plan.')}</p>}
             <div className="flex items-center gap-2">
               <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-current/20 px-3 text-xs hover:bg-primary/10 focus-within:outline focus-within:outline-2 focus-within:outline-primary [&:has(input:disabled)]:cursor-not-allowed [&:has(input:disabled)]:opacity-50">
@@ -346,13 +347,20 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
                 </svg>
                 {config.logoKey ? t('Cambiar logo', 'Change logo') : t('Subir logo', 'Upload logo')}
                 <input type="file" aria-label={t('Subir logo', 'Upload logo')} className="sr-only"
-                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
                   onChange={event => {
                     const file = event.target.files?.[0]
                     event.target.value = ''
                     if (file) void run(async () => {
                   if (!file.size || file.size > 5 * 1024 * 1024) {
                     throw new Error(t('El logo debe ocupar entre 1 byte y 5 MB.', 'The logo must be between 1 byte and 5 MB.'))
+                  }
+                  try {
+                    await validateEventLogo(file)
+                  } catch (reason) {
+                    throw new Error(reason instanceof Error && reason.message === 'dimensions'
+                      ? t('El lado más largo del logo debe medir al menos 960 píxeles.', 'The longest side of the logo must be at least 960 pixels.')
+                      : t('No se pudo leer la imagen del logo.', 'Could not read the logo image.'))
                   }
                   const uploaded = await uploadLibraryImage(file)
                   const items = (await fetchUserMedia()).logo.items
@@ -366,7 +374,8 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
               </label>
               {config.logoKey && <IconButton icon="delete" label={t('Quitar logo', 'Remove logo')} onClick={() => changeConfig({ logoKey: null })} />}
             </div>
-            <p className="text-xs text-textSub">{t('PNG, JPG, WebP, GIF o SVG hasta 5 MB.', 'PNG, JPG, WebP, GIF or SVG up to 5 MB.')}</p>
+            <p className="text-xs text-textSub">{t('Aparece en registro, cuestionario, premios y ranking. Si no subes uno, se usa el logo del juego.', 'Shown on registration, questionnaire, prizes and leaderboard. Without one, the game logo is used.')}</p>
+            <p className="text-xs text-textSub">{t('PNG, JPG o WebP: lado más largo de al menos 960 px. También se admite SVG. Máximo 5 MB.', 'PNG, JPG or WebP: longest side at least 960 px. SVG is also supported. Maximum 5 MB.')}</p>
           </fieldset>}
           {(!section || section === 'registration') && <fieldset className="space-y-2 rounded-xl border border-current/15 p-3 text-sm">
             <legend className="px-1 font-medium">{t('Campos de registro', 'Registration fields')}</legend>

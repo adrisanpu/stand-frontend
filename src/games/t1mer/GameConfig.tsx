@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { GameConfigProps } from '../../core/types'
 import { api } from '../../api/api'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import { saveErrorMessage, useGameConfigSaveRegistration } from '../../core/settings/gameConfigSave'
 import { useOperatorLanguage } from '../../core/shell/operatorLanguage'
 import SaveButton from '../../core/ui/SaveButton'
@@ -17,7 +18,8 @@ interface GameDataResponse {
   }
 }
 
-export default function T1merGameConfig({ gameId, gameName: _gameName, settingsLoaded, onChange, onDraftChange, registerSave }: GameConfigProps) {
+export default function T1merGameConfig({ gameId, gameName: _gameName, settingsLoaded, configRevision, access, onChange, onDraftChange, registerSave }: GameConfigProps) {
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId, configRevision, registerSave ? access : undefined)
   const { t } = useOperatorLanguage()
   const [emailRequired, setEmailRequired] = useState(true)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle')
@@ -33,8 +35,9 @@ export default function T1merGameConfig({ gameId, gameName: _gameName, settingsL
     setLoadError('')
     ;(async () => {
       try {
-        const data = await api.get<GameDataResponse>(`/v1/game?gameId=${encodeURIComponent(gameId)}`)
+        const data = await api.get<GameDataResponse & { configRevision: number }>(`/v2/events/${encodeURIComponent(gameId)}`)
         if (cancelled) return
+        loadRevision(data)
         if (!data.ok || !data.game) throw new Error('No se pudo cargar la configuración.')
         const pf = data.game?.participantFields
         if (pf?.email?.required != null) setEmailRequired(Boolean(pf.email.required))
@@ -46,18 +49,20 @@ export default function T1merGameConfig({ gameId, gameName: _gameName, settingsL
     return () => {
       cancelled = true
     }
-  }, [gameId, settingsLoaded])
+  }, [gameId, settingsLoaded, loadRevision])
 
   const validate = () => (loaded ? null : loadError || t('La configuración del juego aún se está cargando.', 'The game configuration is still loading.'))
 
   const persist = async () => {
     const invalid = validate()
     if (invalid) throw new Error(invalid)
-    if (registerSave) return
+    if (registerSave) {
+      if (access) await saveConfiguration({})
+      return
+    }
     const settings = { emailRequired }
     if (gameId) {
-      await api.put('/v1/game', {
-        gameId,
+      await saveConfiguration({
         participantFields: {
           email: { required: emailRequired },
         },

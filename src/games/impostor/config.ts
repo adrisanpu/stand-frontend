@@ -16,7 +16,7 @@ export const impostorDefinition: GameDefinition = {
     textMain: '#F4EFE6',
     textSub: '#B7AEA0',
   },
-  assets: {},
+  assets: { logo: '/images/impostor-logo.png' },
   showRanking: false,
   GameConfigComponent: ImpostorGameConfig,
 }

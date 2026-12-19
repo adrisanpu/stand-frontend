@@ -13,10 +13,10 @@ describe('Kivly registration reviews', () => {
     }
     vi.mocked(api.get).mockResolvedValue({ ok: true, requests: [request] })
     expect(await kivlyApi.listRegistrationReviews('GAME 1')).toEqual([request])
-    expect(api.get).toHaveBeenCalledWith('/v1/game/kivly/registrations?gameId=GAME%201')
+    expect(api.get).toHaveBeenCalledWith('/v2/events/GAME%201/kivly/registrations')
     vi.mocked(api.post).mockResolvedValue({ ok: true })
     await kivlyApi.approveRegistration('GAME 1', 'review-1')
-    expect(api.post).toHaveBeenCalledWith('/v1/game/kivly/registrations?gameId=GAME%201', { requestId: 'review-1' })
+    expect(api.post).toHaveBeenCalledWith('/v2/events/GAME%201/kivly/registrations', { requestId: 'review-1' })
   })
 
   it('rejects malformed lists and unconfirmed approvals', async () => {
@@ -31,10 +31,10 @@ describe('Kivly account location', () => {
   it('connects and saves club details through the account contract', async () => {
     vi.mocked(api.put).mockResolvedValue({ ok: true })
     expect(await kivlyApi.connectAccount('client-id', 'client-secret')).toBe(false)
-    expect(api.put).toHaveBeenCalledWith('/v1/kivly', { clientId: 'client-id', clientSecret: 'client-secret' })
+    expect(api.put).toHaveBeenCalledWith('/v2/kivly', { clientId: 'client-id', clientSecret: 'client-secret' })
     const clubSettings = { clubName: 'Club', privacyUrl: 'https://club.test/privacy', termsUrl: 'https://club.test/terms' }
     await kivlyApi.saveClubSettings(clubSettings)
-    expect(api.put).toHaveBeenLastCalledWith('/v1/kivly', { clubSettings })
+    expect(api.put).toHaveBeenLastCalledWith('/v2/kivly', { clubSettings })
   })
 
   describe('Kivly STACK rewards', () => {
@@ -42,7 +42,7 @@ describe('Kivly account location', () => {
       vi.mocked(api.get)
         .mockResolvedValueOnce({ ok: true, rewards: [{ id: 'reward-1', name: 'Coffee' }] })
       expect(await kivlyApi.listRewards('GAME 1')).toEqual([{ id: 'reward-1', name: 'Coffee' }])
-      expect(api.get).toHaveBeenCalledWith('/v1/game/kivly/rewards?gameId=GAME%201')
+      expect(api.get).toHaveBeenCalledWith('/v2/events/GAME%201/kivly/rewards')
     })
 
     it('rejects malformed rewards', async () => {
@@ -57,7 +57,7 @@ describe('Kivly account location', () => {
       }
       vi.mocked(api.post).mockResolvedValueOnce({ ok: true, reward: { id: 'reward-1', name: 'Coffee' } })
       await expect(kivlyApi.createReward('GAME1', draft)).resolves.toEqual({ id: 'reward-1', name: 'Coffee' })
-      expect(api.post).toHaveBeenCalledWith('/v1/game/kivly/rewards', { gameId: 'GAME1', ...draft })
+      expect(api.post).toHaveBeenCalledWith('/v2/events/GAME1/kivly/rewards', { gameId: 'GAME1', ...draft })
     })
 
     it('loads a reward detail and updates it through the authenticated catalog endpoint', async () => {
@@ -70,7 +70,7 @@ describe('Kivly account location', () => {
       vi.mocked(api.get).mockResolvedValueOnce({ ok: true, reward })
       await expect(kivlyApi.getReward('GAME 1', 'reward-1')).resolves.toEqual(reward)
       expect(api.get).toHaveBeenCalledWith(
-        '/v1/game/kivly/rewards?gameId=GAME%201&rewardId=reward-1',
+        '/v2/events/GAME%201/kivly/rewards?rewardId=reward-1',
       )
 
       const update = {
@@ -81,7 +81,7 @@ describe('Kivly account location', () => {
       })
       await expect(kivlyApi.updateReward('GAME 1', 'reward-1', update))
         .resolves.toEqual({ id: 'reward-1', name: 'Tea' })
-      expect(api.put).toHaveBeenCalledWith('/v1/game/kivly/rewards', {
+      expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/kivly/rewards', {
         gameId: 'GAME 1', rewardId: 'reward-1', ...update,
       })
     })
@@ -109,7 +109,7 @@ describe('Kivly account location', () => {
   it('disconnects and exposes credential cleanup warnings', async () => {
     vi.mocked(api.delete).mockResolvedValue({ ok: true, warning: 'KivlySecretCleanupRequired' })
     expect(await kivlyApi.disconnectAccount()).toBe(true)
-    expect(api.delete).toHaveBeenCalledWith('/v1/kivly')
+    expect(api.delete).toHaveBeenCalledWith('/v2/kivly')
   })
 
   it('does not accept unconfirmed connection or club changes', async () => {

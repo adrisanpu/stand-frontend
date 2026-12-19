@@ -34,6 +34,7 @@ export type GameConfigProps = {
   settings: any
   /** The admin host already fetched this instance's settings from the server. */
   settingsLoaded?: boolean
+  configRevision?: number
   readOnly?: boolean
   onBusyChange?: (busy: boolean) => void
   onDirtyChange?: (dirty: boolean) => void

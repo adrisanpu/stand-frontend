@@ -6,6 +6,15 @@ import T1merParticipantResult from './ParticipantResult'
 afterEach(() => { cleanup(); sessionStorage.clear() })
 
 describe('T1MER shared result presentation', () => {
+  it('does not infer a missing position from someone else with the same name', () => {
+    savePlayerSession('GAME1', 'token', { playerId: 1, displayName: 'Rosa', validated: true })
+    render(<T1merParticipantResult gameId="GAME1" time={10.125} rank={null} provisional ranking={[
+      { playerId: 2, username: 'Rosa', rank: 1, timer: 10, score: 0 },
+    ]} />)
+    expect(screen.queryByRole('row', { current: true })).not.toBeInTheDocument()
+    expect(screen.queryByText('#1')).not.toBeInTheDocument()
+  })
+
   it('advertises the ranking prize without claiming that an unranked player has won', () => {
     render(<T1merParticipantResult gameId="GAME1" time={10.125} rank={null} prizeCatalog={{
       ranking: { name: 'Auriculares', limit: 10, topX: 3, modelId: 'camiseta' },

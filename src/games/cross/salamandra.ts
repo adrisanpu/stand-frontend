@@ -55,6 +55,8 @@ export function salaBuilding() {
   const hall = new THREE.Group()
   const box = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, glow = 0) =>
     place(hall, new THREE.BoxGeometry(w, h, d), color, x, y, z, glow)
+  const pavement = box(5.9, 0.02, 5.3, 0x8189b7, 0, 0, -2.5)
+  pavement.name = 'sala_pavement'
   box(5.6, 2.04, 5, 0x69393c, 0, 1.02, -2.5, 0.35)
   box(5.6, 2.42, 5, 0xffac19, 0, 3.25, -2.5, 0.56)
   box(5.72, 0.12, 5.1, 0xc56c10, 0, 4.5, -2.5)

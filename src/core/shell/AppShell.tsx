@@ -35,7 +35,7 @@ type Metadata = {
   formConfig?: GameFormConfig
   formLogoUrl?: string | null
   prizeCatalog?: PrizeCatalog
-  stackPrizeRules?: StackPrizePromotion[]
+  rewardRules?: StackPrizePromotion[]
   homeCanvas: HomeCanvasConfig
   homeBackgroundUrls: HomeBackgroundUrls
 }
@@ -105,7 +105,7 @@ function AppContent({ initialGame, onReturnToAdmin }: AppShellProps) {
     if (!gameId) return
     const requested = source.current
     try {
-      const data = await api.get<Metadata>(`/v1/game?gameId=${encodeURIComponent(gameId)}`)
+      const data = await api.get<Metadata>(`/v2/events/${encodeURIComponent(gameId)}`)
       if (requested !== source.current) return
       if (!data.ok || !data.game || !validateHomeCanvas(data.homeCanvas) || !data.homeBackgroundUrls) {
         throw new Error(t('No se pudo cargar el lienzo de la partida. Actualiza el backend y reintenta.', 'Could not load the event canvas. Update the backend and retry.'))
@@ -142,7 +142,7 @@ function AppContent({ initialGame, onReturnToAdmin }: AppShellProps) {
 
   const catalog = current?.prizeCatalog
   const isBasket = gameDefinition?.id === 'BASKET'
-  const rules = ['STACK', 'BASKET', 'DRIVE', 'CROSS'].includes(gameDefinition?.id ?? '') ? current?.stackPrizeRules : undefined
+  const rules = ['STACK', 'BASKET', 'DRIVE', 'CROSS'].includes(gameDefinition?.id ?? '') ? current?.rewardRules : undefined
   const showRaffle = features.raffles && current?.game?.showRaffleOnHome !== false
   const showRanking = !!gameDefinition?.showRanking
   const label = (key: string) => typeof gameSettings?.[key] === 'string' ? gameSettings[key] as string : undefined

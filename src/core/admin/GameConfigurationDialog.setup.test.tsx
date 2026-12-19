@@ -8,7 +8,7 @@ import { OperatorLanguageProvider } from '../shell/operatorLanguage'
 import GameConfigurationDialog from './GameConfigurationDialog'
 import { adminIconPaths } from './AdminIcon'
 
-vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+vi.mock('../../api/api', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 const user = vi.hoisted(() => ({ plan: 'event' }))
 const panelState = vi.hoisted(() => ({ initiallyReady: true }))
 vi.mock('../../auth/useCurrentUser', () => ({ useCurrentUser: () => user }))
@@ -61,7 +61,7 @@ beforeEach(() => {
   progress = { version: 2, revision: 'r1', confirmedSections: [], completed: false }
   vi.mocked(api.get).mockImplementation(async () => ({
     ok: true, game: { gameId: 'NEW', gameName: 'Event', gameType: 'T1MER', isActive: true,
-      lifecycleState: 'active', ...(progress ? { setupReview: progress } : {}) }, configuration: {}, rewardConditionsRevision: 'prizes-1',
+      lifecycleState: 'active', ...(progress ? { setupReview: progress } : {}) }, configuration: {}, configRevision: 1, rewardConditionsRevision: 'prizes-1',
   }))
   vi.mocked(api.put).mockImplementation(async (_path, raw) => {
     if (failWrite) throw new Error('SetupReviewChanged')
@@ -201,10 +201,9 @@ it('asks for confirmation before pausing, archiving and deleting the event', asy
   const { close } = mount()
   await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
   vi.mocked(api.put).mockClear()
-  vi.mocked(api.put).mockResolvedValueOnce({ game: { gameId: 'NEW', isActive: false, lifecycleState: 'closing' } })
-  vi.mocked(api.delete)
-    .mockResolvedValueOnce({ gameId: 'NEW', message: 'Game archived successfully' })
-    .mockResolvedValueOnce({ gameId: 'NEW', message: 'Game permanently deleted successfully' })
+  vi.mocked(api.post).mockResolvedValueOnce({ game: { gameId: 'NEW', isActive: false, lifecycleState: 'inactive' } })
+  vi.mocked(api.post).mockResolvedValueOnce({ gameId: 'NEW', message: 'Game archived successfully' })
+  vi.mocked(api.delete).mockResolvedValueOnce({ gameId: 'NEW', message: 'Game permanently deleted successfully' })
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
   const warning = screen.getByRole('alertdialog', { name: '¿Eliminar Event?' })
   expect(warning).toHaveAttribute('aria-modal', 'true')
@@ -216,9 +215,23 @@ it('asks for confirmation before pausing, archiving and deleting the event', asy
   fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }))
   expect(await screen.findByText('/admin/games')).toBeInTheDocument()
   expect(close).toHaveBeenCalled()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'NEW', isActive: false })
-  expect(api.delete).toHaveBeenNthCalledWith(1, '/v1/game', { gameId: 'NEW' })
-  expect(api.delete).toHaveBeenNthCalledWith(2, '/v1/game', { gameId: 'NEW', permanent: true, confirmation: 'Event' })
+  expect(api.post).toHaveBeenCalledWith('/v2/events/NEW/close', { gameId: 'NEW' })
+  expect(api.post).toHaveBeenNthCalledWith(2, '/v2/events/NEW/archive', { gameId: 'NEW' })
+  expect(api.delete).toHaveBeenNthCalledWith(1, '/v2/events/NEW', { permanent: true, confirmation: 'Event' })
+})
+
+it('does not archive or delete when closure is only accepted', async () => {
+  const { close } = mount()
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
+  vi.mocked(api.post).mockResolvedValueOnce({
+    status: 'pending', operationId: 'job', game: { gameId: 'NEW', isActive: false, lifecycleState: 'closing' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se confirmó el borrado')
+  expect(api.post).toHaveBeenCalledTimes(1)
+  expect(api.delete).not.toHaveBeenCalled()
+  expect(close).not.toHaveBeenCalled()
 })
 
 it('cancels deletion without changing the event', async () => {
@@ -249,9 +262,9 @@ it('opens deletion confirmation from the backdrop and cancels with Escape', asyn
 it('reports an uncertain deletion without pretending the event was deleted', async () => {
   const { close } = mount()
   await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
-  vi.mocked(api.put).mockResolvedValueOnce({ game: { gameId: 'NEW', isActive: false, lifecycleState: 'closing' } })
-  vi.mocked(api.delete).mockResolvedValueOnce({ gameId: 'NEW', message: 'Game archived successfully' })
-    .mockRejectedValueOnce(new Error('Pending delivery'))
+  vi.mocked(api.post).mockResolvedValueOnce({ game: { gameId: 'NEW', isActive: false, lifecycleState: 'inactive' } })
+  vi.mocked(api.post).mockResolvedValueOnce({ gameId: 'NEW', message: 'Game archived successfully' })
+  vi.mocked(api.delete).mockRejectedValueOnce(new Error('Pending delivery'))
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
   fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('No se confirmó el borrado')

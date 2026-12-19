@@ -53,6 +53,27 @@ const catalog: PrizeCatalog = {
   raffle: { name: 'Sorteo secreto', limit: 1, modelId: 'chupito', imageUrl: '/prizes/raffle.png' },
 }
 
+it('places the configured logo before progress, email and continue without duplicating it', () => {
+  const { container } = render(<JoinForm preview gameId="ABC123" gameMeta={{
+    ...meta,
+    formLogoUrl: '/form-logo.png',
+    formConfig: {
+      registrationTitle: '', registrationDescription: '', quizTitle: '', quizDescription: '',
+      logoKey: 'logo', bannerKey: null, appearance: null, quizMoment: 'disabled',
+    },
+  }} onJoined={vi.fn()} />)
+  const form = container.querySelector('form')!
+  const logo = form.querySelector('img')!
+  const progress = form.querySelector('.overlay-game-host__step-progress')!
+  const email = screen.getByLabelText('Email *')
+  const button = screen.getByRole('button', { name: 'Continuar' })
+  expect(form.querySelectorAll('img')).toHaveLength(1)
+  expect(logo).toHaveAttribute('src', '/form-logo.png')
+  for (const [before, after] of [[logo, progress], [progress, email], [email, button]]) {
+    expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  }
+})
+
 it('collects only enabled optional fields after the email step and binds them to verification', async () => {
   render(<JoinForm gameId="ABC123" gameMeta={{ ...meta, participantFields: {
     phone: { enabled: true, required: true }, address: { enabled: true }, company: { enabled: true }, sex: { enabled: true }, jobTitle: { enabled: true }, birthDate: { enabled: true },
@@ -436,12 +457,13 @@ describe('participant prize promotion', () => {
       <JoinForm gameId="ABC123" gameMeta={{ ...meta, prizeCatalog: catalog }} onJoined={vi.fn()} />
     </>)
     expect(screen.getByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/prizes/previews/camiseta.png')
-    expect(screen.getByRole('img', { name: 'Auriculares' })).toHaveAttribute('src', '/prizes/previews/entrada.png')
+    expect(screen.queryByRole('img', { name: 'Auriculares' })).not.toBeInTheDocument()
     expect(screen.queryByText('Sorteo secreto')).not.toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'Sorteo secreto' })).not.toBeInTheDocument()
     const heading = screen.getByLabelText('Premios en juego')
     expect(heading.compareDocumentPosition(screen.getByLabelText('Email *')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getAllByTestId('prize-spotlight-card')).toHaveLength(2)
+    expect(screen.getAllByRole('article')).toHaveLength(1)
     expect(screen.queryByText('0/20')).not.toBeInTheDocument()
   })
 
@@ -474,8 +496,7 @@ describe('participant prize promotion', () => {
     expect(screen.getByLabelText('Prizes to play for')).toBeInTheDocument()
     expect(screen.getByText('Pair prize')).toBeInTheDocument()
     expect(screen.getByText('Mochila')).toBeInTheDocument()
-    expect(screen.getByText('Leaderboard prize · Top 3')).toBeInTheDocument()
-    expect(screen.getByText('Auriculares')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Auriculares' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Email *')).toHaveValue('player@example.com')
   })
 })

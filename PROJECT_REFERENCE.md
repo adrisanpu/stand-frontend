@@ -87,8 +87,11 @@ Normal sign-in and the authenticated root now open `/admin/games`.
 The protected administration has **Juegos / Games** and **Integraciones /
 Integrations**, with desktop navigation and a compact mobile menu.
 
-Games lists the authenticated owner's events from `GET /v1/game` in a table
+Games lists the authenticated owner's events from `GET /v2/events` in a table
 showing name, status, creation date and player count beneath the game showcase.
+It follows `nextCursor` until exhausted, preserving filters across pages, then
+orders all `items` by creation date. Pages default to 50 (limit 1–100); a
+live traversal is not a snapshot.
 The search at the left above the table matches event names only, ignoring
 case and accents, without additional API calls. Archived events and creation
 buttons sit at the upper right. Name, Status, Created and Players headers
@@ -128,10 +131,14 @@ prizes, deliveries, emails or reconciliation remain pending. External Kivly
 customers and rewards are untouched. An interrupted deletion cannot be restored:
 reload and repeat the confirmed deletion to finish cleanup. The backend retains
 only the deleted join-code tombstone to prevent old links from being reused.
-Unconfirmed writes require reloading before retry. Deploy the matching shared
-layer, lifecycle/prize worker and game/public/score/validate/raffle backend
-changes together before publishing this frontend. This is not a frontend-only
-toggle change; old backend activity responses are rejected.
+Unconfirmed writes require reloading before retry. Publish the matching v2
+backend and frontend together. Under `/v2/events/{id}`, `POST /close` can
+return 202: follow `/operations/{operationId}` until completed or failed.
+Acceptance alone does not confirm awards or allow automatic deletion. Each
+`POST /raffle` uses its own `Idempotency-Key`, retained on a network retry.
+`PATCH /configuration` sends `If-Match` from the draft's original numeric
+`configRevision`, advanced only on a confirmed save. Home, form, review,
+reward conditions, prize catalog and delivery have separate PUT resources.
 The catalog overlay omits the branding header while retaining game icons.
 Save actions share one button style across account, appearance, integrations,
 prize catalogs and game configuration. Reward-condition actions use icon-only
@@ -155,7 +162,7 @@ always visible on touch devices. **Configurar cuenta / Account settings** opens
 `/admin/account` to save a name and upload or remove a JPG, PNG or WebP photo
 up to 5 MB. Email is read-only. Profile changes persist on the account and
 update the sidebar after saving; they do not change game logos or participant
-photos. Deploy the matching `PUT /v1/user/me` and `profile-photo` upload support
+photos. Deploy the matching `PUT /v2/user/me` and `profile-photo` upload support
 before publishing this frontend.
 The account form sits directly below the page title and subtitle, without an
 outer card. It also shows the same plan, validity countdown, creation/update
@@ -247,7 +254,7 @@ variables are embedded in browser assets: never put credentials or secrets in
 
 In the authenticated event settings, open **Jugadores → Revisar identidades Kivly** to load pending identity reviews. Compare the participant and club profile with the participant before selecting **Revisar identidad → Confirmar identidad y vincular**. Loading or opening a review never changes an identity. Registration validation cannot be bypassed.
 
-The client uses authenticated `GET /v1/game/kivly/registrations?gameId=...` (`{requests:[{requestId,username,email,phone,customer:{name,email,phone},state:"review_required"}]}`) and `POST` to the same URL with only `{requestId}`; approval requires `{ok:true}`. The backend owns identity resolution and authorization. Pending registrations preserve the verified code and respect the server's `retryAfter` delay before allowing verification retries.
+The client uses authenticated `GET /v2/events/{id}/kivly/registrations` (`{requests:[{requestId,username,email,phone,customer:{name,email,phone},state:"review_required"}]}`) and `POST` to the same URL with only `{requestId}`; approval requires `{ok:true}`. The backend owns identity resolution and authorization. Pending registrations preserve the verified code and respect the server's `retryAfter` delay before allowing verification retries.
 
 STACK reentry never creates another attempt for an assignment already marked started, finished, or excluded. It can recover a locally stored final submission only for the same player and attempt ID; without recoverable evidence it displays that the attempt cannot be restarted.
 
@@ -350,7 +357,7 @@ Configure the Home in event settings → Home: drag/resize non-overlapping compo
 
 Backend APIs used by games (e.g. validate, score, stats) are implemented in [stand-backend](https://github.com/adrisanpu/stand-backend). RULETA replaces RULET4 and requires the coordinated backend and data cutover described in the backend README.
 
-Logo, profile photo and home background uploads request a signed form from `POST /v1/user/media?action=upload-url`, submit its fields and file with multipart `POST`, and only register or select media after a successful upload. Deploy the matching backend and frontend together.
+Logo, profile photo and home background uploads request a signed form from `POST /v2/user/media?action=upload-url`, submit its fields and file with multipart `POST`, and only register or select media after a successful upload. Deploy the matching backend and frontend together.
 
 ### Game mode and participant access
 
@@ -372,7 +379,7 @@ The shared prize catalog is stored on the authenticated organizer account using 
 list: each STAND row has name/image editing, removal, balance management and
 movements alongside its counters. Kivly rows keep their external identity and
 inventory actions without exposing STAND catalog editing. No duplicate catalog
-list or separate inventory heading is rendered. `GET /v1/prizes/inventory` reports STAND/Kivly
+list or separate inventory heading is rendered. `GET /v2/prizes/inventory` reports STAND/Kivly
 origin, initialized physical availability (including a genuine zero), total
 assigned (`assigned + historicalAssigned`), explicit `canjeados`, historical
 breakdown, and active event names with their optional caps. Uninitialized stock
@@ -432,6 +439,13 @@ flows and game stages. Registered overlay flows use a neutral presentation for
 shared registration, questionnaires and results rather than event color pickers.
 Semantic errors and game-specific visuals retain their own styling.
 
+Participant API requests use `/v2/public/events/{id}`. Recover a session with
+`GET /me` under that event, or `GET /v2/public/me` without an event ID. Send
+the session token only via `Authorization: Bearer …`, never in JSON, query
+parameters, presigned uploads or game scenes. Wallet and redemption use
+separate prize capabilities. Live rankings may be provisional; a missing rank
+does not mean the attempt failed or a prize was awarded.
+
 Participant `/play` panels have an **ES / EN** selector overlaid inside the upper-right corner (Spanish initially), with an accessible label but no visible language label. It translates interface text, instructions, local validation messages and accessibility labels immediately, without resetting forms, gameplay, or the participant session. Character/player names, event names and unrecognized server error messages remain unchanged. The registration privacy link opens the existing policy in the selected language. Selection lasts while the participant page remains mounted; other operator screens are unaffected.
 
 RULETA configuration is stored in `type.RULETA`. Spins use server-selected,
@@ -440,7 +454,7 @@ See the backend README for prize reservations and the RULET4 migration.
 
 The participant registration form shows the selected client logo centered at the top, falling back to the game's logo when none is configured, instead of displaying the event name. In the game's **Registro** tab, choose **ES** or **EN** as the default language for `/play`. Spanish is used when no default is saved, and participants can still change their language from the selector in `/play`.
 
-Web registration always requires email verification, including legacy games with email disabled. **Enviar código / Send code** sends registration fields, consent and participant language (`es`/`en`) to `POST /v1/public/email/request`. The pending step retains the details and consent in memory, shows the masked email, and accepts a six-digit code including leading zeros, paste and one-time-code autofill. Codes expire after 10 minutes with at most 5 attempts; the server remains authoritative. Resend uses the captured registration details and current consent, waits for the server's `resendAvailableAt` (normally 60 seconds), and respects rate-limit retry delays. **Cambiar datos / Change details** discards the local challenge before editing.
+Web registration always requires email verification, including legacy games with email disabled. **Enviar código / Send code** sends registration fields, consent and participant language (`es`/`en`) to `POST /v2/public/events/{id}/email/request`. The pending step retains the details and consent in memory, shows the masked email, and accepts a six-digit code including leading zeros, paste and one-time-code autofill. Codes expire after 10 minutes with at most 5 attempts; the server remains authoritative. Resend uses the captured registration details and current consent, waits for the server's `resendAvailableAt` (normally 60 seconds), and respects rate-limit retry delays. **Cambiar datos / Change details** discards the local challenge before editing.
 
 Registration starts with email, then asks for missing full name, enabled profile
 fields and consent, followed by verification. Required fields depend on the
@@ -451,7 +465,7 @@ be unique, and verified recovery never renames an existing player. Missing
 optional fields alone do not force a complete returning participant through
 details again.
 
-Final email registration sends only `{ gameId, challengeId, code }` to `/v1/public/join`; no player session is saved or gameplay opened before that succeeds. Challenges and raw verification codes are never stored in browser storage. Expired, exhausted, replaced or used challenges require a new code or editing details; verification and delivery errors are translated into Spanish/English. Deploy the compatible backend before publishing this frontend; local tests do not certify actual email delivery.
+Final email registration sends only `{ gameId, challengeId, code }` to `/v2/public/events/{id}/sessions`; no player session is saved or gameplay opened before that succeeds. Challenges and raw verification codes are never stored in browser storage. Expired, exhausted, replaced or used challenges require a new code or editing details; verification and delivery errors are translated into Spanish/English. Deploy the compatible backend before publishing this frontend; local tests do not certify actual email delivery.
 
 ### Kivly: connection and player registration
 
@@ -511,9 +525,9 @@ Create a STACK event in the existing operator catalog, configure it through the 
 
 All games use the existing `/home` game view as their single event screen. There is no separate public display screen; legacy `/display/:gameId` links redirect to `/home`, using the existing operator login and selected-event flow. Participants keep their separate `/play/:gameId` links. STACK uses the supplied `public/images/stack-logo.png` logo in the catalog, event layout and the horizontally centered mobile identity header.
 
-Deploy the matching Phase 3 backend before playing. Public getGame advertises `stackStartSnapshot: true` and `stackFinishSupported: true`; if either is absent, the start button stays disabled rather than consuming an attempt against an older backend. The existing public score endpoint accepts `{ action: "start", attemptId, gameId, playerToken }`, returns `startedAt` and its authoritative `configSnapshot`, and consumes the attempt atomically. Only a confirmed response starts gameplay with those rules. A network retry retains the same identifier; conflicting/rejected starts are shown explicitly. Refreshing retrieves server state rather than granting or resuming a match. There is no practice/restart button after consumption.
+Deploy the matching Phase 3 backend before playing. Public getGame advertises `stackStartSnapshot: true` and `stackFinishSupported: true`; if either is absent, the start button stays disabled rather than consuming an attempt against an older backend. `POST /v2/public/events/{id}/me/attempts` accepts `{ action: "start", attemptId, gameId }`, returns `startedAt` and its authoritative `configSnapshot`, and consumes the attempt atomically. Only a confirmed response starts gameplay with those rules. A network retry retains the same identifier; conflicting/rejected starts are shown explicitly. Refreshing retrieves server state rather than granting or resuming a match. There is no practice/restart button after consumption.
 
-Game Over reuses the shared result presentation extracted from T1MER and sends `{ action: "finish", attemptId, gameId, playerToken, placements }` to the same endpoint. Each placement contains its axis, signed pre-snap offset and Perfect flag, including the final miss. The browser does not submit a claimed score: the server recomputes it using the attempt's original configuration, checks replay and timing coherence, and finalizes the result atomically. This is basic validation, not proof that a client-provided replay came from genuine human play.
+Game Over reuses the shared result presentation extracted from T1MER and sends `{ action: "finish", attemptId, gameId, placements }` to `POST /v2/public/events/{id}/me/attempts/{attemptId}/finish`. Each placement contains its axis, signed pre-snap offset and Perfect flag, including the final miss. The browser does not submit a claimed score: the server recomputes it using the attempt's original configuration, checks replay and timing coherence, and finalizes the result atomically. This is basic validation, not proof that a client-provided replay came from genuine human play.
 
 The result remains visibly pending until the server confirms a saved score and rank. Network failures expose a retry button that resends identical evidence, never starts another attempt, and cannot overwrite a different finalized result. Only final evidence is retained in per-game sessionStorage while awaiting confirmation; this is not a gameplay checkpoint. After a refresh in the same tab, server state is fetched first: a finished score is displayed directly, or matching pending evidence can be resubmitted without resuming gameplay. If the tab/session data is lost before confirmation, an abandoned attempt is not restored. Storage failures are shown explicitly. The existing `/home` ranking polls saved results, ordered by blocks descending with deterministic tie-breaking.
 
@@ -565,7 +579,7 @@ physical-device feedback.
 
 ## Authentication
 
-- **Flow:** In-app login UI (`/login`) → Cognito `USER_PASSWORD_AUTH` → tokens in `sessionStorage` → bootstrap `POST /v1/user` → `/admin/games`.
+- **Flow:** In-app login UI (`/login`) → Cognito `USER_PASSWORD_AUTH` → tokens in `sessionStorage` → bootstrap `POST /v2/user` → `/admin/games`.
 - **Plans:** FREE, EVENT_24H, ENTERPRISE (feature gating in the app).
 - **API:** Requests use `Authorization: Bearer <id_token>`; see `src/api/api.ts`.
 

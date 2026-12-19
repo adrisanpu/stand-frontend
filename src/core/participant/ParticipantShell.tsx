@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { ThemeProvider, resolveParticipantPalette } from '../theme'
 import { getGameById } from '../../games'
 import { normalizeGameType } from '../gameTypeMap'
-import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDistanceAssignment, type Empareja2Assignment, type LetrasAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DistanceAssignment, type ImpostorAssignment, type NativePrizeAward, type ParticipantInstagramState, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
+import { PublicApiError, publicApi, isStackAssignment, isBasketAssignment, isDistanceAssignment, type Empareja2Assignment, type LetrasAssignment, type PublicGameResponse, type PlayerAssignment, type T1merAssignment, type StackAssignment, type BasketAssignment, type DistanceAssignment, type ImpostorAssignment, type NativePrizeAward, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import type { StackPlayerPrizes } from '../../api/stackPrizes'
 import { getGameModule } from '../gameRuntime/registry'
 import OverlayGameHost, { OverlayPreplayCard, type OverlayMode } from '../gameRuntime/OverlayGameHost'
@@ -15,7 +15,6 @@ import { GAME_ACCESS_CAPABILITIES, resolveGameAccess } from '../settings/gameAcc
 import JoinForm from './JoinForm'
 import ParticipantQuiz from './ParticipantQuiz'
 import ParticipantPrizePromo from './ParticipantPrizePromo'
-import ParticipantInstagramFollow from './ParticipantInstagramFollow'
 import AssignmentView from './AssignmentView'
 import ValidateView from './ValidateView'
 import ResultView from './ResultView'
@@ -118,7 +117,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     blocked?: boolean
   } | null>(null)
   const [stackPlayerPrizes, setStackPlayerPrizes] = useState<StackPlayerPrizes | null>(null)
-  const [participantInstagram, setParticipantInstagram] = useState<ParticipantInstagramState | null>(null)
   const [basketAssignment, setBasketAssignment] = useState<BasketAssignment | null>(null)
   const [basketResult, setBasketResult] = useState<BasketStageResult | null>(null)
   const [driveAssignment, setDriveAssignment] = useState<DistanceAssignment | null>(null)
@@ -173,12 +171,12 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const isDistanceGame = gameType === 'DRIVE' || gameType === 'CROSS'
   const sharedPrizeGame = isDistanceGame || gameType === 'STACK' || gameType === 'BASKET'
   const game = getGameById(gameType)
-  const logo = gameType === 'IMPOSTOR'
-    ? undefined
-    : currentGameMeta ? currentGameMeta.formLogoUrl || currentGameMeta.clientLogoUrl || game?.assets?.logo : undefined
   const isMobile = gameMeta && WEB_PLAY_TYPES.has(gameType)
     ? resolveGameAccess(gameType, gameMeta).playMode === 'mobile' : false
   const overlayModule = isMobile ? getGameModule(gameType) : undefined
+  const logo = currentGameMeta
+    ? currentGameMeta.formLogoUrl || (overlayModule ? null : currentGameMeta.clientLogoUrl) || game?.assets?.logo
+    : undefined
   const prefersReducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
     : false
@@ -262,7 +260,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       setStep('result')
       void publicApi.getGame(gameId).then((meta) => {
         if (activeGameId.current === gameId && meta.ok && meta.gameId === gameId) {
-          setGameMeta((previous) => (previous?.gameId === gameId ? { ...previous, ranking: meta.ranking } : previous))
+          setGameMeta((previous) => (previous?.gameId === gameId ? { ...previous, ranking: meta.ranking, provisional: meta.provisional } : previous))
         }
       }).catch(() => {})
       return
@@ -280,7 +278,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     textMain: resolvedPalette.variables['--color-text-main'] ?? '#EAEAF2',
     textSub: resolvedPalette.variables['--color-text-sub'] ?? '#9AA0A6',
     mode: resolvedPalette.dark ? 'dark' : 'light',
-    clientLogoUrl: gameType === 'IMPOSTOR' ? null : (logo ?? null),
+    clientLogoUrl: gameType === 'IMPOSTOR' ? null : (currentGameMeta?.formLogoUrl || currentGameMeta?.clientLogoUrl || game?.assets?.logo || null),
     gameName: gameType === 'IMPOSTOR'
       ? (currentGameMeta?.gameName || game?.name || gameType)
       : (game?.name ?? gameType),
@@ -300,11 +298,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
         setGameMeta((previous) => (previous?.gameId === gameId
           ? {
               ...previous,
-              ranking: meta.ranking,
+              ranking: meta.ranking, provisional: meta.provisional,
               prizeCatalog: meta.prizeCatalog,
-              stackPrizeRules: meta.stackPrizeRules,
-              stackPrizeState: meta.stackPrizeState,
-              stackAutoCloseAt: meta.stackAutoCloseAt,
+              rewardRules: meta.rewardRules,
+              rewardState: meta.rewardState,
+              autoCloseAt: meta.autoCloseAt,
             }
           : previous))
       }
@@ -315,7 +313,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       if (player.assignment && isStackAssignment(player.assignment)) {
         setStackAssignment(player.assignment)
       }
-      setStackPlayerPrizes(player.stackPrizes ?? null)
+      setStackPlayerPrizes(player.rewardSummary ?? null)
       setNativeAwards(player.nativePrizes ?? [])
       setPrizeUnavailable(player.prizeUnavailable ?? [])
       setPrizeEmailOnly(player.prizeNotification?.play === false)
@@ -333,11 +331,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
         setGameMeta((previous) => (previous?.gameId === gameId
           ? {
               ...previous,
-              ranking: meta.ranking,
+              ranking: meta.ranking, provisional: meta.provisional,
               prizeCatalog: meta.prizeCatalog,
-              stackPrizeRules: meta.stackPrizeRules,
-              stackPrizeState: meta.stackPrizeState,
-              stackAutoCloseAt: meta.stackAutoCloseAt,
+              rewardRules: meta.rewardRules,
+              rewardState: meta.rewardState,
+              autoCloseAt: meta.autoCloseAt,
             }
           : previous))
       }
@@ -372,11 +370,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
         setGameMeta((previous) => (previous?.gameId === gameId
           ? {
               ...previous,
-              ranking: meta.ranking,
+              ranking: meta.ranking, provisional: meta.provisional,
               prizeCatalog: meta.prizeCatalog,
-              stackPrizeRules: meta.stackPrizeRules,
-              stackPrizeState: meta.stackPrizeState,
-              stackAutoCloseAt: meta.stackAutoCloseAt,
+              rewardRules: meta.rewardRules,
+              rewardState: meta.rewardState,
+              autoCloseAt: meta.autoCloseAt,
             }
           : previous))
       }
@@ -387,7 +385,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       if (player.assignment && isDistanceAssignment(player.assignment)) {
         setDriveAssignment(player.assignment)
       }
-      setDriveStackPrizes(player.stackPrizes ?? null)
+      setDriveStackPrizes(player.rewardSummary ?? null)
       setNativeAwards(player.nativePrizes ?? [])
       setPrizeUnavailable(player.prizeUnavailable ?? [])
       setPrizeEmailOnly(player.prizeNotification?.play === false)
@@ -396,10 +394,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     }).catch(() => {})
   }, [gameId, playerToken, currentGameMeta])
 
-  const hasPrizeCatalog = currentGameMeta?.prizeCatalog !== undefined || currentGameMeta?.stackPrizeRules !== undefined
-  const stackClosesAt = currentGameMeta?.stackAutoCloseAt
-  const stackPrizeState = currentGameMeta?.stackPrizeState === 'closed' ? 'closed'
-    : currentGameMeta?.stackPrizeState === 'closing' || (stackClosesAt !== undefined
+  const hasPrizeCatalog = currentGameMeta?.prizeCatalog !== undefined || currentGameMeta?.rewardRules !== undefined
+  const stackClosesAt = currentGameMeta?.autoCloseAt
+  const rewardState = currentGameMeta?.rewardState === 'closed' ? 'closed'
+    : currentGameMeta?.rewardState === 'closing' || (stackClosesAt !== undefined
       && (expiredClose === stackClosesAt || Date.now() >= stackClosesAt * 1000)) ? 'closing' : 'open'
 
   const basketController = useBasketAttemptController({
@@ -410,8 +408,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     assignment: basketAssignment,
     startSupported: currentGameMeta?.basketStartSnapshot === true,
     finishSupported: currentGameMeta?.basketFinishSupported === true,
-    canStart: currentGameMeta?.isActive === true && stackPrizeState === 'open',
-    prizeState: stackPrizeState,
+    canStart: currentGameMeta?.isActive === true && rewardState === 'open',
+    prizeState: rewardState,
     recoveryLatencyMs,
     t,
     onFinished: handleBasketFinished,
@@ -421,7 +419,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     if (player.assignment && isDistanceAssignment(player.assignment)) {
       setDriveAssignment(player.assignment)
     }
-    setDriveStackPrizes(player.stackPrizes ?? null)
+    setDriveStackPrizes(player.rewardSummary ?? null)
     setNativeAwards(player.nativePrizes ?? [])
     setPrizeUnavailable(player.prizeUnavailable ?? [])
     setPrizeEmailOnly(player.prizeNotification?.play === false)
@@ -432,7 +430,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     if (player.assignment && isStackAssignment(player.assignment)) {
       setStackAssignment(player.assignment)
     }
-    setStackPlayerPrizes(player.stackPrizes ?? null)
+    setStackPlayerPrizes(player.rewardSummary ?? null)
     setNativeAwards(player.nativePrizes ?? [])
     setPrizeUnavailable(player.prizeUnavailable ?? [])
     setPrizeEmailOnly(player.prizeNotification?.play === false)
@@ -446,7 +444,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     fallbackConfig: currentGameMeta?.stackConfig,
     startSupported: currentGameMeta?.stackStartSnapshot === true,
     finishSupported: currentGameMeta?.stackFinishSupported === true,
-    gameActive: currentGameMeta?.isActive === true && stackPrizeState === 'open',
+    gameActive: currentGameMeta?.isActive === true && rewardState === 'open',
     t,
     onPlayerRecovered: handleStackPlayerRecovered,
     onFinishConfirmed: (response) => {
@@ -458,7 +456,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     gameId,
     playerToken: isDistanceGame ? playerToken : null,
     assignment: isDistanceGame ? driveAssignment : null,
-    gameActive: currentGameMeta?.isActive === true && stackPrizeState === 'open',
+    gameActive: currentGameMeta?.isActive === true && rewardState === 'open',
     t,
     onPlayerRecovered: handleDrivePlayerRecovered,
   })
@@ -771,8 +769,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       if (activeGameId.current !== gameId || version !== prizeRefreshVersion.current) return
       if (!meta.ok || meta.gameId !== gameId) throw new Error('Invalid game metadata')
       setGameMeta((previous) => previous?.gameId === gameId
-        ? { ...previous, prizeCatalog: meta.prizeCatalog, stackPrizeRules: meta.stackPrizeRules,
-          stackPrizeState: meta.stackPrizeState, stackAutoCloseAt: meta.stackAutoCloseAt,
+        ? { ...previous, prizeCatalog: meta.prizeCatalog, rewardRules: meta.rewardRules,
+          rewardState: meta.rewardState, autoCloseAt: meta.autoCloseAt,
           instagram: meta.instagram,
           ...(gameType === 'STACK' || isDistanceGame ? { isActive: meta.isActive, lifecycleState: meta.lifecycleState } : {}) }
         : previous)
@@ -789,7 +787,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   useEffect(() => {
     if (!hasPrizeCatalog) return
     const usesSharedPrizeRules = sharedPrizeGame
-    const refreshEvery = usesSharedPrizeRules ? (stackPrizeState === 'closing' ? 10000 : 30000) : 30 * 60 * 1000
+    const refreshEvery = usesSharedPrizeRules ? (rewardState === 'closing' ? 10000 : 30000) : 30 * 60 * 1000
     let lastRefresh = Date.now()
     const refresh = () => {
       lastRefresh = Date.now()
@@ -806,7 +804,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [gameId, sharedPrizeGame, hasPrizeCatalog, refreshPrizes, stackPrizeState])
+  }, [gameId, sharedPrizeGame, hasPrizeCatalog, refreshPrizes, rewardState])
 
   useEffect(() => {
     if (stackClosesAt === undefined) return
@@ -1023,7 +1021,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
         if (cancelled) return
         const sharedPrizeGame = ['STACK', 'BASKET', 'DRIVE', 'CROSS'].includes(normalizeGameType(meta.gameType))
         const closedStack = sharedPrizeGame
-          && (meta.stackPrizeState === 'closing' || meta.stackPrizeState === 'closed')
+          && (meta.rewardState === 'closing' || meta.rewardState === 'closed')
         if (!meta.ok || meta.gameId !== gameId || (!meta.isActive && !closedStack && !meta.lifecycleState)) {
           setStep('unsupported')
           return
@@ -1060,9 +1058,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
           if (!player.ok || player.gameId !== gameId || normalizeGameType(player.gameType) !== gt || !player.playerToken) {
             throw new Error('El enlace o la sesión de participante no es válido.')
           }
-          setDriveStackPrizes(player.stackPrizes ?? null)
-          setStackPlayerPrizes(player.stackPrizes ?? null)
-          setParticipantInstagram(player.instagram ?? null)
+          setDriveStackPrizes(player.rewardSummary ?? null)
+          setStackPlayerPrizes(player.rewardSummary ?? null)
           setNativeAwards(player.nativePrizes ?? [])
           setPrizeUnavailable(player.prizeUnavailable ?? [])
           setPrizeEmailOnly(player.prizeNotification?.play === false)
@@ -1106,6 +1103,14 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     }
   }, [gameId, loadVersion, applyAssignment, onDefaultLanguage])
 
+  if (step === 'loading' || (gameMeta !== null && !currentGameMeta && step !== 'load-error' && step !== 'unsupported')) {
+    return (
+      <div lang={language} className="flex min-h-[100dvh] items-center justify-center bg-[#090c0f] px-6 text-[#f8fafc]">
+        <p role="status" className="text-sm opacity-70">{t('Cargando...')}</p>
+      </div>
+    )
+  }
+
   return (
     <ThemeProvider game={game ?? null} appearance={currentGameMeta?.formConfig?.appearance ?? currentGameMeta?.appearance}>
       <ProfilePhotosContext.Provider value={profilePhotoEnabled(currentGameMeta?.participantFields)}>
@@ -1129,7 +1134,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   stackConfig: stackController.view.activeConfig ?? currentGameMeta.stackConfig ?? DEFAULT_STACK_CONFIG,
                   canStart:
                     currentGameMeta.isActive === true
-                    && stackPrizeState === 'open'
+                    && rewardState === 'open'
                     && currentGameMeta.stackStartSnapshot === true
                     && currentGameMeta.stackFinishSupported === true
                     && stackController.view.phase === 'ready',
@@ -1149,7 +1154,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       ? t('Validando y guardando resultado...')
                       : stackController.view.errorMessage
                       ? t(stackController.view.errorMessage)
-                      : stackPrizeState !== 'open'
+                      : rewardState !== 'open'
                       ? t('El juego se está cerrando o ya ha cerrado. No se admiten nuevos intentos.')
                       : (currentGameMeta.stackStartSnapshot !== true || currentGameMeta.stackFinishSupported !== true)
                       ? t('El backend necesita la actualización de Fase 3 antes de empezar. Tu intento no se ha consumido.')
@@ -1181,13 +1186,14 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   ...(isCrossConfig(crossConfig) ? crossConfig : DEFAULT_CROSS_CONFIG),
                   language,
                   onDistanceProgress: distanceController.recordDistanceProgress,
-                  canStart: isCrossConfig(crossConfig) && currentGameMeta.isActive === true
-                    && stackPrizeState === 'open' && distanceController.view.phase === 'ready',
+                  autoStart: true,
+                  canStart: !driveAssignment?.attempt && isCrossConfig(crossConfig) && currentGameMeta.isActive === true
+                    && rewardState === 'open' && distanceController.view.phase === 'ready',
                   statusMessage: !isCrossConfig(crossConfig)
                     ? t('No se ha recibido una configuración válida de CROSS.')
                     : distanceController.view.phase === 'starting' ? t('Iniciando intento...')
                     : distanceController.view.phase === 'submitting' ? t('Guardando distancia...')
-                    : distanceController.view.errorMessage ?? (stackPrizeState !== 'open' || !currentGameMeta.isActive
+                    : distanceController.view.errorMessage ?? (rewardState !== 'open' || !currentGameMeta.isActive
                       ? t('El juego se está cerrando o ya ha cerrado. No se admiten nuevos intentos.') : null),
                 }
               : gameType === 'DRIVE'
@@ -1195,7 +1201,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   ...DRIVE_DEFAULT_CONFIG,
                   ...currentGameMeta.driveConfig,
                   onDistanceProgress: distanceController.recordDistanceProgress,
-                  canStart: currentGameMeta.isActive === true && stackPrizeState === 'open' && distanceController.view.phase === 'ready',
+                  canStart: currentGameMeta.isActive === true && rewardState === 'open' && distanceController.view.phase === 'ready',
                   statusMessage:
                     distanceController.view.phase === 'starting'
                       ? t('Iniciando intento...')
@@ -1423,11 +1429,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               ? (impostorController.refreshFailed ? () => void impostorController.retrySync() : undefined)
               : (t1merPendingAttempt ? () => void handleT1merComplete(t1merPendingAttempt) : undefined)
           }
-          allowMinimizeResult={step === 'result'}
           exiting={overlayExiting}
           prizePromo={
-            sharedPrizeGame && currentGameMeta?.stackPrizeRules
-              ? <StackPrizePromo rules={currentGameMeta.stackPrizeRules} closesAt={stackClosesAt} state={stackPrizeState} />
+            sharedPrizeGame && currentGameMeta?.rewardRules
+              ? <StackPrizePromo compact rules={currentGameMeta.rewardRules} closesAt={stackClosesAt} state={rewardState} />
               : <ParticipantPrizePromo catalog={currentGameMeta?.prizeCatalog} stickers />
           }
           overlayContent={
@@ -1435,10 +1440,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               {step !== 'join' && !quizActive && gameType !== 'IMPOSTOR' && currentGameMeta?.formBannerUrl && (
                 <img src={currentGameMeta.formBannerUrl} alt="" className="max-h-36 w-full rounded-xl object-cover" />
               )}
-              {logo && !((step === 'join' || quizActive) && (gameMeta?.formLogoUrl || gameMeta?.formBannerUrl)) && (
+              {logo && !((step === 'join' || quizActive) && gameMeta?.formLogoUrl) && (
                 <img
                   src={logo}
-                  alt={currentGameMeta?.formLogoUrl || currentGameMeta?.clientLogoUrl ? t('Logo del cliente') : game?.name}
+                  alt={currentGameMeta?.formLogoUrl ? t('Logo del cliente') : game?.name}
                   className="play-logo mx-auto w-auto max-w-full object-contain"
                 />
               )}
@@ -1455,12 +1460,12 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   {t('No se pudo guardar la foto; se muestra el avatar genérico.')}
                 </p>
               )}
-              {step === 'join' && sharedPrizeGame && stackPrizeState !== 'open' && (
+              {step === 'join' && sharedPrizeGame && rewardState !== 'open' && (
                 <p role="status" className="text-center text-textSub">
                   {t('El juego se está cerrando o ya ha cerrado. No se admiten nuevos intentos.')}
                 </p>
               )}
-              {step === 'join' && gameMeta && (!sharedPrizeGame || stackPrizeState === 'open') && (
+              {step === 'join' && gameMeta && (!sharedPrizeGame || rewardState === 'open') && (
                 <JoinForm
                   gameId={gameId}
                   gameMeta={gameMeta}
@@ -1494,15 +1499,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                         hint={overlayModule.overlayHint}
                         onPlay={handleDismissOverlay}
                       />
-                      {sharedPrizeGame && currentGameMeta?.instagram?.required && playerToken && (
-                        <ParticipantInstagramFollow
-                          gameId={gameId}
-                          playerToken={playerToken}
-                          username={currentGameMeta.instagram.username}
-                          state={participantInstagram}
-                          onChange={setParticipantInstagram}
-                        />
-                      )}
                     </>
                   )}
                   {step === 'result' && t1merResult && (
@@ -1510,7 +1506,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       gameId={gameId}
                       time={t1merResult.time}
                       rank={t1merResult.rank}
-                      ranking={currentGameMeta?.ranking}
+                      ranking={currentGameMeta?.ranking} provisional={currentGameMeta?.provisional}
                       prizeCatalog={currentGameMeta?.prizeCatalog}
                       showPrizePromo={false}
                     />
@@ -1553,9 +1549,13 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       profilePicUrl={basketAssignment?.profilePicUrl}
                       score={(basketResult ?? basketController.result)!.score}
                       rank={(basketResult ?? basketController.result)!.rank}
-                      ranking={currentGameMeta?.ranking}
+                      ranking={currentGameMeta?.ranking} provisional={currentGameMeta?.provisional}
                       expired={(basketResult ?? basketController.result)!.expired}
                     />
+                  )}
+                  {step === 'result' && gameType === 'BASKET' && currentGameMeta?.rewardRules && playerToken && (
+                    <StackResultPrizes gameId={gameId} gameType="BASKET" playerToken={playerToken}
+                      initialEmailOnly={prizeEmailOnly} onOutcomeChange={setPrizeOutcome} />
                   )}
                   {step === 'result' && gameType === 'STACK' && stackResult && (
                     <StackParticipantResult
@@ -1563,7 +1563,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       profilePicUrl={stackAssignment?.profilePicUrl}
                       score={stackResult.score}
                       rank={stackResult.rank}
-                      ranking={currentGameMeta?.ranking}
+                      ranking={currentGameMeta?.ranking} provisional={currentGameMeta?.provisional}
                       excluded={stackResult.excluded}
                       blocked={stackResult.blocked}
                       submitting={stackController.view.phase === 'submitting'}
@@ -1593,7 +1593,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       profilePicUrl={driveAssignment?.profilePicUrl}
                       distance={driveResult.distance}
                       rank={driveResult.rank}
-                      ranking={currentGameMeta?.ranking}
+                      ranking={currentGameMeta?.ranking} provisional={currentGameMeta?.provisional}
                       finishReason={driveResult.finishReason}
                       interruptedRecovered={driveResult.interruptedRecovered}
                       expired={driveResult.expired}
@@ -1616,7 +1616,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                           if (!playerToken) return
                           void publicApi.getPlayer(playerToken, gameId).then((player) => {
                             if (activeGameId.current !== gameId || !player.ok || player.gameId !== gameId) return
-                            setDriveStackPrizes(player.stackPrizes ?? null)
+                            setDriveStackPrizes(player.rewardSummary ?? null)
                             setPrizeEmailOnly(player.prizeNotification?.play === false)
                             setPrizeOutcome(deriveInitialPrizeOutcome(currentGameMeta, player.nativePrizes ?? [], player.prizeOutcome))
                           }).catch(() => {})
@@ -1624,16 +1624,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       />
                     </>
                   )}
-                  {step === 'result' && sharedPrizeGame && currentGameMeta?.instagram?.required && playerToken && (
-                    <ParticipantInstagramFollow
-                      gameId={gameId}
-                      playerToken={playerToken}
-                      username={currentGameMeta.instagram.username}
-                      state={participantInstagram}
-                      onChange={setParticipantInstagram}
-                    />
-                  )}
-                  {playerToken && gameType !== 'CROSS' && (!sharedPrizeGame || (!(isDistanceGame ? driveStackPrizes : gameType === 'STACK' ? stackPlayerPrizes : null) && (!currentGameMeta?.lifecycleState || nativeAwards.length > 0 || step === 'result'))) && (
+                  {playerToken && gameType !== 'CROSS' && (!sharedPrizeGame || (!(isDistanceGame ? driveStackPrizes : gameType === 'STACK' ? stackPlayerPrizes : currentGameMeta?.rewardRules) && (!currentGameMeta?.lifecycleState || nativeAwards.length > 0 || step === 'result'))) && (
                     <NativePrizeClaims
                       key={`${gameId}:${playerToken}:${nativePrizeVersion}`}
                       gameId={gameId}
@@ -1657,8 +1648,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
         data-quiz-active={quizActive ? 'true' : undefined}
       >
         <div className="relative mx-auto max-w-md w-full flex flex-col">
-          {sharedPrizeGame && gameMeta?.stackPrizeRules
-            ? <StackPrizePromo rules={gameMeta.stackPrizeRules} closesAt={stackClosesAt} state={stackPrizeState} />
+          {sharedPrizeGame && gameMeta?.rewardRules
+            ? <StackPrizePromo rules={gameMeta.rewardRules} closesAt={stackClosesAt} state={rewardState} />
             : <ParticipantPrizePromo catalog={currentGameMeta?.prizeCatalog} stickers />}
           <div className="relative w-full">
           <ParticipantLanguageSelector />
@@ -1669,7 +1660,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
           {logo && !((step === 'join' || quizActive) && (gameMeta?.formLogoUrl || gameMeta?.formBannerUrl)) && (
             <img
               src={logo}
-              alt={currentGameMeta?.formLogoUrl || currentGameMeta?.clientLogoUrl ? t('Logo del cliente') : game?.name}
+              alt={currentGameMeta?.formLogoUrl || (!overlayModule && currentGameMeta?.clientLogoUrl) ? t('Logo del cliente') : game?.name}
               className="play-logo mx-auto w-auto max-w-full object-contain"
             />
           )}
@@ -1686,7 +1677,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               {t('No se pudo guardar la foto; se muestra el avatar genérico.')}
             </p>
           )}
-          {step === 'loading' && <p className="text-center text-textSub">{t('Cargando...')}</p>}
           {step === 'unsupported' && (
             <div className="text-center space-y-2">
               <p className="font-semibold">{t('Juego no disponible')}</p>
@@ -1708,10 +1698,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               </button>
             </div>
           )}
-          {step === 'join' && sharedPrizeGame && stackPrizeState !== 'open' && (
+          {step === 'join' && sharedPrizeGame && rewardState !== 'open' && (
             <p role="status" className="text-center text-textSub">{t('El juego se está cerrando o ya ha cerrado. No se admiten nuevos intentos.')}</p>
           )}
-          {step === 'join' && gameMeta && (!sharedPrizeGame || stackPrizeState === 'open') && (
+          {step === 'join' && gameMeta && (!sharedPrizeGame || rewardState === 'open') && (
             <JoinForm
               gameId={gameId}
               gameMeta={gameMeta}
@@ -1733,7 +1723,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
 
 
           {gameType === 'STACK' && step === 'play' && stackAssignment && playerToken && (
-            <StackParticipantPlay key={`${gameId}:${stackAssignment.playerId}`} gameId={gameId} playerToken={playerToken} config={gameMeta?.stackConfig} assignment={stackAssignment} startSupported={gameMeta?.stackStartSnapshot === true} finishSupported={gameMeta?.stackFinishSupported === true} prizeCatalog={currentGameMeta?.prizeCatalog} showPrizePromo={false} kivlyRewardEnabled={Boolean(gameMeta?.kivlyReward)} prizeState={stackPrizeState} />
+            <StackParticipantPlay key={`${gameId}:${stackAssignment.playerId}`} gameId={gameId} playerToken={playerToken} config={gameMeta?.stackConfig} assignment={stackAssignment} startSupported={gameMeta?.stackStartSnapshot === true} finishSupported={gameMeta?.stackFinishSupported === true} prizeCatalog={currentGameMeta?.prizeCatalog} showPrizePromo={false} kivlyRewardEnabled={Boolean(gameMeta?.kivlyReward)} prizeState={rewardState} />
           )}
 
           {gameType === 'EMPAREJA2' && step === 'assignment' && gameMeta && playerToken && (
@@ -1772,7 +1762,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               gameId={gameId}
               time={t1merResult.time}
               rank={t1merResult.rank}
-              ranking={currentGameMeta?.ranking}
+              ranking={currentGameMeta?.ranking} provisional={currentGameMeta?.provisional}
               prizeCatalog={currentGameMeta?.prizeCatalog}
               showPrizePromo={false}
             />

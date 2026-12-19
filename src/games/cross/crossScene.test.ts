@@ -39,4 +39,17 @@ describe('CROSS mobile meshes', () => {
     releaseScene(scene)
     expect(scene.children).toHaveLength(0)
   })
+
+  it('keeps the Salamandra pavement beneath the building and outside playable columns', () => {
+    const hall = salaBuilding()
+    const pavement = hall.getObjectByName('sala_pavement')!
+    const bounds = new THREE.Box3().setFromObject(pavement)
+    expect(bounds.min.x).toBeLessThan(-2.8)
+    expect(bounds.max.x).toBeGreaterThan(2.8)
+    expect(bounds.min.z).toBeLessThan(-5)
+    expect(bounds.max.z).toBeGreaterThan(0)
+    expect(-8.86 + bounds.max.x).toBeLessThan(-5.5)
+    expect(0.15 + bounds.max.y).toBeGreaterThan(0.14)
+    releaseScene(hall)
+  })
 })

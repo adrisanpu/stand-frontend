@@ -129,19 +129,18 @@ describe('Instagram integration frontend', () => {
     expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ requireInstagramFollow: true })])
   })
 
-  it('adds Instagram requirement label to participant prize promotions', () => {
+  it('keeps the Instagram requirement out of participant prize promotions', () => {
     const promos = stackPrizePromotions(
       [{ condition: 'completed', requireInstagramFollow: true, names: ['Camiseta'] }],
       (es) => es,
       undefined,
       true,
     )
-    expect(promos[0].heading).toContain('Seguir en Instagram')
+    expect(promos[0].heading).toBe('Completa la partida')
   })
 
   it('renders participant Instagram verification flow and handles follow check and conflict states', async () => {
     const onChange = vi.fn()
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
     const linkSpy = vi.spyOn(publicApi, 'createInstagramLink').mockResolvedValue({
       required: true,
       username: 'mi_marca',
@@ -149,7 +148,7 @@ describe('Instagram integration frontend', () => {
       isFollowing: false,
       linked: false,
       igUsername: null,
-      chatUrl: 'https://ig.me/mi_marca?ref=abc123',
+      chatUrl: 'https://ig.me/m/mi_marca?ref=abc123',
       verifiedAt: null,
       checkedAt: null,
     })
@@ -160,7 +159,7 @@ describe('Instagram integration frontend', () => {
       isFollowing: true,
       linked: true,
       igUsername: 'fan_ig',
-      chatUrl: 'https://ig.me/mi_marca?ref=abc123',
+      chatUrl: 'https://ig.me/m/mi_marca?ref=abc123',
       verifiedAt: '2026-04-01T12:00:00Z',
       checkedAt: '2026-04-01T12:00:00Z',
     })
@@ -177,9 +176,10 @@ describe('Instagram integration frontend', () => {
       </ParticipantLanguageProvider>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir chat en Instagram' }))
-    await waitFor(() => expect(linkSpy).toHaveBeenCalledWith('GAME01', 'tok-1'))
-    expect(openSpy).toHaveBeenCalledWith('https://ig.me/mi_marca?ref=abc123', '_blank', 'noopener,noreferrer')
+    const link = await screen.findByRole('link', { name: 'Abrir chat en Instagram' })
+    expect(linkSpy).toHaveBeenCalledWith('GAME01', 'tok-1')
+    expect(link).toHaveAttribute('href', 'https://ig.me/m/mi_marca?ref=abc123')
+    expect(link).not.toHaveAttribute('target')
 
     fireEvent.click(screen.getByRole('button', { name: /Comprobar/i }))
     await waitFor(() => expect(checkSpy).toHaveBeenCalledWith('GAME01', 'tok-1'))
@@ -207,7 +207,6 @@ describe('Instagram integration frontend', () => {
     )
     expect(screen.getByRole('alert')).toHaveTextContent(/otro participante/i)
 
-    openSpy.mockRestore()
     linkSpy.mockRestore()
     checkSpy.mockRestore()
   })

@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../api/api'
 import GameAccessSettings from './GameAccessSettings'
 
-vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn() } }))
+vi.mock('../../api/api', () => ({ api: { get: vi.fn(), patch: vi.fn() } }))
 afterEach(cleanup)
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(api.get).mockResolvedValue({ ok: true, game: { playMode: 'master', joinChannel: 'instagram' } })
-  vi.mocked(api.put).mockResolvedValue({ ok: true })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, configRevision: 4, game: { playMode: 'master', joinChannel: 'instagram' } })
+  vi.mocked(api.patch).mockResolvedValue({ ok: true, configRevision: 5 })
 })
 
 function mount(type = 'T1MER') {
@@ -34,13 +34,13 @@ describe('fixed mobile and Web access presentation', () => {
     await waitFor(() => expect(onLoaded).toHaveBeenCalledWith({ playMode: 'mobile', joinChannel: 'web' }))
     fireEvent.click(screen.getByRole('button', { name: 'Guardar modo y acceso' }))
     await screen.findByText('Modo y acceso guardados.')
-    expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'ABC123', playMode: 'mobile', joinChannel: 'web' })
+    expect(api.patch).toHaveBeenCalledWith('/v2/events/ABC123/configuration', { gameId: 'ABC123', playMode: 'mobile', joinChannel: 'web' }, { 'If-Match': '4' })
     expect(onSaved).toHaveBeenCalledWith({ playMode: 'mobile', joinChannel: 'web' })
   })
 
   it('normalizes legacy values for every supported game', async () => {
     for (const type of ['LETRAS', 'RULETA', 'IMPOSTOR', 'STACK']) {
-      vi.mocked(api.get).mockResolvedValueOnce({ ok: true, game: { playMode: 'old', joinChannel: 'old' } })
+      vi.mocked(api.get).mockResolvedValueOnce({ ok: true, configRevision: 4, game: { playMode: 'old', joinChannel: 'old' } })
       const { onLoaded } = mount(type)
       await waitFor(() => expect(onLoaded).toHaveBeenCalledWith({ playMode: 'mobile', joinChannel: 'web' }))
       cleanup()
@@ -51,13 +51,13 @@ describe('fixed mobile and Web access presentation', () => {
     vi.mocked(api.get).mockRejectedValueOnce(new Error('Sin conexión'))
     mount()
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión')
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar modo y acceso' })).toBeEnabled())
   })
 
   it('does not report a failed save as success', async () => {
-    vi.mocked(api.put).mockRejectedValue(new Error('Error al guardar'))
+    vi.mocked(api.patch).mockRejectedValue(new Error('Error al guardar'))
     const { onSaved } = mount()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar modo y acceso' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Guardar modo y acceso' }))

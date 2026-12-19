@@ -14,7 +14,7 @@ describe('returning email registration contract', () => {
     vi.stubGlobal('fetch', request)
     const body = { mode: 'resume' as const, gameId: 'ABC123', email: 'player@example.com' }
     expect(await publicApi.resumeEmailRegistration(body)).toEqual(details)
-    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v1/public/email/request'), expect.objectContaining({
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v2/public/events/ABC123/email/request'), expect.objectContaining({
       method: 'POST', body: JSON.stringify(body),
     }))
   })
@@ -31,8 +31,8 @@ describe('RULETA spin contract', () => {
     const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true, result })))
     vi.stubGlobal('fetch', request)
     expect(await publicApi.spinRuleta('ABC123', 'token')).toEqual(result)
-    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v1/public/ruleta/spin'), expect.objectContaining({
-      method: 'POST', body: '{"gameId":"ABC123","playerToken":"token"}',
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v2/public/events/ABC123/me/play/spin'), expect.objectContaining({
+      method: 'POST', body: '{"gameId":"ABC123"}', headers: expect.objectContaining({ Authorization: 'Bearer token' }),
     }))
   })
 
@@ -71,8 +71,8 @@ describe('Kivly completion reward contract', () => {
     const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true, reward })))
     vi.stubGlobal('fetch', request)
     expect(await publicApi.completionReward('GAME1234', 'player-token')).toEqual(reward)
-    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v1/public/kivly/reward'), expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ gameId: 'GAME1234', playerToken: 'player-token' }),
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v2/public/events/GAME1234/me/kivly/reward'), expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ gameId: 'GAME1234' }), headers: expect.objectContaining({ Authorization: 'Bearer player-token' }),
     }))
   })
 
@@ -90,7 +90,7 @@ describe('Kivly completion reward contract', () => {
 describe('publicApi STACK start contract', () => {
   afterEach(() => { vi.unstubAllGlobals() })
 
-  it('reuses the public score endpoint with explicit start and attempt identifier', async () => {
+  it('creates an attempt with a stable identifier', async () => {
     const result = {
       ok: true, gameId: 'GAME1234', playerId: 1, attemptId: 'request-1', status: 'started', configVersion: '1',
       startedAt: '2026-10-16T10:00:00Z', configSnapshot: DEFAULT_STACK_CONFIG,
@@ -103,9 +103,9 @@ describe('publicApi STACK start contract', () => {
     expect(await publicApi.startStackAttempt({
       gameId: 'GAME1234', playerToken: 'token', attemptId: 'request-1',
     })).toEqual(result)
-    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v1/public/score'), expect.objectContaining({
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v2/public/events/GAME1234/me/attempts'), expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ gameId: 'GAME1234', playerToken: 'token', attemptId: 'request-1', action: 'start' }),
+      body: JSON.stringify({ gameId: 'GAME1234', attemptId: 'request-1', action: 'start' }),
     }))
   })
 
@@ -118,7 +118,7 @@ describe('publicApi STACK start contract', () => {
     })).rejects.toThrow('Intento ya consumido')
   })
 
-  it('submits finish evidence through the same endpoint without a client-claimed score', async () => {
+  it('submits finish evidence on the same attempt without a client-claimed score', async () => {
     const result = {
       ok: true, gameId: 'GAME1234', playerId: 1, attemptId: 'request-1', status: 'finished', configVersion: '1',
       score: 0, scoreUpdatedAt: '2026-10-16T10:01:00Z', rank: 1,
@@ -130,8 +130,8 @@ describe('publicApi STACK start contract', () => {
       placements: [{ axis: 'x' as const, offset: -4, perfect: false }],
     }
     expect(await publicApi.finishStackAttempt(body)).toEqual(result)
-    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v1/public/score'), expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ ...body, action: 'finish' }),
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/v2/public/events/GAME1234/me/attempts/request-1/finish'), expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ gameId: body.gameId, attemptId: body.attemptId, placements: body.placements, action: 'finish' }),
     }))
   })
 })
@@ -148,7 +148,7 @@ describe('public email verification contract', () => {
     vi.stubGlobal('fetch', request)
     const registration = { gameId: 'GAME', email: 'player@example.com', username: 'Player', consent: true, language: 'en' as const }
     expect(await publicApi.requestEmailCode(registration)).toEqual(challenge)
-    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/v1\/public\/email\/request$/), expect.objectContaining({
+    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/v2\/public\/events\/GAME\/email\/request$/), expect.objectContaining({
       method: 'POST', body: JSON.stringify(registration),
     }))
   })
@@ -157,7 +157,7 @@ describe('public email verification contract', () => {
     const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true, playerToken: 'token' })))
     vi.stubGlobal('fetch', request)
     await publicApi.join({ gameId: 'GAME', challengeId: 'challenge', code: '001234' })
-    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/v1\/public\/join$/), expect.objectContaining({
+    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/v2\/public\/events\/GAME\/sessions$/), expect.objectContaining({
       method: 'POST', body: '{"gameId":"GAME","challengeId":"challenge","code":"001234"}',
     }))
   })

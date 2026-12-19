@@ -1,27 +1,42 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { api } from './api'
-import { archiveOperatorGame, deleteOperatorGamePermanently, getOperatorGame, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame } from './operatorGames'
+import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, getOperatorGame, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame } from './operatorGames'
 
-vi.mock('./api', () => ({ api: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+vi.mock('./api', () => ({ api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
 const game = { gameId: 'NEW', gameName: 'NEW_EVENT', gameType: 'STACK' }
 beforeEach(() => { vi.clearAllMocks() })
 
 it('lists owned games using the authenticated API without a type filter', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [game] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [game] })
   expect(await listOperatorGames()).toEqual([game])
-  expect(api.get).toHaveBeenCalledWith('/v1/game?reviewVersion=2')
+  expect(api.get).toHaveBeenCalledWith('/v2/events?reviewVersion=2')
+})
+
+it('follows opaque cursors and orders the complete list newest first', async () => {
+  const newer = { ...game, createdAt: '2026-11-01T00:00:00Z' }
+  const older = { ...game, gameId: 'OLD', createdAt: '2025-11-01T00:00:00Z' }
+  vi.mocked(api.get).mockResolvedValueOnce({ ok: true, items: [older], nextCursor: 'a+/=' })
+    .mockResolvedValueOnce({ ok: true, items: [newer], nextCursor: null })
+  expect(await listOperatorGames()).toEqual([newer, older])
+  expect(api.get).toHaveBeenLastCalledWith('/v2/events?reviewVersion=2&cursor=a%2B%2F%3D')
+})
+
+it('rejects cursor loops without returning an incomplete list', async () => {
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [], nextCursor: 'same' })
+  await expect(listOperatorGames()).rejects.toThrow('cursor')
+  expect(api.get).toHaveBeenCalledTimes(2)
 })
 
 it.each([
-  { ok: false, games: [] },
+  { ok: false, items: [] },
   { ok: true },
-  { ok: true, games: [game, game] },
-  { ok: true, games: [{ ...game, gameId: '' }] },
-  { ok: true, games: [{ ...game, gameType: '' }] },
-  { ok: true, games: [{ ...game, gameType: 'UNKNOWN' }] },
-  { ok: true, games: [{ ...game, createdAt: 'not-a-date' }] },
-  { ok: true, games: [{ ...game, playerCount: -1 }] },
-  { ok: true, games: [{ ...game, playerCount: 1.5 }] },
+  { ok: true, items: [game, game] },
+  { ok: true, items: [{ ...game, gameId: '' }] },
+  { ok: true, items: [{ ...game, gameType: '' }] },
+  { ok: true, items: [{ ...game, gameType: 'UNKNOWN' }] },
+  { ok: true, items: [{ ...game, createdAt: 'not-a-date' }] },
+  { ok: true, items: [{ ...game, playerCount: -1 }] },
+  { ok: true, items: [{ ...game, playerCount: 1.5 }] },
 ])('rejects invalid lists rather than showing an empty success: %j', async response => {
   vi.mocked(api.get).mockResolvedValue(response)
   await expect(listOperatorGames()).rejects.toThrow('Invalid operator games response')
@@ -29,14 +44,14 @@ it.each([
 
 it('keeps creation and player metadata from the owner response', async () => {
   const detailed = { ...game, createdAt: '2026-11-04T08:00:00Z', playerCount: 0 }
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [detailed] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [detailed] })
   expect(await listOperatorGames()).toEqual([detailed])
 })
 
 it('requires the requested game identity before opening a home', async () => {
   vi.mocked(api.get).mockResolvedValue({ ok: true, game })
   expect(await getOperatorGame('NEW')).toEqual(game)
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=NEW&reviewVersion=2')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/NEW?reviewVersion=2')
   await expect(getOperatorGame('OTHER')).rejects.toThrow('Invalid operator game response')
 })
 
@@ -50,15 +65,24 @@ it('encodes the selected game in the operational URL', () => {
 })
 
 it('requires the requested activity state to be confirmed', async () => {
-  vi.mocked(api.put).mockResolvedValue({ game: { gameId: 'NEW', isActive: false, lifecycleState: 'closing' } })
-  await expect(setOperatorGameActive('NEW', false)).resolves.toEqual({ isActive: false, lifecycleState: 'closing' })
+  vi.mocked(api.post).mockResolvedValue({ status: 'pending', operationId: 'job', game: { gameId: 'NEW', isActive: false, lifecycleState: 'closing' } })
+  await expect(setOperatorGameActive('NEW', false)).resolves.toEqual({ isActive: false, lifecycleState: 'closing', operationId: 'job' })
   await expect(setOperatorGameActive('NEW', true)).rejects.toThrow('not confirmed')
 })
 
+it('only accepts matching completed closure operations', async () => {
+  const closed = { ok: true, status: 'completed', operationId: 'job/1', game: { gameId: 'NEW', isActive: false, lifecycleState: 'inactive' } }
+  vi.mocked(api.get).mockResolvedValueOnce({ ...closed, status: 'failed' }).mockResolvedValue(closed)
+  await expect(getCloseOperation('NEW', 'job/1')).rejects.toMatchObject({ code: 'CloseFailed' })
+  await expect(getCloseOperation('NEW', 'other')).rejects.toThrow('Invalid close operation')
+  await expect(getCloseOperation('NEW', 'job/1')).resolves.toMatchObject({ isActive: false, lifecycleState: 'inactive' })
+  expect(api.get).toHaveBeenLastCalledWith('/v2/events/NEW/operations/job%2F1')
+})
+
 it('requires identity and success confirmation before removing a card', async () => {
-  vi.mocked(api.delete).mockResolvedValue({ gameId: 'OTHER', message: 'Game archived successfully' })
+  vi.mocked(api.post).mockResolvedValue({ gameId: 'OTHER', message: 'Game archived successfully' })
   await expect(archiveOperatorGame('NEW')).rejects.toThrow('not confirmed')
-  vi.mocked(api.delete).mockResolvedValue({ gameId: 'NEW', message: 'Game archived successfully' })
+  vi.mocked(api.post).mockResolvedValue({ gameId: 'NEW', message: 'Game archived successfully' })
   await expect(archiveOperatorGame('NEW')).resolves.toBeUndefined()
 })
 
@@ -67,18 +91,18 @@ it.each([
   { gameId: 'NEW', isActive: false, lifecycleState: 'active' },
   { gameId: 'NEW', isActive: false, lifecycleState: 'unknown' },
 ])('does not confirm an outdated or inconsistent lifecycle response: %j', async game => {
-  vi.mocked(api.put).mockResolvedValue({ game })
+  vi.mocked(api.post).mockResolvedValue({ game })
   await expect(setOperatorGameActive('NEW', false)).rejects.toThrow('not confirmed')
 })
 
 const archivedGame = { ...game, isActive: false, lifecycleState: 'inactive', archivedAt: '2026-01-01T00:00:00Z' }
 
 it('requests archived events explicitly and rejects data from the wrong view', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [archivedGame] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [archivedGame] })
   expect(await listOperatorGames(true)).toEqual([archivedGame])
-  expect(api.get).toHaveBeenCalledWith('/v1/game?archived=true&reviewVersion=2')
+  expect(api.get).toHaveBeenCalledWith('/v2/events?archived=true&reviewVersion=2')
   await expect(listOperatorGames()).rejects.toThrow('Invalid operator games response')
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [game] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [game] })
   await expect(listOperatorGames(true)).rejects.toThrow('Invalid operator games response')
 })
 
@@ -88,16 +112,16 @@ it.each([
   { ...archivedGame, deletionStartedAt: 'not-a-date' },
   { ...game, deletionStartedAt: '2026-01-01T00:00:00Z' },
 ])('rejects invalid archive/deletion metadata: %j', async value => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [value] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [value] })
   await expect(listOperatorGames(true)).rejects.toThrow('Invalid operator games response')
 })
 
 it('restores without activation using a distinct mutation', async () => {
-  vi.mocked(api.put).mockResolvedValue({
+  vi.mocked(api.post).mockResolvedValue({
     message: 'Game unarchived successfully', game: { ...game, isActive: false, lifecycleState: 'inactive' },
   })
   await expect(unarchiveOperatorGame('NEW')).resolves.toBeUndefined()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'NEW', archived: false })
+  expect(api.post).toHaveBeenCalledWith('/v2/events/NEW/unarchive', { gameId: 'NEW' })
 })
 
 it.each([
@@ -106,7 +130,7 @@ it.each([
   archivedGame,
   { ...game, isActive: false },
 ])('does not confirm inconsistent restoration: %j', async value => {
-  vi.mocked(api.put).mockResolvedValue({ message: 'Game unarchived successfully', game: value })
+  vi.mocked(api.post).mockResolvedValue({ message: 'Game unarchived successfully', game: value })
   await expect(unarchiveOperatorGame('NEW')).rejects.toThrow('not confirmed')
 })
 
@@ -117,5 +141,5 @@ it('distinguishes permanent deletion from archival and requires the exact confir
   await expect(deleteOperatorGamePermanently('NEW', 'NEW_EVENT')).rejects.toThrow('not confirmed')
   vi.mocked(api.delete).mockResolvedValue({ gameId: 'NEW', message: 'Game permanently deleted successfully' })
   await expect(deleteOperatorGamePermanently('NEW', 'NEW_EVENT')).resolves.toBeUndefined()
-  expect(api.delete).toHaveBeenLastCalledWith('/v1/game', { gameId: 'NEW', permanent: true, confirmation: 'NEW_EVENT' })
+  expect(api.delete).toHaveBeenLastCalledWith('/v2/events/NEW', { permanent: true, confirmation: 'NEW_EVENT' })
 })

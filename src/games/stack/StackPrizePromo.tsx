@@ -19,10 +19,11 @@ function ClosingCountdown({ closesAt, label }: { closesAt: number; label: string
   </p>
 }
 
-export default function StackPrizePromo({ rules, closesAt, state = 'open' }: {
+export default function StackPrizePromo({ rules, closesAt, state = 'open', compact = false }: {
   rules: StackPrizePromotion[]
   closesAt?: number
   state?: 'open' | 'closing' | 'closed'
+  compact?: boolean
 }) {
   const { t, language } = useParticipantLanguage()
   const items = stackPrizePromotions(rules, (es, en) => language === 'en' && en ? en : es, undefined, true)
@@ -30,6 +31,7 @@ export default function StackPrizePromo({ rules, closesAt, state = 'open' }: {
   return (
     <PrizeSpotlightCarousel
       items={items}
+      compact={compact}
       className="relative z-10 mb-3 min-w-0"
       itemDetail={item => item.condition !== 'top_final' ? null : state !== 'open'
         ? <p role="status" className="text-xs text-textSub">{t(state === 'closed' ? 'Cerrado' : 'Cerrando')}</p>

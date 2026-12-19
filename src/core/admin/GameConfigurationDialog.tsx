@@ -367,7 +367,8 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
     setDeleteError('')
     try {
       const current = await getOperatorGame(gameId)
-      if (current.isActive !== false) await setOperatorGameActive(gameId, false)
+      const activity = current.isActive !== false ? await setOperatorGameActive(gameId, false) : current
+      if (activity.lifecycleState !== 'inactive') throw new Error('Event closure not confirmed')
       await archiveOperatorGame(gameId)
       await deleteOperatorGamePermanently(gameId, data.game.gameName)
       onClose(!!createdId)
@@ -538,7 +539,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             {Component ? <>
               <fieldset disabled={readOnly || busy || saveUncertain || discard || deleteConfirm || deleteUncertain} onChangeCapture={() => { markMechanicsDirty(true); setMessage('') }}
                 onClickCapture={event => { if ((event.target as HTMLElement).closest('button')) { markMechanicsDirty(true); setMessage('') } }}>
-                <Component key={mechanicsVersion} gameId={gameId} gameName={data.game.gameName} settings={settings} settingsLoaded
+                <Component key={mechanicsVersion} gameId={gameId} gameName={data.game.gameName} settings={settings} settingsLoaded configRevision={data.configRevision}
                   readOnly={readOnly} onBusyChange={changeBusy} onDirtyChange={markMechanicsDirty} onChange={(patch: unknown) => {
                     if (typeof patch === 'object' && patch !== null) savedPatch.current = { ...patch }
                   }} registerSave={registerSave} onDraftChange={setMechanicsDraft} />

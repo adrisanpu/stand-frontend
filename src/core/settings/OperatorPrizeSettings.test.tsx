@@ -28,16 +28,16 @@ let serverResponse: PrizeGameResponse
 beforeEach(() => {
   vi.clearAllMocks()
   serverResponse = { ok: true, prizeCatalog: structuredClone(initialCatalog) }
-  vi.mocked(api.get).mockImplementation(async url => url === '/v1/prizes/inventory'
+  vi.mocked(api.get).mockImplementation(async url => url === '/v2/prizes/inventory'
     ? { ok: true, mode: 'reservations', imports: {}, unresolved: 0, catalog: [
       { id: 'welcome', inventory: { initialized: true, available: 9 } },
       { id: 'podium', inventory: { initialized: true, available: 0 } },
     ] }
-    : url === '/v1/prizes/catalog'
+    : url === '/v2/prizes/catalog'
     ? { ok: true, catalog: structuredClone(shared), revision: 1 }
     : serverResponse)
   vi.mocked(api.put).mockImplementation(async (url, body) => {
-    if (url === '/v1/game') {
+    if (url.endsWith('/prize-catalog')) {
       const catalog = (body as { prizeCatalog: PrizeCatalog }).prizeCatalog
       serverResponse = { ok: true, prizeCatalog: structuredClone(catalog) }
     }
@@ -80,7 +80,7 @@ it('assigns a shared prize while keeping limits and ranking conditions per event
   fireEvent.change(ranking.getByLabelText('Premio compartido'), { target: { value: 'welcome' } })
   fireEvent.change(ranking.getByLabelText('Substock reservado'), { target: { value: '7' } })
   await save()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/prize-catalog', expect.objectContaining({
     gameId: 'GAME 1', preserveRewardConditions: true,
     prizeCatalog: expect.objectContaining({
       ranking: { name: 'Mi premio', limit: 7, sharedPrizeId: 'welcome', imageKey: shared[0].imageKey, topX: 3 },
@@ -95,7 +95,7 @@ it.each(['EMPAREJA2', 'T1MER'])('saves the raffle sub-stock for %s', async id =>
   await mount({ game: { ...definition, id } })
   fireEvent.change(region('Sorteo').getByRole('textbox', { name: 'Substock reservado' }), { target: { value: '12' } })
   await save()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/prize-catalog', expect.objectContaining({
     prizeCatalog: expect.objectContaining({
       raffle: expect.objectContaining({ sharedPrizeId: 'surprise', limit: 12 }),
     }),
@@ -110,7 +110,7 @@ it('uses the master name and image as read-only details in an event assignment',
     .toHaveAttribute('src', '/prizes/previews/chupito.png')
   expect(region().queryByLabelText('Premio')).not.toBeInTheDocument()
   expect(screen.getByText('La condición top se edita en Configurar partida > Condiciones.')).toBeInTheDocument()
-  expect(api.get).toHaveBeenCalledWith('/v1/prizes/catalog')
+  expect(api.get).toHaveBeenCalledWith('/v2/prizes/catalog')
 })
 
 it('keeps an unassigned slot empty and accepts only valid integer limits', async () => {
@@ -123,7 +123,7 @@ it('keeps an unassigned slot empty and accepts only valid integer limits', async
   fireEvent.change(region().getByLabelText('Substock reservado'), { target: { value: '0' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   await screen.findByText('Guardado.')
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/prize-catalog', expect.objectContaining({
     prizeCatalog: expect.objectContaining({ validation: expect.objectContaining({ name: '', limit: 0 }) }),
   }))
 })
@@ -139,7 +139,7 @@ it('shows shared availability separately from optional event caps, including gen
   expect(region('Ranking').getByText(/Disponible general/)).toHaveTextContent('0')
   fireEvent.change(region().getByLabelText('Substock reservado'), { target: { value: '' } })
   await save()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/prize-catalog', expect.objectContaining({
     prizeCatalog: expect.objectContaining({ validation: expect.objectContaining({ limit: null }) }),
   }))
   expect(region().getByText(/Disponible general/)).toHaveTextContent('9')
@@ -147,7 +147,7 @@ it('shows shared availability separately from optional event caps, including gen
 
 it('reports missing inventory data instead of silently showing invented stock', async () => {
   vi.mocked(api.get).mockImplementation(async url => {
-    if (url === '/v1/prizes/inventory') throw new Error('Inventory unavailable')
+    if (url === '/v2/prizes/inventory') throw new Error('Inventory unavailable')
     return { ok: true, catalog: shared, revision: 1 }
   })
   render(<OperatorLanguageProvider><OperatorPrizeSettings gameId="GAME" gameDefinition={definition}
@@ -186,7 +186,7 @@ it('adds and saves a native ranking rule with its prize, sub-stock and top, with
   fireEvent.change(screen.getByLabelText('Puestos premiados (top)'), { target: { value: '7' } })
   fireEvent.change(screen.getByLabelText('Substock de la regla 1'), { target: { value: '12' } })
   await save()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/prize-catalog', expect.objectContaining({
     preserveRewardConditions: false, prizeCatalog: expect.objectContaining({
       ranking: expect.objectContaining({ sharedPrizeId: 'welcome', topX: 7, limit: 12 }),
     }),
@@ -200,7 +200,7 @@ it('removes a rule and clears only its assignment while preserving other and hid
   fireEvent.click(screen.getByRole('button', { name: 'Quitar regla 1' }))
   expect(screen.getByLabelText('Condición 1')).toHaveValue('ranking')
   await save()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/prize-catalog', expect.objectContaining({
     prizeCatalog: expect.objectContaining({
       validation: expect.objectContaining({ name: '', limit: null }),
       ranking: expect.objectContaining({ sharedPrizeId: 'podium', topX: 3 }),
@@ -220,7 +220,7 @@ it('switches an unused native condition without duplicating a prize rule', async
   expect(within(screen.getByLabelText('Condición 2')).getByRole('option', { name: 'esté en el top del ranking' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Quitar regla 2' }))
   await save()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/prize-catalog', expect.objectContaining({
     prizeCatalog: expect.objectContaining({
       validation: expect.objectContaining({ name: '', limit: null }),
       ranking: expect.objectContaining({ sharedPrizeId: 'welcome', topX: 5, limit: 4 }),
@@ -233,7 +233,7 @@ it('retains legacy prizes in the rule editor until explicitly replaced', async (
   await mount({ editConditions: true })
   expect(screen.getByRole('option', { name: 'Legacy cup' })).toHaveValue('legacy')
   await save()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/prize-catalog', expect.objectContaining({
     prizeCatalog: expect.objectContaining({ validation: expect.objectContaining({ name: 'Legacy cup', limit: 8, imageKey: 'old.png' }) }),
   }))
 })
@@ -249,7 +249,7 @@ it('rejects invalid native rule parameters before writing and permits correction
   fireEvent.change(screen.getByLabelText('Puestos premiados (top)'), { target: { value: '5' } })
   fireEvent.change(screen.getByLabelText('Substock de la regla 2'), { target: { value: '0' } })
   await save()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/GAME%201/prize-catalog', expect.objectContaining({
     prizeCatalog: expect.objectContaining({ ranking: expect.objectContaining({ topX: 5, limit: 0 }) }),
   }))
 })

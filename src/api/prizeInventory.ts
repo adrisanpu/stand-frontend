@@ -48,11 +48,11 @@ export type PrizeMovement = {
 }
 export const prizeInventoryApi = {
   async removeKivlyPrize(prizeId: string) {
-    const data = await api.post<{ ok: boolean }>('/v1/prizes/inventory', { action: 'delete', prizeId })
+    const data = await api.post<{ ok: boolean }>('/v2/prizes/inventory', { action: 'delete', prizeId })
     if (data?.ok !== true) throw new Error('Prize deletion not confirmed')
   },
   async get() {
-    const data = await api.get<PrizeInventory>('/v1/prizes/inventory')
+    const data = await api.get<PrizeInventory>('/v2/prizes/inventory')
     if (data?.ok !== true || data.mode !== 'reservations'
       || !Array.isArray(data.catalog) || !data.imports || !Number.isSafeInteger(data.unresolved)) {
       throw new Error('Invalid prize inventory response')
@@ -63,7 +63,7 @@ export const prizeInventoryApi = {
     const query = new URLSearchParams({ prizeId })
     if (cursor) query.set('cursor', cursor)
     const data = await api.get<{ ok: true; items: PrizeMovement[]; cursor: string | null }>(
-      `/v1/prizes/inventory?${query}`,
+      `/v2/prizes/inventory?${query}`,
     )
     if (data?.ok !== true || !Array.isArray(data.items)
       || !(data.cursor === null || typeof data.cursor === 'string')) throw new Error('Invalid movements response')
@@ -71,7 +71,7 @@ export const prizeInventoryApi = {
   },
   async importHistory(gameId: string, cursor?: string) {
     const data = await api.post<{ ok: true; cursor: string | null; unresolved: number }>(
-      '/v1/prizes/inventory', { action: 'import', gameId, ...(cursor ? { cursor } : {}) },
+      '/v2/prizes/inventory', { action: 'import', gameId, ...(cursor ? { cursor } : {}) },
     )
     if (data?.ok !== true || !(data.cursor === null || typeof data.cursor === 'string')
       || !Number.isSafeInteger(data.unresolved)) throw new Error('History import not confirmed')

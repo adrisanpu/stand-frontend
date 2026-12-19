@@ -60,7 +60,7 @@ function isResponse(value: unknown): value is FormResponses {
 
 export async function getFormResponses(gameId: string): Promise<FormResponses> {
   const data: unknown = await api.get(
-    `/v1/game/quiz?gameId=${encodeURIComponent(gameId)}&analytics=1`,
+    `/v2/events/${encodeURIComponent(gameId)}/quiz?analytics=1`,
   )
   if (!isResponse(data) || data.gameId !== gameId) {
     throw new Error('Invalid form responses response')
