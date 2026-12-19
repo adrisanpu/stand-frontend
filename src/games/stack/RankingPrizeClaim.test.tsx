@@ -5,6 +5,7 @@ import RankingPrizeClaim, { StackResultPrizes } from './RankingPrizeClaim'
 
 vi.mock('../../api/publicApi', () => ({ publicApi: {
   getPlayer: vi.fn(),
+  createInstagramLink: vi.fn().mockResolvedValue({ chatUrl: 'https://ig.me/m/marca?ref=opaque' }),
   walletPassUrl: vi.fn((token: string, platform: string) => `/wallet/${platform}?token=${token}`),
   retryRewardEmail: vi.fn(),
 } }))

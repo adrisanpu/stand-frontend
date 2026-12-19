@@ -6,9 +6,24 @@ import { ParticipantLanguageProvider, ParticipantLanguageSelector } from '../../
 import { fireEvent } from '@testing-library/react'
 import { publicApi } from '../../api/publicApi'
 
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+it('directs desktop users to the mobile app instead of opening the unsupported web chat', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  const create = vi.spyOn(publicApi, 'createInstagramLink')
+  render(<StackAwardList gameId="GAME" playerToken="token" data={{
+    ...data, instagramDm: true, awards: [{ ...data.awards[0], state: 'instagram_required', token: null }],
+  }} />)
+  expect(screen.getByText(/Abre la página de tu premio en el móvil/)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Abrir chat/ })).not.toBeInTheDocument()
+  expect(create).not.toHaveBeenCalled()
+})
+
 it('requests Instagram only for a reserved award and refreshes after verification without showing a QR', async () => {
   const onRefresh = vi.fn()
+  vi.spyOn(publicApi, 'createInstagramLink').mockResolvedValue({
+    required: true, username: 'marca', linked: false, status: 'not_linked', isFollowing: false,
+    igUsername: null, chatUrl: 'https://ig.me/m/marca?ref=opaque', verifiedAt: null, checkedAt: null,
+  })
   vi.spyOn(publicApi, 'checkInstagramFollow').mockResolvedValue({
     required: true, username: 'marca', linked: true, status: 'following', isFollowing: true,
     igUsername: 'fan', chatUrl: null, verifiedAt: null, checkedAt: null,
@@ -32,13 +47,13 @@ it('opens the personalized DM directly and refreshes the verified web backup wit
   const check = vi.spyOn(publicApi, 'checkInstagramFollow')
   vi.spyOn(publicApi, 'createInstagramLink').mockResolvedValue({
     required: true, username: 'marca', linked: false, status: 'not_linked', isFollowing: false,
-    igUsername: null, chatUrl: 'https://ig.me/marca?ref=opaque', verifiedAt: null, checkedAt: null,
+    igUsername: null, chatUrl: 'https://ig.me/m/marca?ref=opaque', verifiedAt: null, checkedAt: null,
   })
   const { rerender } = render(<StackAwardList gameId="GAME" playerToken="token" onRefresh={onRefresh}
     data={{ ...data, instagramDm: true, instagramUsername: 'marca', awards: [{
       ...data.awards[0], state: 'instagram_required', token: null,
     }] }} />)
-  expect(await screen.findByRole('link', { name: 'Abrir chat en Instagram' })).toHaveAttribute('href', 'https://ig.me/marca?ref=opaque')
+  expect(await screen.findByRole('link', { name: 'Abrir chat en Instagram' })).toHaveAttribute('href', 'https://ig.me/m/marca?ref=opaque')
   expect(screen.getByText('PREMIO')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Comprobar/ })).not.toBeInTheDocument()
   fireEvent(document, new Event('visibilitychange'))

@@ -17,7 +17,8 @@ function isSafeIgLink(url: string | null | undefined): url is string {
   if (!url) return false
   try {
     const parsed = new URL(url)
-    return parsed.protocol === 'https:' && parsed.hostname.toLowerCase() === 'ig.me'
+    return parsed.origin === 'https://ig.me' && !parsed.username && !parsed.password
+      && /^\/m\/[A-Za-z0-9._]+$/.test(parsed.pathname) && Boolean(parsed.searchParams.get('ref'))
   } catch {
     return false
   }
@@ -26,30 +27,32 @@ function isSafeIgLink(url: string | null | undefined): url is string {
 export default function ParticipantInstagramFollow({ gameId, playerToken, username, state, onChange, dm, dmStatus, onRefresh }: Props) {
   const { language } = useParticipantLanguage()
   const tr = (es: string, en: string) => (language === 'en' ? en : es)
-  const [busy, setBusy] = useState<'link' | 'check' | null>(null)
+  const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
 
   const handle = username ? `@${username.replace(/^@/, '')}` : tr('la cuenta oficial', 'the official account')
   const status = (dm ? dmStatus : state?.status) ?? 'not_linked'
   const isFollowing = !dm && (state?.isFollowing === true || status === 'following')
-  const chatUrl = isSafeIgLink(state?.chatUrl) ? state.chatUrl : null
-  const [dmLink, setDmLink] = useState<string | null>(null)
+  const desktop = window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches && !navigator.maxTouchPoints
+  const existingLink = isSafeIgLink(state?.chatUrl) ? state.chatUrl : null
+  const [preparedLink, setPreparedLink] = useState<string | null>(null)
+  const chatUrl = existingLink ?? preparedLink
   const [linkFailed, setLinkFailed] = useState(false)
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
-    if (!dm) return
+    if (desktop || isFollowing || existingLink) return
     let cancelled = false
-    setDmLink(null)
+    setPreparedLink(null)
     setLinkFailed(false)
     // A real anchor keeps the app handoff inside the original tap on mobile.
     publicApi.createInstagramLink(gameId, playerToken).then(next => {
       if (cancelled) return
-      if (isSafeIgLink(next.chatUrl)) setDmLink(next.chatUrl)
+      if (isSafeIgLink(next.chatUrl)) setPreparedLink(next.chatUrl)
       else setLinkFailed(true)
     }).catch(() => { if (!cancelled) setLinkFailed(true) })
     return () => { cancelled = true }
-  }, [dm, gameId, playerToken, revision])
+  }, [desktop, isFollowing, existingLink, gameId, playerToken, revision])
 
   useEffect(() => {
     if (!dm || !onRefresh) return
@@ -58,29 +61,9 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
     return () => document.removeEventListener('visibilitychange', refresh)
   }, [dm, onRefresh])
 
-  const openInstagramChat = async () => {
-    if (busy) return
-    setBusy('link')
-    setError('')
-    try {
-      const next = await publicApi.createInstagramLink(gameId, playerToken)
-      onChange(next)
-      if (isSafeIgLink(next.chatUrl)) {
-        window.open(next.chatUrl, '_blank', 'noopener,noreferrer')
-      }
-    } catch {
-      setError(tr(
-        'No se pudo preparar el enlace de Instagram. Inténtalo de nuevo.',
-        'Could not prepare the Instagram link. Please try again.',
-      ))
-    } finally {
-      setBusy(null)
-    }
-  }
-
   const verifyFollow = async () => {
-    if (busy) return
-    setBusy('check')
+    if (checking) return
+    setChecking(true)
     setError('')
     try {
       const next = await publicApi.checkInstagramFollow(gameId, playerToken)
@@ -98,7 +81,7 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
         ))
       }
     } finally {
-      setBusy(null)
+      setChecking(false)
     }
   }
 
@@ -123,6 +106,13 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
           {tr(
             'Seguimiento verificado.',
             'Follow verified.',
+          )}
+        </p>
+      ) : desktop ? (
+        <p role="status" className="text-sm text-textSub">
+          {tr(
+            'Abre la página de tu premio en el móvil para continuar en la app de Instagram. El enlace al chat no funciona en Instagram Web.',
+            'Open your prize page on your phone to continue in the Instagram app. The chat link does not work on Instagram Web.',
           )}
         </p>
       ) : (
@@ -183,9 +173,9 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
             </p>
           )}
 
-          {dm ? <div className="space-y-2 pt-1">
-            {dmLink ? (
-              <a href={dmLink} target="_blank" rel="noopener noreferrer"
+          <div className="space-y-2 pt-1">
+            {chatUrl ? (
+              <a href={chatUrl} rel="noreferrer"
                 className="block rounded-xl bg-primary px-4 py-3 text-center font-semibold text-black">
                 {tr('Abrir chat en Instagram', 'Open Instagram chat')}
               </a>
@@ -194,46 +184,24 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
                 {tr('No se pudo preparar el chat. Reintentar', 'Could not prepare chat. Retry')}
               </button>
             ) : <p role="status">{tr('Preparando el chat…', 'Preparing chat…')}</p>}
-            <p className="text-xs text-textSub">{tr(
+            {dm && <p className="text-xs text-textSub">{tr(
               'Si no recibes respuesta, vuelve a abrir el chat desde aquí y envía PREMIO. Si persiste, avisa al equipo.',
               'No response? Reopen the chat here and send PREMIO. If it persists, contact staff.',
-            )}</p>
-            {onRefresh && <button type="button" className="underline" onClick={onRefresh}>
+            )}</p>}
+            {dm && onRefresh && <button type="button" className="underline" onClick={onRefresh}>
               {tr('Actualizar mis premios', 'Refresh my prizes')}
             </button>}
-          </div> : <div className="flex flex-wrap items-center gap-2 pt-1">
-            {chatUrl ? (
-              <a
-                href={chatUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg border border-primary/40 bg-primary/20 px-3 py-1.5 text-xs font-medium hover:bg-primary/30"
-              >
-                {tr('Abrir chat en Instagram', 'Open Instagram chat')}
-              </a>
-            ) : (
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void openInstagramChat()}
-                className="rounded-lg border border-primary/40 bg-primary/20 px-3 py-1.5 text-xs font-medium hover:bg-primary/30 disabled:opacity-50"
-              >
-                {busy === 'link'
-                  ? tr('Abriendo enlace…', 'Preparing link…')
-                  : tr('Abrir chat en Instagram', 'Open Instagram chat')}
-              </button>
-            )}
-            <button
+            {!dm && <button
               type="button"
-              disabled={busy !== null}
+              disabled={checking}
               onClick={() => void verifyFollow()}
               className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/15 disabled:opacity-50"
             >
-              {busy === 'check'
+              {checking
                 ? tr('Comprobando…', 'Checking…')
                 : tr('Ya lo sigo · Comprobar', 'I follow · Check')}
-            </button>
-          </div>}
+            </button>}
+          </div>
         </>
       )}
 
