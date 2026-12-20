@@ -13,7 +13,14 @@ import {
 } from '../auth/cognitoClient'
 import { saveTokens } from '../auth/authStorage'
 import { api } from '../api/api'
-import { ThemeProvider, useStandLogo } from '../core/theme'
+import { ThemeProvider } from '../core/theme'
+
+const STORY_GAME_COLUMNS = [
+  ['ruleta', 'basket', 't1mer'],
+  ['drive', 'empareja2', 'stack'],
+  ['basket', 't1mer', 'drive'],
+  ['empareja2', 'ruleta', 'stack'],
+]
 
 type Mode =
   | 'signIn'
@@ -28,7 +35,6 @@ export default function Login() {
   const returnUrl = searchParams.get('returnUrl') || '/admin/games'
   const { setAuth } = useAuth()
   const navigate = useNavigate()
-  const standLogo = useStandLogo()
 
   const [mode, setMode] = useState<Mode>('signIn')
   const [email, setEmail] = useState('')
@@ -48,7 +54,7 @@ export default function Login() {
       expiresAt,
     })
     setAuth(tokens.accessToken)
-    void api.post('/v1/user', {}).catch((err) => {
+    void api.post('/v2/user', {}).catch((err) => {
       console.warn('User bootstrap failed (non-blocking):', err)
     })
     navigate(returnUrl, { replace: true })
@@ -161,20 +167,32 @@ export default function Login() {
     <ThemeProvider game={null}>
       <main className="auth-shell">
         <section className="auth-story" aria-label="STAND">
+          <div className="auth-story-mosaic" aria-hidden="true">
+            {STORY_GAME_COLUMNS.map((games, columnIndex) => (
+              <div key={columnIndex} className="auth-story-mosaic-column">
+                {games.map((game) => (
+                  <img
+                    key={game}
+                    src={`/images/games/${game}.webp`}
+                    alt=""
+                    width={480}
+                    height={740}
+                    decoding="async"
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
           <img
-            src={standLogo}
+            className="auth-story-logo"
+            src="/images/stand-logo-dark.png"
             alt="STAND"
-            onError={(e) => {
-              const target = e.target as HTMLImageElement
-              if (target.src !== `${window.location.origin}/images/logo_stand_letters_white.png`) {
-                target.src = '/images/logo_stand_letters_white.png'
-              }
-            }}
           />
-          <div>
-            <p className="auth-kicker mb-4 text-sm font-semibold tracking-wide">Experiencias en vivo</p>
-            <h2>Tu juego. Tu gente. En directo.</h2>
-            <p className="mt-6">Prepara la experiencia, activa el juego y comparte el momento con todo el mundo.</p>
+          <div className="auth-story-content">
+            <p className="auth-kicker mb-5">Juegos para marcas y eventos</p>
+            <h2>Juegos que conectan <span>tu marca con las personas</span></h2>
+            <p className="mt-6">Personaliza juegos para ferias y eventos. Invita a participar y consulta los datos de cada experiencia.</p>
+            <p className="auth-story-microcopy mt-5">Con un enlace, un QR o una pantalla. Tú eliges.</p>
           </div>
         </section>
         <section className="auth-card" aria-labelledby="login-title">

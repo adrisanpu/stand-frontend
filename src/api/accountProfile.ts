@@ -10,7 +10,7 @@ export async function uploadProfilePhoto(file: File): Promise<string> {
     throw new Error('Invalid profile photo type or size')
   }
   const response = await api.post<{ uploadUrls: { url: string; key: string; fields: Record<string, string> }[] }>(
-    '/v1/user/media?action=upload-url',
+    '/v2/user/media?action=upload-url',
     { files: [{ kind: 'profile-photo', fileName: file.name, contentType: file.type, sizeBytes: file.size }] },
   )
   const entry = response.uploadUrls[0]
@@ -20,7 +20,7 @@ export async function uploadProfilePhoto(file: File): Promise<string> {
 }
 
 export async function saveAccountProfile(name: string, profilePhotoKey: string | null): Promise<BackendUser> {
-  const response = await api.put<{ user: BackendUser }>('/v1/user/me', { name, profilePhotoKey })
+  const response = await api.put<{ user: BackendUser }>('/v2/user/me', { name, profilePhotoKey })
   if (!response.user?.userId) throw new Error('Invalid account profile response')
   return response.user
 }

@@ -4,14 +4,14 @@ import { api } from '../../api/api'
 import StackGameConfig from './GameConfig'
 import { DEFAULT_STACK_CONFIG } from './stackLogic'
 
-vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn() } }))
+vi.mock('../../api/api', () => ({ api: { get: vi.fn(), patch: vi.fn() } }))
 vi.mock('./BlockPreview', () => ({ default: ({ skin }: { skin: string }) => <div data-testid="block-preview">{skin}</div> }))
 
 describe('STACK operator configuration', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(api.get).mockResolvedValue({ game: { type: { STACK: DEFAULT_STACK_CONFIG } } })
-    vi.mocked(api.put).mockResolvedValue({ ok: true })
+    vi.mocked(api.get).mockResolvedValue({ configRevision: 4, game: { type: { STACK: DEFAULT_STACK_CONFIG } } })
+    vi.mocked(api.patch).mockResolvedValue({ ok: true, configRevision: 5 })
   })
   afterEach(cleanup)
 
@@ -26,10 +26,10 @@ describe('STACK operator configuration', () => {
     expect(screen.getByLabelText('Velocidad inicial')).toBeVisible()
     fireEvent.click(save)
     await screen.findByText('Configuración guardada. Se aplicará a los nuevos intentos.')
-    expect(api.put).toHaveBeenCalledWith('/v1/game', {
+    expect(api.patch).toHaveBeenCalledWith('/v2/events/GAME1234/configuration', {
       gameId: 'GAME1234',
       settings: { stack: { initialSpeed: 2.5, speedIncrement: 0.08, maxSpeed: 5, perfectTolerance: 0.06, skin: 'baklava' } },
-    })
+    }, { 'If-Match': '4' })
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
@@ -38,11 +38,11 @@ describe('STACK operator configuration', () => {
     render(<StackGameConfig gameId="GAME1234" gameName="PIZZA" settings={{}} onChange={vi.fn()} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión')
     expect(screen.getByRole('button', { name: 'Guardar configuración' })).toBeDisabled()
-    expect(api.put).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
   })
 
   it('keeps failed saves visible and does not report local success', async () => {
-    vi.mocked(api.put).mockRejectedValue(new Error('No se pudo guardar'))
+    vi.mocked(api.patch).mockRejectedValue(new Error('No se pudo guardar'))
     const onChange = vi.fn()
     render(<StackGameConfig gameId="GAME1234" gameName="PIZZA" settings={{}} onChange={onChange} />)
     const save = screen.getByRole('button', { name: 'Guardar configuración' })

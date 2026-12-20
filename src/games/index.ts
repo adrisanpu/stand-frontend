@@ -1,16 +1,24 @@
 import type { GameDefinition } from '../core/types'
 import { empareja2Definition } from './empareja2/config'
 import { t1merDefinition } from './t1mer/config'
-import { rulet4Definition } from './rulet4/config'
-import { l3trasDefinition } from './l3tras/config'
-import { cupidoDefinition } from './cupido/config'
-import { semaforoDefinition } from './semaforo/config'
-import { infocardsDefinition } from './infocards/config'
+import { ruletaDefinition } from './ruleta/config'
+import { letrasDefinition } from './letras/config'
 import { impostorDefinition } from './impostor/config'
 import { stackDefinition } from './stack/config'
 import { basketDefinition } from './basket/config'
+import { driveDefinition } from './drive/config'
+import { crossDefinition } from './cross/config'
+import './t1mer/module'
+import './ruleta/module'
+import './basket/module'
+import './drive/module'
+import './cross/module'
+import './empareja2/module'
+import './letras/module'
+import './stack/module'
+import './impostor/module'
 
-export const games: GameDefinition[] = [empareja2Definition, t1merDefinition, rulet4Definition, l3trasDefinition, cupidoDefinition, semaforoDefinition, infocardsDefinition, impostorDefinition, stackDefinition, basketDefinition]
+export const games: GameDefinition[] = [empareja2Definition, t1merDefinition, ruletaDefinition, letrasDefinition, impostorDefinition, stackDefinition, basketDefinition, driveDefinition, crossDefinition]
 
 export function getGameById(id: string): GameDefinition | undefined {
   const upper = id.toUpperCase()

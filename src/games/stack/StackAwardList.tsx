@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import qrcode from 'qrcode-generator'
-import { publicApi } from '../../api/publicApi'
+import { publicApi, type ParticipantInstagramState } from '../../api/publicApi'
 import type { StackAward, StackPlayerPrizes } from '../../api/stackPrizes'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
 import { inventoryReasonText } from '../../core/inventoryReason'
 import PrizeEmailNotice from '../../core/participant/PrizeEmailNotice'
+import { PrizeImage } from '../../core/widgets/PrizePresentation'
+import ParticipantInstagramFollow from '../../core/participant/ParticipantInstagramFollow'
 
 function AwardQR({ award }: { award: StackAward }) {
   const source = useMemo(() => {
@@ -59,6 +61,7 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
     .map(reason => inventoryReasonText(reason, language)))]
   const [retrying, setRetrying] = useState<string | null>(null)
   const [retryError, setRetryError] = useState(false)
+  const [instagram, setInstagram] = useState<ParticipantInstagramState | null>(null)
   const states: Record<StackAward['state'], string> = {
     available: t('Recógelo mostrando este QR.'),
     delivered: t('Premio recogido. ¡Disfrútalo!'),
@@ -67,6 +70,7 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
     confirmed: t('Asignado a tu cuenta del club. No necesitas reclamarlo aquí.'),
     reconciliation_required: t('La asignación requiere comprobación del equipo. No vuelvas a solicitarla.'),
     connection_required: t('No se pudo vincular el premio al club. Consulta al equipo del evento.'),
+    instagram_required: language === 'en' ? 'Reserved. Verify Instagram to claim.' : 'Reservado. Verifica Instagram para recogerlo.',
   }
   const emailStates: Record<NonNullable<StackAward['emailState']>, string> = {
     blocked: t('Premio pendiente de confirmación; correo aún no encolado'),
@@ -97,17 +101,26 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
     {data.awards.map((award) => <article key={award.id} className="relative rounded-xl border border-white/10 bg-black/20 p-3">
       <div className={`space-y-2 ${locked ? 'opacity-30' : ''}`}>
       <div className="flex flex-col items-center gap-2 text-center">
-        {award.imageUrl && <img src={award.imageUrl} alt="" className="w-14 h-14 object-contain" />}
+        <PrizeImage prize={award} animated={!locked} className="h-32 w-32" />
         <h3 className="w-full min-w-0 font-semibold break-words">{award.name}</h3>
       </div>
       <div className="flex flex-col items-center gap-4">
-        {!locked && award.source === 'stand' && award.state === 'available' && (emailOnly ? <PrizeEmailNotice /> : <AwardQR award={award} />)}
+        {!locked && award.source === 'stand' && award.state === 'available' && (
+          emailOnly && !award.instagramDmState ? <PrizeEmailNotice /> : <AwardQR award={award} />
+        )}
+        {!locked && award.state === 'available' && award.instagramDmState && award.token && (
+          <p role="status" className="text-center text-sm text-textSub">
+            {award.instagramDmState === 'failed' || award.instagramDmState === 'uncertain'
+              ? (language === 'en' ? 'Instagram delivery not confirmed. Show this QR to staff.' : 'Envío por Instagram sin confirmar. Muestra este QR al personal.')
+              : (language === 'en' ? 'Follow verified. Show this QR to staff.' : 'Seguimiento verificado. Muestra este QR al personal.')}
+          </p>
+        )}
         {!(award.source === 'stand' && ['available', 'delivered'].includes(award.state))
           && <p role="status" className={`text-sm text-center ${award.state.includes('required') ? 'text-amber-300' : 'text-textSub'}`}>
             {states[award.state]}
           </p>}
       </div>
-      {award.source !== 'stand' && award.emailState && <p role="status" className="text-sm text-textSub">
+      {award.source !== 'stand' && award.state !== 'instagram_required' && award.emailState && <p role="status" className="text-sm text-textSub">
         {emailStates[award.emailState]}
       </p>}
       {award.source !== 'stand' && award.emailState === 'failed' && gameId && playerToken && <button type="button" className="text-sm underline"
@@ -126,6 +139,15 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
         </span>
       </div>}
     </article>)}
+    {data.instagramDm && gameId && playerToken && (
+      <ParticipantInstagramFollow gameId={gameId} playerToken={playerToken} dm dmStatus={data.instagramStatus}
+        username={data.instagramUsername ?? null} state={null} onChange={setInstagram} onRefresh={onRefresh} />
+    )}
+    {data.awards.some(award => award.state === 'instagram_required' && (!data.instagramDm || award.source === 'kivly')) && gameId && playerToken && (
+      <ParticipantInstagramFollow gameId={gameId} playerToken={playerToken}
+        username={data.instagramUsername ?? null} state={instagram}
+        onChange={next => { setInstagram(next); onRefresh?.() }} />
+    )}
     {data.awards.some(award => award.source === 'stand')
       && data.awards.filter(award => award.source === 'stand').every(award => award.state === 'delivered')
       && <p role="status" className="text-sm text-textSub">

@@ -61,7 +61,7 @@ export function useCurrentUser(): UseCurrentUserReturn {
 
         // API client automatically uses ID token (backend needs 'sub' claim)
         // Backend returns: { user: { plan, createdAt, email, userId, updatedAt, activeUntil } }
-        const response = await api.get<any>('/v1/user/me')
+        const response = await api.get<any>('/v2/user/me')
         
         // Handle response - it should be an object with a 'user' property
         // Response format: {"user": {"plan": "FREE", "createdAt": "...", "email": "...", "userId": "...", "updatedAt": "...", "activeUntil": null}}

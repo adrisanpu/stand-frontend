@@ -16,7 +16,7 @@ export type PrizeGameResponse = {
 }
 
 export function fetchPrizeGame(gameId: string): Promise<PrizeGameResponse> {
-  return api.get(`/v1/game?gameId=${encodeURIComponent(gameId)}`)
+  return api.get(`/v2/events/${encodeURIComponent(gameId)}`)
 }
 
 function readBytes(file: File): Promise<ArrayBuffer> {
@@ -52,7 +52,7 @@ export async function validatePrizeImage(file: File): Promise<void> {
 
 export async function uploadPrizeImage(gameId: string, slot: PrizeSlot, file: File): Promise<string> {
   const result = await api.post<{ ok: boolean; key: string; uploadUrl: string }>(
-    '/v1/game/prizes?action=upload-url',
+    `/v2/events/${encodeURIComponent(gameId)}/prizes?action=upload-url`,
     { gameId, slot, fileName: file.name, contentType: 'image/png', sizeBytes: file.size },
   )
   if (!result.ok || !result.key || !result.uploadUrl) throw new Error('No upload URL received')
@@ -76,6 +76,6 @@ export async function savePrizeCatalog(gameId: string, catalog: PrizeCatalog, pr
     if (prize.imageKey !== undefined) durable.imageKey = prize.imageKey
     prizeCatalog[slot] = durable
   }
-  const result = await api.put<{ ok?: boolean }>('/v1/game', { gameId, prizeCatalog, preserveRewardConditions })
-  if (result?.ok === false) throw new Error('Server rejected prize settings')
+  const result = await api.put<{ ok?: boolean }>(`/v2/events/${encodeURIComponent(gameId)}/prize-catalog`, { gameId, prizeCatalog, preserveRewardConditions })
+  if (result?.ok !== true) throw new Error('Prize settings update not confirmed')
 }

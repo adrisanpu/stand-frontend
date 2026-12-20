@@ -1,4 +1,5 @@
 import { api } from './api'
+import type { PrizeModelId } from '../core/prizeModels'
 
 export type ClientSummary = {
   id: string
@@ -10,6 +11,7 @@ export type ClientSummary = {
 
 export type ClientAward = {
   id: string
+  modelId?: PrizeModelId | null
   imageUrl?: string | null
   name: string | null
   source: string | null
@@ -56,6 +58,7 @@ function isClientSummary(value: unknown): value is ClientSummary {
 function isClientAward(value: unknown): value is ClientAward {
   return typeof value === 'object' && value !== null
     && 'id' in value && typeof value.id === 'string'
+    && (!('modelId' in value) || isTextOrNull(value.modelId))
     && (!('imageUrl' in value) || isTextOrNull(value.imageUrl))
     && 'name' in value && isTextOrNull(value.name)
     && 'source' in value && isTextOrNull(value.source)
@@ -85,7 +88,7 @@ export async function listClients(cursor?: string): Promise<{ clients: ClientSum
   const query = new URLSearchParams({ limit: '25' })
   if (cursor) query.set('cursor', cursor)
   const data = await api.get<{ ok: boolean; clients: unknown; nextCursor: unknown }>(
-    `/v1/clients?${query.toString()}`,
+    `/v2/clients?${query.toString()}`,
   )
   if (data?.ok !== true || !Array.isArray(data.clients) || !data.clients.every(isClientSummary)
     || !(data.nextCursor === null || typeof data.nextCursor === 'string')
@@ -102,7 +105,7 @@ export async function searchClients(page: number, search: string, gameId = ''): 
   if (gameId) query.set('gameId', gameId)
   const data = await api.get<{
     ok: boolean; clients: unknown; page: number; total: number; pageSize: number
-  }>(`/v1/clients?${query.toString()}`)
+  }>(`/v2/clients?${query.toString()}`)
   if (data?.ok !== true || !Array.isArray(data.clients) || !data.clients.every(isClientSummary)
     || data.pageSize !== 25 || data.clients.length > 25
     || !Number.isSafeInteger(data.page) || data.page < 1
@@ -119,7 +122,7 @@ export async function getClientHistory(clientId: string, gameId = ''): Promise<C
   if (!/^[0-9a-f]{64}$/.test(clientId)) throw new Error('Invalid client id')
   const query = gameId ? `?${new URLSearchParams({ gameId }).toString()}` : ''
   const data = await api.get<{ ok: boolean; client: unknown; participations: unknown }>(
-    `/v1/clients/${encodeURIComponent(clientId)}${query}`,
+    `/v2/clients/${encodeURIComponent(clientId)}${query}`,
   )
   if (data?.ok !== true || !isClientSummary(data.client)
     || data.client.id !== clientId || !Array.isArray(data.participations)
@@ -131,6 +134,6 @@ export async function getClientHistory(clientId: string, gameId = ''): Promise<C
 }
 
 export async function removeClientFromGame(gameId: string, playerId: number): Promise<void> {
-  const result = await api.delete<{ ok: boolean }>('/v1/game/players', { gameId, playerId })
+  const result = await api.delete<{ ok: boolean }>(`/v2/events/${encodeURIComponent(gameId)}/participants`, { playerId })
   if (result?.ok !== true) throw new Error('Could not remove player')
 }

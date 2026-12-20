@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { publicApi, PublicApiError, type BasketAssignment, type BasketStartResponse } from '../../api/publicApi'
+import { PublicApiError, type BasketAssignment } from '../../api/publicApi'
 import type { PrizeCatalog } from '../../core/prizes'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
 import {
@@ -9,6 +9,7 @@ import {
   readBasketAttemptRecord,
 } from './basketAttemptStorage'
 import type { BasketAttemptRecord } from './basketAttemptStorage'
+import { finishBasketAttempt, fixedBasketConfig, startBasketAttempt, validBasketClock } from './basketAdapter'
 import { BasketSceneController } from './basketScene'
 import {
   basketShotFromGesture,
@@ -38,32 +39,11 @@ type Phase = 'loading' | 'ready' | 'starting' | 'start-retry' | 'playing' | 'sen
 type ClockOrigin = { elapsedMs: number; performanceAt: number }
 type Gesture = { pointerId: number; x: number; y: number; at: number; rect: DOMRect }
 
-const fixedConfig = (value: BasketConfig | undefined) => Boolean(value
-  && value.configVersion === DEFAULT_BASKET_CONFIG.configVersion
-  && value.durationMs === DEFAULT_BASKET_CONFIG.durationMs
-  && value.flightMs === DEFAULT_BASKET_CONFIG.flightMs
-  && value.cooldownMs === DEFAULT_BASKET_CONFIG.cooldownMs)
 const attemptId = () => globalThis.crypto?.randomUUID?.()
   ?? `basket-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 const timeLabel = (elapsed: number) => {
   const left = Math.max(0, Math.ceil((DEFAULT_BASKET_CONFIG.durationMs - elapsed) / 1_000))
   return `00:${String(left).padStart(2, '0')}`
-}
-
-function validClock(startedAt: string, serverNow: string, expiresAt: string): boolean {
-  const start = Date.parse(startedAt)
-  const now = Date.parse(serverNow)
-  const end = Date.parse(expiresAt)
-  return Number.isFinite(start) && Number.isFinite(now) && Number.isFinite(end)
-    && now >= start && end - start === DEFAULT_BASKET_CONFIG.durationMs
-}
-
-function isValidStartResponse(response: BasketStartResponse, gameId: string, id: string, playerId: number): boolean {
-  return response?.ok === true && response.gameId === gameId && response.attemptId === id
-    && response.playerId === playerId
-    && response.status === 'started' && response.configVersion === '1'
-    && fixedConfig(response.configSnapshot)
-    && validClock(response.startedAt, response.serverNow, response.expiresAt)
 }
 
 export default function BasketParticipantPlay({
@@ -158,8 +138,8 @@ export default function BasketParticipantPlay({
     }
     const local = stored.kind === 'ok' ? stored.record : null
     if (serverAttempt?.status === 'started') {
-      if (!fixedConfig(serverAttempt.configSnapshot)
-        || !validClock(serverAttempt.startedAt, serverAttempt.serverNow, serverAttempt.expiresAt)) {
+      if (!fixedBasketConfig(serverAttempt.configSnapshot)
+        || !validBasketClock(serverAttempt.startedAt, serverAttempt.serverNow, serverAttempt.expiresAt)) {
         setError(t('Las reglas guardadas no son compatibles con esta versión.', 'The saved rules are not compatible with this version.'))
         setPhase('blocked')
         return
@@ -241,16 +221,11 @@ export default function BasketParticipantPlay({
     setPhase('sending')
     setError('')
     try {
-      const response = await publicApi.finishBasketAttempt({
-        gameId, playerToken, attemptId: current.attemptId, shots: current.shots,
-      })
-      if (response?.ok !== true || response.gameId !== gameId || response.attemptId !== current.attemptId
-        || response.playerId !== assignment.playerId || response.status !== 'finished' || response.configVersion !== '1'
-        || !Number.isInteger(response.score) || response.score < 0 || response.score > current.shots.length
-        || !(response.rank === null || (Number.isInteger(response.rank) && response.rank > 0))
-        || !Number.isFinite(Date.parse(response.finishedAt)) || !Number.isFinite(Date.parse(response.scoreUpdatedAt))) {
-        throw new Error(t('No se confirmó el resultado.', 'The result was not confirmed.'))
-      }
+      const response = await finishBasketAttempt(
+        { gameId, playerToken, playerId: assignment.playerId, attemptId: current.attemptId },
+        current.shots,
+        t('No se confirmó el resultado.', 'The result was not confirmed.'),
+      )
       setScore(response.score)
       setRank(response.rank)
       if (!clearBasketAttemptRecord(storageKey)) {
@@ -274,7 +249,7 @@ export default function BasketParticipantPlay({
   }, [elapsedMs, finish, phase, record])
 
   const start = async () => {
-    if (!startSupported || !finishSupported || !canStart || !fixedConfig(config)) {
+    if (!startSupported || !finishSupported || !canStart || !fixedBasketConfig(config)) {
       setError(t('La configuración de juego no está disponible. Pide al equipo del evento que revise el enlace.',
         'The game configuration is unavailable. Ask the event team to check the link.'))
       return
@@ -302,13 +277,11 @@ export default function BasketParticipantPlay({
     setPhase('starting')
     setError('')
     try {
-      const response = await publicApi.startBasketAttempt({
-        gameId, playerToken, attemptId: current.attemptId,
-      })
-      if (!isValidStartResponse(response, gameId, current.attemptId, assignment.playerId)) {
-        throw new Error(t('La respuesta de inicio no coincide con las reglas de BASKET.',
-          'The start response does not match the BASKET rules.'))
-      }
+      const response = await startBasketAttempt(
+        { gameId, playerToken, playerId: assignment.playerId, attemptId: current.attemptId },
+        t('La respuesta de inicio no coincide con las reglas de BASKET.',
+          'The start response does not match the BASKET rules.'),
+      )
       const started: BasketAttemptRecord = {
         ...current,
         phase: 'started',

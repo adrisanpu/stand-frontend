@@ -5,15 +5,13 @@ describe('normalizeGameType', () => {
   it('returns uppercase canonical ids', () => {
     expect(normalizeGameType('t1mer')).toBe('T1MER')
     expect(normalizeGameType('T1MER')).toBe('T1MER')
-    expect(normalizeGameType('rulet4')).toBe('RULET4')
+    expect(normalizeGameType('ruleta')).toBe('RULETA')
   })
 
   it('maps legacy aliases', () => {
     expect(normalizeGameType('timer')).toBe('T1MER')
-    expect(normalizeGameType('ruleta')).toBe('RULET4')
+    expect(normalizeGameType('RULETA')).toBe('RULETA')
     expect(normalizeGameType('empareja')).toBe('EMPAREJA2')
-    expect(normalizeGameType('semáforo')).toBe('SEMAFORO')
-    expect(normalizeGameType('semaforo')).toBe('SEMAFORO')
   })
 
   it('defaults to EMPAREJA2 when empty', () => {

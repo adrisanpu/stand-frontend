@@ -4,6 +4,7 @@ import { getJoinUrl } from '../lib/joinUrl'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import QRCode from '../widgets/QRCode'
 import { HOME_GRID, HOME_UNIT, type HomeComposition, type HomeItem, type HomeOrientation, type HomeStyle } from './canvasModel'
+import HomeDefaultBackground from './HomeDefaultBackground'
 import './homeCanvas.css'
 
 export type HomeCanvasProps = {
@@ -11,8 +12,11 @@ export type HomeCanvasProps = {
   orientation: HomeOrientation
   gameId: string
   gameName: string
+  gameType?: string
   logoSrc?: string | null
   backgroundUrl?: string | null
+  /** Default game stage backdrop shown when no custom background image/video or solid color is configured. */
+  defaultBackgroundUrl?: string | null
   players?: ReactNode
   ranking?: ReactNode
   raffle?: ReactNode
@@ -22,6 +26,7 @@ export type HomeCanvasProps = {
   /** Stretch the grid to the real container size (live Home); otherwise fit keeps the aspect ratio. */
   stretch?: boolean
   overlay?: (item: HomeItem) => ReactNode
+  viewportTransform?: { zoom: number; x: number; y: number }
 }
 
 function styleVariables(style: HomeStyle): CSSProperties {
@@ -106,8 +111,8 @@ function VideoBackground({ src, preview, controls }: { src: string; preview: boo
 }
 
 export default function HomeCanvas({
-  composition, orientation, gameId, gameName, logoSrc, backgroundUrl, players, ranking, raffle, prizes,
-  preview = false, fit = false, stretch = false, overlay,
+  composition, orientation, gameId, gameName, gameType, logoSrc, backgroundUrl, defaultBackgroundUrl, players, ranking, raffle, prizes,
+  preview = false, fit = false, stretch = false, overlay, viewportTransform,
 }: HomeCanvasProps) {
   const { t } = useOperatorLanguage()
   const container = useRef<HTMLDivElement>(null)
@@ -168,10 +173,19 @@ export default function HomeCanvas({
     aria-label={t('Lienzo del Home', 'Home canvas')}>
     <div ref={container} className="home-canvas-viewport">
     <div className={`home-canvas-stage ${overlay ? 'home-canvas-editing' : ''}`} data-home-stage
-      style={{ ...styleVariables(composition), ...(stretch ? { width: size.width, height: size.height } : { width, height, transform: `scale(${scale})` }) }}>
-      {composition.background && backgroundUrl && (composition.background.type === 'video'
+      style={{ ...styleVariables(composition), ...(stretch ? { width: size.width, height: size.height } : {
+        width, height, transform: viewportTransform
+          ? `translate(${viewportTransform.x}px, ${viewportTransform.y}px) scale(${scale * viewportTransform.zoom})`
+          : `scale(${scale})`,
+      }) }}>
+      {composition.background && backgroundUrl ? (composition.background.type === 'video'
         ? <VideoBackground key={composition.background.key} src={backgroundUrl} preview={preview || !!overlay} controls={controls} />
-        : <img crossOrigin="anonymous" src={backgroundUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setImageError(true)} />)}
+        : <img crossOrigin="anonymous" src={backgroundUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setImageError(true)} />)
+        : !composition.background && !composition.backgroundColor && gameType
+        ? <HomeDefaultBackground key={gameType} gameType={gameType} fallbackUrl={defaultBackgroundUrl} />
+        : !composition.background && !composition.backgroundColor && defaultBackgroundUrl
+        ? <img crossOrigin="anonymous" src={defaultBackgroundUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        : null}
       {imageError && <p role="alert" className="home-media-error">{t('No se puede cargar la imagen de fondo.', 'Background image could not be loaded.')}</p>}
       {composition.items.map(item => <div key={item.id} className="home-canvas-item"
         data-home-item={item.id} style={{ left: item.x * unitX, top: item.y * unitY, width: item.w * unitX, height: item.h * unitY }}>

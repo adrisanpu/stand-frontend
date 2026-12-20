@@ -1,137 +1,83 @@
-import { useState, useEffect, useRef } from 'react'
-import { publicApi } from '../../api/publicApi'
-import { loadAssignment, savePlayerSession } from '../../core/participant/playerSession'
+import { useState } from 'react'
+import { GAME_MODULE_CONTRACT_VERSION, type PrizeOutcome } from '../../core/gameRuntime/contract'
+import { loadAssignment } from '../../core/participant/playerSession'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
-import ProfileAvatar from '../../core/widgets/ProfileAvatar'
-import { formatTimer, timerDifference } from './timerLogic'
-import TimerDisplay from './TimerDisplay'
-
-type GameState = 'preparing' | 'playing' | 'hidden' | 'finished'
+import T1merBombStage from './T1merBombStage'
+import { submitT1merAttempt } from './t1merAdapter'
+import type { T1merAttemptResult } from './t1merEngine'
 
 type Props = {
   gameId: string
   playerToken: string
+  prizeOutcome?: PrizeOutcome
   onFinished: (result: { time: number; difference: number; rank: number | null }) => void
 }
 
-export default function T1merParticipantPlay({ gameId, playerToken, onFinished }: Props) {
+/**
+ * Compatibility wrapper around the decoupled T1merBombStage + t1merAdapter.
+ * New mobile flows mount T1merBombStage directly via OverlayGameHost.
+ */
+export default function T1merParticipantPlay({
+  gameId,
+  playerToken,
+  prizeOutcome = 'pending',
+  onFinished,
+}: Props) {
   const { t } = useParticipantLanguage()
   const assignment = loadAssignment(gameId)
   const displayName =
-    assignment && 'displayName' in assignment
-      ? assignment.displayName
-      : t('Jugador')
+    assignment && 'displayName' in assignment ? assignment.displayName || t('Jugador') : t('Jugador')
   const profilePicUrl =
     assignment && 'profilePicUrl' in assignment ? assignment.profilePicUrl : null
+  const validationCode =
+    assignment && 'validationCode' in assignment ? assignment.validationCode ?? null : null
 
-  const [gameState, setGameState] = useState<GameState>('preparing')
-  const [timer, setTimer] = useState(0)
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'submitting' | 'finished'>('ready')
+  const [pendingAttempt, setPendingAttempt] = useState<Omit<T1merAttemptResult, 'rank'> | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-  const startTimeRef = useRef(0)
-  const intervalRef = useRef<number | null>(null)
 
-  useEffect(() => {
-    if (gameState !== 'playing') {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current)
-        intervalRef.current = null
-      }
+  const submit = async (attempt: Omit<T1merAttemptResult, 'rank'>) => {
+    setPhase('submitting')
+    setError(null)
+    const outcome = await submitT1merAttempt(gameId, playerToken, attempt)
+    if (outcome.ok) {
+      setPhase('finished')
+      onFinished({
+        time: outcome.result.time,
+        difference: outcome.result.difference,
+        rank: outcome.result.rank,
+      })
       return
     }
-    intervalRef.current = window.setInterval(() => {
-      const elapsed = (Date.now() - startTimeRef.current) / 1000
-      setTimer(elapsed)
-      if (elapsed >= 5) setGameState('hidden')
-    }, 10)
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
-    }
-  }, [gameState])
-
-  const handleStart = () => {
-    startTimeRef.current = Date.now()
-    setTimer(0)
-    setGameState('playing')
-  }
-
-  const handleStop = async () => {
-    if (gameState !== 'playing' && gameState !== 'hidden') return
-    const finalTime = (Date.now() - startTimeRef.current) / 1000
-    const difference = timerDifference(finalTime)
-    setGameState('finished')
-    setSubmitting(true)
-    setError(null)
-    let rank: number | null = null
-    const scoreMs = Math.round(difference * 1000)
-    try {
-      const data = await publicApi.score({
-        gameId,
-        playerToken,
-        timer: finalTime.toFixed(3),
-        score: scoreMs,
-      })
-      if (typeof data.rank === 'number') rank = data.rank
-      const prev = loadAssignment(gameId)
-      if (prev && 'displayName' in prev) {
-        savePlayerSession(gameId, playerToken, {
-          ...prev,
-          timer: finalTime,
-          score: scoreMs,
-        })
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error al enviar la puntuación')
-    } finally {
-      setSubmitting(false)
-      onFinished({ time: finalTime, difference, rank })
-    }
+    setError(outcome.message)
   }
 
   return (
-    <div className="space-y-6 text-center">
-      <div className="flex flex-col items-center gap-2">
-        <ProfileAvatar profilePicUrl={profilePicUrl} username={displayName} size="lg" />
-        <div>
-          <p className="text-sm text-textSub">{t('Jugando como')}</p>
-          <h1 className="text-xl font-bold truncate max-w-full">{displayName}</h1>
-        </div>
-      </div>
-
-      <TimerDisplay
-        value={gameState === 'hidden' || gameState === 'finished' ? '??:??.?' : formatTimer(timer)}
-        countingHidden={gameState === 'hidden'}
-      />
-
-      {gameState === 'preparing' && (
-        <>
-          <p className="text-sm text-textSub">
-            {t('Detén el cronómetro lo más cerca posible de 10 segundos. Se oculta a los 5 s. Solo un intento.')}
-          </p>
-          <button
-            type="button"
-            onClick={handleStart}
-            className="w-full rounded-xl py-4 text-xl font-bold text-primary bg-[rgba(var(--color-primary-rgb),0.25)] border border-[rgba(var(--color-primary-rgb),0.4)]"
-          >
-            {t('EMPEZAR')}
-          </button>
-        </>
-      )}
-
-      {(gameState === 'playing' || gameState === 'hidden') && (
-        <button
-          type="button"
-          onClick={() => void handleStop()}
-          className="w-full rounded-xl py-4 text-xl font-bold text-primary bg-[rgba(var(--color-primary-rgb),0.25)] border border-[rgba(var(--color-primary-rgb),0.4)]"
-        >
-          {t('DETENER')}
-        </button>
-      )}
-
-      {gameState === 'finished' && submitting && (
-        <p className="text-sm text-textSub">{t('Enviando puntuación...')}</p>
-      )}
-      {error && <p className="text-sm text-red-300">{t(error)}</p>}
-    </div>
+    <T1merBombStage
+      contractVersion={GAME_MODULE_CONTRACT_VERSION}
+      phase={phase}
+      paused={false}
+      reducedMotion={false}
+      theme={{
+        primary: '#EF4444',
+        accent: '#3B82F6',
+        background: '#0B0A12',
+        surface: 'rgba(255,255,255,0.04)',
+        textMain: '#EAEAF2',
+        textSub: '#9AA0A6',
+        mode: 'dark',
+      }}
+      player={{ displayName, profilePicUrl, validationCode }}
+      config={{}}
+      result={pendingAttempt}
+      prizeOutcome={prizeOutcome}
+      submissionError={error}
+      onStart={() => setPhase('playing')}
+      onComplete={(attempt) => {
+        setPendingAttempt(attempt)
+        void submit(attempt)
+      }}
+      onRetrySubmit={pendingAttempt ? () => void submit(pendingAttempt) : undefined}
+    />
   )
 }

@@ -2,7 +2,7 @@ import type { GameDefinition } from '../types'
 import type { FeatureFlags } from '../../auth/featureFlags'
 
 /** Juegos con flujo de validación que pueden mostrar premio/límite de validación */
-export const VALIDATION_PRIZE_GAME_IDS = ['EMPAREJA2', 'CUPIDO', 'SEMAFORO', 'L3TRAS'] as const
+export const VALIDATION_PRIZE_GAME_IDS = ['EMPAREJA2', 'LETRAS'] as const
 
 export type OperatorPrizeSlotVisibility = {
   validation: boolean

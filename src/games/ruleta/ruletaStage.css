@@ -1,0 +1,238 @@
+.ruleta-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  background-color: #0b2218;
+  background-image: url('/games/ruleta/ruleta-backdrop.webp');
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  color: #f8fafc;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ruleta-stage__scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(255, 226, 166, 0.1) 0%, rgba(7, 22, 16, 0.36) 56%, rgba(8, 10, 12, 0.72) 100%);
+}
+
+.ruleta-stage--light .ruleta-stage__scrim {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(255, 244, 214, 0.16) 0%, rgba(12, 34, 24, 0.28) 60%, rgba(12, 16, 18, 0.56) 100%);
+}
+
+.ruleta-stage__header {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: max(0.85rem, env(safe-area-inset-top)) 4.5rem 0.25rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.ruleta-stage__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(12, 18, 16, 0.68);
+  border: 1px solid rgba(229, 188, 104, 0.34);
+  backdrop-filter: blur(8px);
+  max-width: 100%;
+}
+
+.ruleta-stage__brand-logo {
+  height: 1.5rem;
+  width: auto;
+  max-width: 6.5rem;
+  object-fit: contain;
+}
+
+.ruleta-stage__brand-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ruleta-stage__arena {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  min-height: 0;
+}
+
+.ruleta-stage__wheel-frame {
+  position: relative;
+  width: min(86vw, 54vh, 430px);
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: pan-y;
+}
+
+.ruleta-stage__wheel-frame--interactive {
+  cursor: grab;
+  touch-action: none;
+}
+
+.ruleta-stage__wheel-frame--dragging {
+  cursor: grabbing;
+}
+
+.ruleta-stage__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.62));
+}
+
+.ruleta-stage__canvas--hidden {
+  visibility: hidden;
+}
+
+.ruleta-stage__error-card {
+  position: absolute;
+  inset: 0.5rem;
+  border-radius: 1.25rem;
+  background: rgba(14, 18, 22, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  text-align: center;
+  backdrop-filter: blur(10px);
+}
+
+.ruleta-stage__error-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #fef3c7;
+}
+
+.ruleta-stage__error-text {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+  max-width: 22rem;
+}
+
+.ruleta-stage__controls {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 24rem;
+  padding: 0.5rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  text-align: center;
+}
+
+.ruleta-stage__hint {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: rgba(248, 250, 252, 0.88);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+.ruleta-stage__spin-btn {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.85rem 1.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 242, 196, 0.5);
+  background: linear-gradient(135deg, var(--ruleta-primary, #facc15), var(--ruleta-accent, #eab308));
+  color: #111827;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
+  cursor: pointer;
+}
+
+.ruleta-stage__spin-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+}
+
+.ruleta-stage__spin-btn:focus-visible,
+.ruleta-stage__retry-btn:focus-visible {
+  outline: 3px solid #fef08a;
+  outline-offset: 3px;
+}
+
+.ruleta-stage__spin-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ruleta-stage__retry-btn {
+  padding: 0.65rem 1.25rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ruleta-stage__alert {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.85rem;
+  background: rgba(127, 29, 29, 0.88);
+  border: 1px solid rgba(252, 165, 165, 0.45);
+  color: #fee2e2;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.ruleta-stage__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ruleta-stage__spin-btn {
+    transition: none;
+  }
+}

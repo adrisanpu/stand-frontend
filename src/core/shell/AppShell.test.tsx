@@ -25,6 +25,9 @@ vi.mock('../widgets/RaffleData', () => ({ default: (props: unknown) => <div data
 vi.mock('../widgets/Ranking', () => ({ default: (props: unknown) => <div data-testid="ranking" data-props={JSON.stringify(props)}>Ranking</div> }))
 vi.mock('../widgets/HomePrizes', () => ({ default: (props: unknown) => <div data-testid="prizes" data-props={JSON.stringify(props)}>Premios</div> }))
 vi.mock('../widgets/QRCode', () => ({ default: ({ data }: { data: string }) => <div data-testid="qr" data-url={data} /> }))
+vi.mock('../home/HomeDefaultBackground', () => ({
+  default: ({ gameType }: { gameType: string }) => <div data-testid="default-background" data-game={gameType} />,
+}))
 
 function media(selected = false): UserMediaResponse {
   const logo = { id: 'client', kind: 'logo' as const, name: 'Client', fileName: 'logo.png', contentType: 'image/png', sizeBytes: 10, key: 'client', url: '/client.png' }
@@ -51,7 +54,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
-it.each(['EMPAREJA2', 'T1MER', 'STACK', 'L3TRAS', 'RULET4', 'CUPIDO', 'SEMAFORO', 'INFOCARDS', 'IMPOSTOR'].flatMap(type =>
+it.each(['EMPAREJA2', 'T1MER', 'STACK', 'LETRAS', 'RULETA', 'IMPOSTOR', 'BASKET', 'DRIVE'].flatMap(type =>
   [true, false].map(portrait => ({ type, portrait }))))('renders only the canvas for $type, portrait=$portrait, ignoring legacy access', async ({ type, portrait }) => {
   localStorage.setItem('gameType', type)
   state.portrait = portrait
@@ -60,6 +63,7 @@ it.each(['EMPAREJA2', 'T1MER', 'STACK', 'L3TRAS', 'RULET4', 'CUPIDO', 'SEMAFORO'
   expect(await screen.findByTestId('qr')).toHaveAttribute('data-url', getJoinUrl('ABC123', 'web'))
   expect(screen.getByRole('img', { name: 'Logo del evento' })).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.png`)
   const stage = screen.getByLabelText('Lienzo del Home').querySelector<HTMLElement>('[data-home-stage]')!
+  expect(screen.getByTestId('default-background')).toHaveAttribute('data-game', type)
   expect(stage.style.transform).toBe('')
   expect(screen.getByTestId('players')).toBeInTheDocument()
   expect(screen.getByTestId('raffle')).toBeInTheDocument()
@@ -83,12 +87,12 @@ it('uses the explicitly selected event and returns without terminating it', asyn
   const onReturn = vi.fn()
   render(<AppShell initialGame={{ gameId: 'NEW', gameName: 'NEW_EVENT', gameType: 'T1MER' }} onReturnToAdmin={onReturn} />)
   expect(await screen.findByTestId('qr')).toHaveAttribute('data-url', getJoinUrl('NEW', 'web'))
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=NEW')
-  expect(api.get).not.toHaveBeenCalledWith('/v1/game?gameId=ABC123')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/NEW')
+  expect(api.get).not.toHaveBeenCalledWith('/v2/events/ABC123')
   const adminButton = screen.getByRole('button', { name: 'Administración' })
   expect(adminButton).toHaveClass('fixed', 'bottom-3', 'right-3')
   expect(adminButton).not.toHaveTextContent('Administración')
-  expect(adminButton.querySelector('img')).toHaveAttribute('src', '/images/logo-stand-footer.png')
+  expect(adminButton.querySelector('img')).toHaveAttribute('src', '/images/stand-logo-dot.png')
   expect(adminButton.querySelector('svg')).toHaveClass('opacity-0', 'group-hover:opacity-100')
   fireEvent.click(adminButton)
   expect(onReturn).toHaveBeenCalledOnce()
@@ -152,14 +156,14 @@ it('refreshes signed URLs and removals without remounting widgets', async () => 
 })
 it('collects every STACK prize rule into the standalone prizes component', async () => {
   localStorage.setItem('gameType', 'STACK')
-  vi.mocked(api.get).mockResolvedValue(metadata('STACK', { stackPrizeRules: [
+  vi.mocked(api.get).mockResolvedValue(metadata('STACK', { rewardRules: [
     { condition: 'completed', names: ['Pizza'] }, { condition: 'top_finish', topX: 3, names: ['Copa'] }, { condition: 'raffle', names: ['Bolsa'] },
   ] }))
   render(<AppShell />)
   await screen.findByTestId('qr')
   expect(props('prizes').prizes.map((prize: { name: string }) => prize.name)).toEqual(['Pizza', 'Copa', 'Bolsa'])
-  expect(props('players').stackPrizes).toBeUndefined()
-  expect(props('ranking').stackPrizes).toBeUndefined()
+  expect(props('players').rewardSummary).toBeUndefined()
+  expect(props('ranking').rewardSummary).toBeUndefined()
 })
 it.each([true, false])('does not mount raffle when disabled or unavailable on plan (event=%s)', async event => {
   if (!event) state.plan = 'free'

@@ -30,6 +30,6 @@ it('displays and hides the timer without changing the recorded time', async () =
 
   expect(score).toHaveBeenCalledWith({ gameId: 'GAME1', playerToken: 'token', timer: '10.000', score: 0 })
   expect(onFinished).toHaveBeenCalledWith({ time: 10, difference: 0, rank: 2 })
-  expect(screen.getByRole('timer')).toHaveTextContent('??:??.?')
+  expect(screen.getByRole('timer')).toHaveTextContent('10:00.0')
   expect(screen.getByRole('timer')).not.toHaveClass('t1mer-clock__digits--counting')
 })

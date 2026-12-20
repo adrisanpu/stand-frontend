@@ -65,12 +65,12 @@ it('scans and redeems prizes without restricting the event in the general valida
 it('shows the redeemed prize image and name above the delivery confirmation and clears them on rescan', async () => {
   vi.mocked(publicApi.redeem).mockResolvedValue({
     ok: true, gameId: 'ABC123', playerId: 1, kind: 'ranking', delivered: true, label: 'adri',
-    prize: { name: 'Consola', limit: 3, imageUrl: '/console.png' },
+    prize: { name: 'Consola', limit: 3, modelId: 'camiseta' },
   })
   renderValidator()
   const message = await screen.findByText('Premio del ranking entregado a adri.')
   const image = screen.getByRole('img', { name: 'Consola' })
-  expect(image).toHaveAttribute('src', '/console.png')
+  expect(image).toHaveAttribute('src', '/prizes/previews/camiseta.png')
   expect(screen.getByText('Consola').parentElement?.nextElementSibling).toBe(message)
   expect(publicApi.redeem).toHaveBeenCalledWith('prize-token', 'ABC123')
   expect(stop).toHaveBeenCalled()
@@ -104,7 +104,7 @@ it('does not mistake a required survey for an already collected prize', async ()
   expect(screen.queryByText('Este premio ya se había entregado.')).not.toBeInTheDocument()
 })
 
-it('uses the game participant colors and configured logo', async () => {
+it('ignores legacy custom participant colors and keeps the Stand default palette with the configured logo', async () => {
   vi.mocked(publicApi.getGame).mockResolvedValue({
     ok: true, gameId: 'ABC123', gameType: 'EMPAREJA2', isActive: true,
     playerCount: 0, validatedCount: 0, recentPairs: [], joinUrl: '',
@@ -116,6 +116,6 @@ it('uses the game participant colors and configured logo', async () => {
   expect(await screen.findByRole('img', { name: 'Logo del cliente' })).toHaveAttribute(
     'src', 'https://assets.example.test/event-logo.png',
   )
-  await waitFor(() => expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#123456'))
-  expect(document.documentElement.style.getPropertyValue('--color-accent')).toBe('#654321')
+  await waitFor(() => expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#9CA3AF'))
+  expect(document.documentElement.style.getPropertyValue('--color-accent')).toBe('#D1D5DB')
 })

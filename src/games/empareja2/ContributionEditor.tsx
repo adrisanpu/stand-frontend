@@ -17,12 +17,12 @@ export default function ContributionEditor({ pairs, onChange }: { pairs: DraftPa
   const { t } = useOperatorLanguage()
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-400">
+      <p className="text-sm text-textSub">
         {t('Las parejas se publicarán para todos al guardar. Puedes añadir hasta 10 parejas por guardado.', 'Pairs will be published for everyone when you save. You can add up to 10 pairs per save.')}
       </p>
       {pairs.map((pair, pairIndex) => (
-        <fieldset key={pair.id} className="space-y-3 rounded-xl border border-white/10 p-3">
-          <legend className="text-sm text-gray-300">{t('Pareja nueva', 'New pair')} {pairIndex + 1}</legend>
+        <fieldset key={pair.id} className="space-y-3 rounded-xl border border-current/20 p-3">
+          <legend className="text-sm text-textMain">{t('Pareja nueva', 'New pair')} {pairIndex + 1}</legend>
           <div className="grid grid-cols-2 gap-3">
           {pair.characters.map((character, characterIndex) => {
             const label = `${t('Personaje', 'Character')} ${characterIndex + 1} · ${t('pareja', 'pair')} ${pairIndex + 1}`
@@ -32,15 +32,15 @@ export default function ContributionEditor({ pairs, onChange }: { pairs: DraftPa
               onChange(pairs.map((entry) => entry.id === pair.id ? { ...entry, characters } : entry))
             }
             return (
-              <div key={characterIndex} className="min-w-0 space-y-2 rounded-lg bg-white/5 p-2">
-                <p className="text-xs font-medium text-gray-300">{t('Personaje', 'Character')} {characterIndex + 1}</p>
+              <div key={characterIndex} className="min-w-0 space-y-2 rounded-lg border border-current/10 bg-surface p-2">
+                <p className="text-xs font-medium text-textMain">{t('Personaje', 'Character')} {characterIndex + 1}</p>
                 <Preview file={character.file} />
-                <label className="block text-xs text-gray-300">{t('Nombre', 'Name')}
+                <label className="block text-xs text-textMain">{t('Nombre', 'Name')}
                   <input value={character.name} maxLength={80} onChange={(event) => update({ name: event.target.value })}
                     aria-label={`${label} · ${t('Nombre', 'Name')}`}
-                    className="mt-1 block w-full min-w-0 rounded border border-white/20 bg-transparent p-2 text-sm" />
+                    className="mt-1 block w-full min-w-0 rounded border border-current/20 bg-surface p-2 text-sm text-textMain" />
                 </label>
-                <label className="block text-xs text-gray-300">{t('Imagen', 'Image')}
+                <label className="block text-xs text-textMain">{t('Imagen', 'Image')}
                   <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => update({ file: event.target.files?.[0] ?? null, uploadId: newId() })}
                     aria-label={`${label} · ${t('Imagen', 'Image')}`}
                     className="mt-1 block w-full min-w-0 text-xs" />
@@ -55,7 +55,7 @@ export default function ContributionEditor({ pairs, onChange }: { pairs: DraftPa
         </fieldset>
       ))}
       <button type="button" disabled={pairs.length >= MAX_DRAFT_PAIRS} onClick={() => onChange([...pairs, newPair()])}
-        className="rounded-lg border border-white/20 px-3 py-2 text-sm text-gray-200 disabled:opacity-50">
+        className="rounded-lg border border-primary/40 bg-primary/20 px-3 py-2 text-sm font-semibold text-textMain hover:bg-primary/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
         {t('Añadir pareja', 'Add pair')}
       </button>
     </div>

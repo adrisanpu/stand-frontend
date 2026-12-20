@@ -92,6 +92,51 @@ describe('participant survey placement', () => {
     }, 'r1')
   })
 
+  it('confirms multiple choice and rating before advancing and submitting', async () => {
+    const mixed = { ...quiz, questions: [
+      { ...quiz.questions[0], type: 'multiple' as const },
+      { id: 'q2', text: '¿Qué puntuación?', type: 'rating' as const, min: 0, max: 10, options: [] },
+    ] }
+    show(mixed)
+    fireEvent.click(await screen.findByLabelText('Pizza'))
+    fireEvent.click(screen.getByLabelText('Pasta'))
+    expect(publicApi.submitQuiz).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    const slider = screen.getByRole('slider', { name: '¿Qué puntuación?' })
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+    fireEvent.change(slider, { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+    expect(screen.getByLabelText('Pizza')).toBeChecked()
+    expect(screen.getByLabelText('Pasta')).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(screen.getByRole('slider', { name: '¿Qué puntuación?' })).toHaveValue('7')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await screen.findByText('Jugar')
+    expect(publicApi.submitQuiz).toHaveBeenCalledWith('ABC123', 'token', {
+      q1: ['ABC123_q1_a', 'ABC123_q1_b'], q2: 7,
+    }, 'r1')
+  })
+
+  it('retains partial answers on refresh and restarts if the questionnaire changes', async () => {
+    vi.useFakeTimers()
+    try {
+      const state = { ...quiz, questions: [
+        { ...quiz.questions[0], type: 'multiple' as const },
+        { id: 'q2', text: 'Rating', type: 'rating' as const, min: 0, max: 10, options: [] },
+      ] }
+      await act(async () => { show(state) })
+      fireEvent.click(screen.getByLabelText('Pizza'))
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(screen.getByLabelText('Pizza')).toBeChecked()
+      vi.mocked(publicApi.getPlayer).mockResolvedValue(response({ ...state, revision: 'r2' }))
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(screen.getByText('El cuestionario ha cambiado. Revisa y responde de nuevo.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Pizza')).not.toBeChecked()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('restores a completed survey without asking again', async () => {
     show({ ...quiz, completed: true })
     await screen.findByText('Jugar')

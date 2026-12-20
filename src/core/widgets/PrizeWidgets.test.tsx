@@ -21,7 +21,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 const prizes: HomePrize[] = [
-  { id: 'validation', slot: 'validation', heading: 'Premio', name: 'Entrada VIP', limit: 4, imageUrl: '/validation.png' },
+  { id: 'validation', slot: 'validation', heading: 'Premio', name: 'Entrada VIP', limit: 4, modelId: 'entrada' },
   { id: 'ranking', slot: 'ranking', heading: 'Premio top 2', name: 'Copa', limit: 3, topX: 2 },
   { id: 'raffle', slot: 'raffle', heading: 'Sorteo', name: 'Camiseta', limit: null },
 ]
@@ -58,7 +58,7 @@ it('shows raffle winners in a visible list with delivery controls', async () => 
   expect(screen.queryByRole('button', { name: /Ganadores/ })).not.toBeInTheDocument()
   expect(screen.getByRole('checkbox', { name: 'Premio entregado para Alice' })).toBeChecked()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Premio entregado para Bob' }))
-  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/v1/game', {
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/v2/events/GAME/delivery', {
     gameId: 'GAME',
     settings: { prizeDelivered: { gameType: 'EMPAREJA2', playerId: 2, delivered: true } },
   }))
@@ -66,17 +66,17 @@ it('shows raffle winners in a visible list with delivery controls', async () => 
 
 it('rotates through every prize with its counters', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  vi.mocked(api.get).mockImplementation(async (url: string) => url.startsWith('/v1/game/score')
+  vi.mocked(api.get).mockImplementation(async (url: string) => url.includes('/leaderboard?')
     ? { ok: true, results: [{}, {}, {}, {}] }
     : { ok: true, validatedCount: 2, raffleWinners: [{}] })
   render(<HomePrizes prizes={prizes} gameId="GAME" gameName="Event" />)
   expect(await screen.findByText('Entrada VIP')).toBeInTheDocument()
   expect(await screen.findByText('2/4')).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'Entrada VIP' })).toHaveAttribute('src', '/validation.png')
+  expect(screen.getByRole('img', { name: 'Entrada VIP' })).toHaveAttribute('src', '/prizes/previews/entrada.png')
   await act(async () => { vi.advanceTimersByTime(4000) })
   expect(screen.getByText('Copa')).toBeInTheDocument()
   expect(screen.getByText('3/3')).toBeInTheDocument()
-  expect(api.get).toHaveBeenCalledWith('/v1/game/score?gameId=GAME&limit=3')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/GAME/leaderboard?limit=3')
   await act(async () => { vi.advanceTimersByTime(4000) })
   expect(screen.getByText('Camiseta')).toBeInTheDocument()
   expect(screen.queryByText(/^\d+\/\d+$/)).not.toBeInTheDocument()

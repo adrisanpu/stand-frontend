@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
-import { archiveOperatorGame, deleteOperatorGamePermanently, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame, type OperatorGame } from '../../api/operatorGames'
+import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame, type OperatorGame } from '../../api/operatorGames'
 import { games as catalog, getGameById } from '../../games'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import GameConfigurationDialog from './GameConfigurationDialog'
 import GameShowcase from './GameShowcase'
 import { AdminIcon as ActionIcon } from './AdminIcon'
 
-export default function AdminGames() {
+export default function AdminGames({ onConfigurationChange }: { onConfigurationChange?: (open: boolean) => void } = {}) {
   const { language, t } = useOperatorLanguage()
   const [params, setParams] = useSearchParams()
   const archived = params.get('archived') === '1'
@@ -28,6 +28,13 @@ export default function AdminGames() {
   const [configureId, setConfigureId] = useState<string | null>(null)
   const [chosenId, setChosenId] = useState('')
   const actionDialog = useRef<HTMLDivElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const configuring = params.get('create') === '1' || !!params.get('setup') || !!params.get('form') || !!configureId
+
+  useEffect(() => {
+    onConfigurationChange?.(configuring)
+    return () => onConfigurationChange?.(false)
+  }, [configuring, onConfigurationChange])
 
   const runAction = async (game: OperatorGame, action: 'archive' | 'delete' | 'restore' | 'toggle') => {
     if (busy.current) return
@@ -81,15 +88,22 @@ export default function AdminGames() {
     return () => { cancelled = true }
   }, [version, archived])
 
-  const closing = games.some(game => game.lifecycleState === 'closing' || game.stackPrizeState === 'closing')
+  const closing = games.some(game => game.lifecycleState === 'closing' || game.rewardState === 'closing')
   useEffect(() => {
     if (!closing || busyId !== null || actionError || configureId) return
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void listOperatorGames(archived).then(result => {
+      const operations = games.filter(game => game.lifecycleState === 'closing' && game.operationId)
+      const refresh = operations.length
+        ? Promise.all(games.map(async game => operations.includes(game)
+          ? { ...game, ...await getCloseOperation(game.gameId, game.operationId!) } : game))
+        : listOperatorGames(archived)
+      void refresh.then(result => {
         if (!cancelled) setGames(result)
-      }).catch(() => {
-        if (!cancelled) setActionError(t(
+      }).catch(error => {
+        if (!cancelled) setActionError(error?.code === 'CloseFailed'
+          ? t('El cierre ha fallado. Recarga las partidas para comprobar su estado.', 'Closing failed. Reload events to check their status.')
+          : t(
           'No se pudo actualizar el estado de las partidas. Recarga para comprobarlo.',
           'Could not update event status. Reload events to check it.',
         ))
@@ -124,7 +138,7 @@ export default function AdminGames() {
   const typeGames = games.filter(game => typeOf(game) === selectedType)
   const statusLabel = (game: OperatorGame) => {
     if (archived) return t('Archivada', 'Archived')
-    if (game.lifecycleState === 'closing' || (!game.lifecycleState && game.stackPrizeState === 'closing')) return t('Cerrando', 'Closing')
+    if (game.lifecycleState === 'closing' || (!game.lifecycleState && game.rewardState === 'closing')) return t('Cerrando', 'Closing')
     if (game.isActive === true) return t('Activa', 'Active')
     if (game.isActive === false) return t('Pausada', 'Paused')
     return t('No disponible', 'Unavailable')
@@ -132,7 +146,7 @@ export default function AdminGames() {
   const sortValue = (game: OperatorGame) => {
     switch (sort.column) {
       case 'name': return game.gameName
-      case 'status': return archived || game.isActive !== undefined || game.lifecycleState === 'closing' || game.stackPrizeState === 'closing'
+      case 'status': return archived || game.isActive !== undefined || game.lifecycleState === 'closing' || game.rewardState === 'closing'
         ? statusLabel(game) : undefined
       case 'created': return game.createdAt ? Date.parse(game.createdAt) : undefined
       case 'players': return game.playerCount
@@ -182,9 +196,9 @@ export default function AdminGames() {
   const chosenGame = filtered.find(game => game.gameId === chosenId) ?? filtered[0]
 
   const renderActions = (game: OperatorGame | undefined) => {
-    const stack = game?.gameType.toUpperCase() === 'STACK'
-    const isClosing = !!game && (game.lifecycleState === 'closing' || (!game.lifecycleState && game.stackPrizeState === 'closing'))
-    const canEnter = !!game && (game.isActive === true || !!game.lifecycleState || (stack && (game.stackPrizeState === 'closing' || game.stackPrizeState === 'closed')))
+    const stack = ['STACK', 'DRIVE', 'CROSS'].includes(game?.gameType.toUpperCase() ?? '')
+    const isClosing = !!game && (game.lifecycleState === 'closing' || (!game.lifecycleState && game.rewardState === 'closing'))
+    const canEnter = !!game && (game.isActive === true || !!game.lifecycleState || (stack && (game.rewardState === 'closing' || game.rewardState === 'closed')))
     const blocked = !game || busyId !== null || !!actionError
     const activityLabel = isClosing ? t('Cerrando…', 'Closing…') : game?.isActive ? t('Pausar', 'Pause') : t('Reanudar', 'Resume')
     return <>
@@ -236,7 +250,8 @@ export default function AdminGames() {
     </>
   }
   return (
-    <div className="mt-6 space-y-5">
+    <div className={configuring ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'mt-6 space-y-5'}>
+      <div hidden={configuring} className="space-y-5">
       {actionError && <div role="alert" className="card space-y-2 p-4">
         <p>{actionError}</p>
         <button type="button" disabled={busyId !== null} className="rounded-xl border border-current/20 p-3 disabled:opacity-50"
@@ -261,7 +276,7 @@ export default function AdminGames() {
       <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1 sm:max-w-xl">
             <label htmlFor="event-search" className="sr-only">{t('Buscar partidas', 'Search events')}</label>
-            <input id="event-search" type="search" value={search} onChange={event => setSearch(event.target.value)}
+            <input ref={searchInput} id="event-search" type="search" value={search} onChange={event => setSearch(event.target.value)}
               placeholder={t('Buscar por nombre de partida…', 'Search by event name…')}
               className="w-full rounded-xl border border-current/20 bg-surface px-4 py-3 text-base text-textMain" />
           </div>
@@ -393,7 +408,10 @@ export default function AdminGames() {
         </div>,
         document.body,
       )}
-      {(params.get('create') === '1' || params.get('setup') || params.get('form') || configureId) && <GameConfigurationDialog
+      </div>
+      {configuring && <GameConfigurationDialog
+        embedded
+        returnFocusRef={searchInput}
         key={params.get('create') === '1' || params.get('setup') ? 'setup' : params.get('form') || configureId!}
         gameType={params.get('create') === '1' ? selectedType : undefined}
         gameId={params.get('setup') || params.get('form') || configureId || undefined}

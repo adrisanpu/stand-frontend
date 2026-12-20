@@ -9,7 +9,7 @@ import GameConfigurationDialog from './GameConfigurationDialog'
 import type { GameFormResponse } from '../formConfig'
 import { initialHomeCanvas } from '../home/canvasModel'
 
-vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }))
+vi.mock('../../api/api', () => ({ api: { get: vi.fn(), patch: vi.fn(), put: vi.fn(), post: vi.fn() } }))
 vi.mock('../../api/kivlyApi', () => ({ kivlyApi: { getAccountConnection: async () => ({ connected: false, locationId: null, locations: [] }) } }))
 const userPlan = vi.hoisted(() => ({ plan: 'event' }))
 vi.mock('../../auth/useCurrentUser', () => ({ useCurrentUser: () => ({ plan: userPlan.plan, loading: false }) }))
@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   userPlan.plan = 'event'
   snapshot = {
-    ok: true, game: { gameId: 'SELECTED', gameName: 'Selected event', gameType: 'STACK', isActive: true, lifecycleState: 'active',
+    ok: true, configRevision: 4, game: { gameId: 'SELECTED', gameName: 'Selected event', gameType: 'STACK', isActive: true, lifecycleState: 'active',
       type: { STACK: { ...DEFAULT_STACK_CONFIG } } },
     configuration: { ...DEFAULT_STACK_CONFIG }, rewardConditionsRevision: 'native-revision',
   }
@@ -33,38 +33,54 @@ beforeEach(() => {
       rules: [{ id: 'rule', condition: 'completed', groups: [{ allocations: [{ prizeId: 'pizza', quantity: 1 }] }] }] },
   }
   vi.mocked(api.get).mockImplementation(async url => structuredClone(
-    url === '/v1/prizes/catalog' ? { ok: true, catalog: [], revision: 1 }
-      : url === '/v1/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 }
-      : url.startsWith('/v1/game/stack/prizes') ? prizes
-      : url.endsWith('&home=true') ? {
+    url === '/v2/prizes/catalog' ? { ok: true, catalog: [], revision: 1 }
+      : url === '/v2/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 }
+      : url === '/v2/user/media' ? { ok: true, logo: { items: [], selectedId: null, selected: null } }
+      : url.endsWith('/rewards') ? prizes
+      : url.endsWith('/home') ? {
         ok: true, gameId: 'SELECTED', gameType: 'STACK', readOnly: false, homeRevision: 'home-r1',
         homeCanvas: initialHomeCanvas(true, true), homeBackgroundUrls: { landscape: null, portrait: null },
-      } : url.endsWith('&form=true') ? {
+      } : url.endsWith('/form') ? {
         ok: true, gameId: 'SELECTED', gameType: 'STACK', revision: 'form-r1', locked: false, readOnly: false,
         joinUrl: '/play/SELECTED', logoUrl: null, bannerUrl: null,
         formConfig: { registrationTitle: '', registrationDescription: '', quizTitle: '', quizDescription: '',
           logoKey: null, bannerKey: null, appearance: null, quizMoment: 'disabled' },
         participantFields: { email: { required: true }, phone: { enabled: true, required: true } }, questions: [],
       } : snapshot))
+  vi.mocked(api.patch).mockImplementation(async (_, body) => {
+    const request = body as { settings: { stack: Record<string, unknown> } }
+    snapshot.configuration = { ...snapshot.configuration, ...request.settings.stack }
+    return { ok: true, game: snapshot.game, configRevision: ++snapshot.configRevision }
+  })
   vi.mocked(api.put).mockImplementation(async (_, body) => {
-    const request = body as { settings?: { stack: Record<string, unknown> }; rules?: StackPrizeSettingsResponse['program']['rules'] }
-    if (request.settings) {
-      snapshot.configuration = { ...snapshot.configuration, ...request.settings.stack }
-      return { ok: true, game: snapshot.game }
-    }
+    const request = body as { rules?: StackPrizeSettingsResponse['program']['rules'] }
     return { ok: true, program: { ...prizes.program, rules: request.rules }, programRevision: 'new-revision' }
   })
 })
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals() })
-function mount() {
+function mount(embedded = false) {
   const onClose = vi.fn()
-  render(<MemoryRouter><GameConfigurationDialog gameId="SELECTED" initialSection="configuration" onClose={onClose} /></MemoryRouter>)
+  render(<MemoryRouter><GameConfigurationDialog gameId="SELECTED" initialSection="configuration" embedded={embedded} onClose={onClose} /></MemoryRouter>)
   return onClose
 }
 
+it('asks before discarding unsaved changes when returning from the embedded editor', async () => {
+  const close = mount(true)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Dirección (opcional)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  expect(screen.getByRole('alertdialog', { name: 'Descartar cambios' })).toBeInTheDocument()
+  expect(close).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
+  expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar y cerrar' }))
+  expect(close).toHaveBeenCalledOnce()
+})
+
 it('keeps the settings navigation sticky and shows only the current panel actions at its right', async () => {
   mount()
-  await screen.findByText('Lienzo sin cambios pendientes')
+  await waitFor(() => expect(screen.getByRole('tab', { name: 'Home' })).toBeEnabled())
   const nav = screen.getByRole('tablist', { name: 'Secciones de configuración' })
   const toolbar = screen.getByRole('group', { name: 'Acciones de configuración' })
   expect(nav.parentElement).toHaveClass('sticky')
@@ -74,40 +90,43 @@ it('keeps the settings navigation sticky and shows only the current panel action
   expect(screen.queryByRole('button', { name: 'Guardar lienzo' })).not.toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('tab', { name: 'Home' })).toBeEnabled())
   fireEvent.click(screen.getByRole('tab', { name: 'Home' }))
-  for (const name of ['Recargar lienzo', 'Descargar snapshot del lienzo', 'Guardar lienzo']) {
+  for (const name of ['Recargar lienzo', 'Guardar lienzo']) {
     expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument()
     expect(within(screen.getByRole('tabpanel', { name: 'Home' })).queryByRole('button', { name })).not.toBeInTheDocument()
   }
+  expect(within(screen.getByRole('tabpanel', { name: 'Home' })).getByRole('button', { name: 'Descargar snapshot del lienzo' })).toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'Guardar lienzo' })).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Mover Logo / nombre' }))
+  expect(within(toolbar).queryByText('Sin guardar')).not.toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'Mover Logo / nombre' }))
   fireEvent.click(screen.getByRole('button', { name: 'Eliminar componente' }))
   expect(within(toolbar).getByRole('button', { name: 'Guardar lienzo' })).toBeEnabled()
+  expect(within(toolbar).getByRole('button', { name: 'Recargar lienzo' }).previousElementSibling).toHaveTextContent('Sin guardar')
   fireEvent.click(within(toolbar).getByRole('button', { name: 'Recargar lienzo' }))
   expect(screen.getByRole('alertdialog', { name: 'Descartar cambios del lienzo' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
   fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
   expect(within(toolbar).getByRole('button', { name: 'Recargar formulario' })).toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'Guardar formulario' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
+  expect(within(toolbar).getByRole('button', { name: 'Recargar formulario' }).previousElementSibling).toHaveTextContent('Sin guardar')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
+  expect(within(toolbar).queryByText('Sin guardar')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Guardar lienzo' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Cuestionario' }))
-  expect(within(toolbar).getByRole('button', { name: 'Exportar respuestas' })).toBeInTheDocument()
+  expect(within(toolbar).queryByRole('button', { name: 'Exportar respuestas' })).not.toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'Guardar cuestionario' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
-  expect(await within(toolbar).findByRole('button', { name: 'Guardar condiciones' })).toBeInTheDocument()
+  expect(await within(toolbar).findByRole('button', { name: 'Guardar premios' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Exportar respuestas' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Home' }))
   expect(within(toolbar).getByRole('button', { name: 'Guardar lienzo' })).toBeEnabled()
-  expect(screen.queryByRole('button', { name: 'Guardar condiciones' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Guardar premios' })).not.toBeInTheDocument()
 })
 
-it.each(['STACK', 'BASKET', 'T1MER', 'EMPAREJA2', 'RULET4', 'L3TRAS', 'IMPOSTOR', 'SEMAFORO', 'INFOCARDS'])(
+it.each(['STACK', 'BASKET', 'T1MER', 'EMPAREJA2', 'RULETA', 'LETRAS', 'IMPOSTOR'])(
   'uses shared responsive configuration and preview columns for %s', async gameType => {
     snapshot.game.gameType = gameType
     snapshot.game.type = {}
-    const originalGet = vi.mocked(api.get).getMockImplementation()!
-    vi.mocked(api.get).mockImplementation(path => path.startsWith('/v1/game/infocards?')
-      ? Promise.resolve({ ok: true, gameId: 'SELECTED', cards: [] })
-      : originalGet(path))
     mount()
     const preview = await screen.findByRole('complementary', { name: 'Prueba del juego' })
     const grid = preview.parentElement!
@@ -129,30 +148,31 @@ it('keeps form drafts across sections and guards closing until discard is explic
     participantFields: { email: { required: true }, phone: { enabled: true, required: true } }, questions: [],
   }
   const originalGet = vi.mocked(api.get).getMockImplementation()!
-  vi.mocked(api.get).mockImplementation(path => path.endsWith('&form=true') ? Promise.resolve(form) : originalGet(path))
+  vi.mocked(api.get).mockImplementation(path => path.endsWith('/form') ? Promise.resolve(form) : originalGet(path))
   const close = mount()
   await screen.findByRole('tab', { name: 'Juego' })
   expect(screen.getByRole('tab', { name: 'Juego' })).toHaveAttribute('aria-selected', 'true')
   expect(screen.getByRole('tabpanel', { name: 'Juego' })).not.toHaveTextContent('Imágenes y colores de esta partida')
-  await screen.findByText('Lienzo sin cambios pendientes')
   await waitFor(() => expect(screen.getByRole('tab', { name: 'Home' })).toBeEnabled())
   fireEvent.click(screen.getByRole('tab', { name: 'Home' }))
-  await screen.findByRole('combobox', { name: 'Añadir componente' })
+  await screen.findByRole('button', { name: 'Añadir Texto' })
   expect(screen.getByRole('tabpanel', { name: 'Home' })).not.toHaveTextContent('Lienzo del Home')
   expect(screen.queryByText('Aspecto de la partida')).not.toBeInTheDocument()
   expect(screen.queryByText('Imágenes y colores de esta partida')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Guardar aspecto' })).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Vista previa del formulario')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
-  fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
-  expect(screen.getByLabelText('Color primario de la partida')).toBeInTheDocument()
-  expect(screen.getByLabelText('Color de acento de la partida')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('tab', { name: 'Client' }))
+  expect(screen.getByRole('combobox', { name: 'Idioma por defecto' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Color de acento de la partida')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
   expect(screen.queryByLabelText('Título del registro')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Descripción del registro')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
   expect(screen.queryByLabelText('Título del cuestionario')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Momento del cuestionario')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Color primario de la partida')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Cuestionario' }))
   expect(screen.getByRole('tabpanel', { name: 'Cuestionario' })).toBeVisible()
   expect(screen.queryByLabelText('Título del registro')).not.toBeInTheDocument()
@@ -172,8 +192,8 @@ it('keeps form drafts across sections and guards closing until discard is explic
   fireEvent.click(screen.getByRole('tab', { name: 'Cuestionario' }))
   expect(screen.queryByLabelText('Título del cuestionario')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=SELECTED&form=true')
-  expect(vi.mocked(api.get).mock.calls.filter(([url]) => url.endsWith('&form=true'))).toHaveLength(1)
+  expect(api.get).toHaveBeenCalledWith('/v2/events/SELECTED/form')
+  expect(vi.mocked(api.get).mock.calls.filter(([url]) => url.endsWith('/form'))).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
   expect(screen.getByRole('alertdialog', { name: 'Descartar cambios' })).toBeInTheDocument()
   expect(close).not.toHaveBeenCalled()
@@ -203,7 +223,7 @@ it.each(['STACK', 'T1MER'])('shows the add-rule guidance beside the event valida
   expect(qr).toHaveAttribute('data-qr-value', url)
   const addRule = await screen.findByRole('button', { name: 'Añadir regla' })
   if (gameType === 'T1MER') {
-    const save = within(screen.getByRole('group', { name: 'Acciones de configuración' })).getByRole('button', { name: 'Guardar' })
+    const save = within(screen.getByRole('group', { name: 'Acciones de configuración' })).getByRole('button', { name: 'Guardar premios' })
     expect(save).toHaveTextContent('')
     expect(save.querySelector('svg')).toBeInTheDocument()
   }
@@ -215,13 +235,12 @@ it.each(['STACK', 'T1MER'])('shows the add-rule guidance beside the event valida
 
 it('preserves canvas drafts across tabs and includes them in the discard guard', async () => {
   const close = mount()
-  await screen.findByText('Lienzo sin cambios pendientes')
   await waitFor(() => expect(screen.getByRole('tab', { name: 'Home' })).toBeEnabled())
   fireEvent.click(screen.getByRole('tab', { name: 'Home' }))
-  await screen.findByRole('combobox', { name: 'Añadir componente' })
+  await screen.findByRole('button', { name: 'Añadir Texto' })
   fireEvent.click(screen.getByRole('button', { name: 'Mover Logo / nombre' }))
   fireEvent.click(screen.getByRole('button', { name: 'Eliminar componente' }))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Añadir componente' }), { target: { value: 'text' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   fireEvent.change(screen.getByLabelText('Texto', { selector: 'textarea' }), { target: { value: 'Canvas draft' } })
   fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
   fireEvent.click(screen.getByRole('tab', { name: 'Home' }))
@@ -239,7 +258,7 @@ it('loads the selected instance and shows a raffle-only tab', async () => {
   localStorage.setItem('gameId', 'OTHER')
   mount()
   await ready()
-  expect(api.get).toHaveBeenCalledWith('/v1/game?gameId=SELECTED&configuration=true')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/SELECTED/configuration')
   expect(screen.getByRole('dialog')).toHaveAccessibleName('Selected event')
   expect(screen.queryByLabelText(/teléfono/)).not.toBeInTheDocument()
   expect(screen.getByRole('tablist', { name: 'Secciones de configuración' })).toBeInTheDocument()
@@ -269,11 +288,110 @@ it('saves only mechanics, verifies persistence and leaves conditions and registr
   fireEvent.change(screen.getByLabelText('Velocidad inicial'), { target: { value: '3' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
   expect(await screen.findByText('Configuración guardada.')).toBeInTheDocument()
-  expect(api.put).toHaveBeenCalledTimes(1)
-  expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'SELECTED', settings: { stack: {
+  expect(api.patch).toHaveBeenCalledTimes(1)
+  expect(api.patch).toHaveBeenCalledWith('/v2/events/SELECTED/configuration', { gameId: 'SELECTED', settings: { stack: {
     initialSpeed: 3, speedIncrement: DEFAULT_STACK_CONFIG.speedIncrement, maxSpeed: DEFAULT_STACK_CONFIG.maxSpeed,
     perfectTolerance: DEFAULT_STACK_CONFIG.perfectTolerance, skin: 'blocks',
-  } } })
+  } } }, { 'If-Match': '4' })
+})
+
+it('previews assigned prizes and unsaved delivery channels without awarding or saving', async () => {
+  prizes.program.catalog.push(
+    { id: 'cake', source: 'stand', name: 'Tarta', modelId: 'camiseta', stockTotal: 5 },
+    { id: 'club', source: 'kivly', name: 'Club', rewardId: 'club', locationId: 'loc', stockTotal: null },
+    { id: 'unused', source: 'stand', name: 'No asignado', stockTotal: 1 },
+  )
+  prizes.program.rules[0].groups[0].allocations.push(
+    { prizeId: 'cake', quantity: 1 }, { prizeId: 'club', quantity: 1 })
+  mount()
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  const preview = await screen.findByRole('complementary', { name: 'Vista previa de entrega' })
+  const selector = await within(preview).findByLabelText('Premio')
+  expect(within(selector).queryByRole('option', { name: 'No asignado' })).not.toBeInTheDocument()
+  expect(within(preview).getByRole('heading', { name: 'Pizza' })).toBeInTheDocument()
+  fireEvent.change(selector, { target: { value: 'stand:cake' } })
+  expect(preview.querySelector('img[src="/prizes/previews/camiseta.png"]')).toBeInTheDocument()
+  fireEvent.change(selector, { target: { value: 'kivly:club' } })
+  expect(within(preview).getByText(/vista previa de premios Kivly no está disponible/)).toBeInTheDocument()
+  fireEvent.change(selector, { target: { value: 'stand:cake' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /pantalla del juego/ }))
+  expect(within(preview).getByText(/Te enviamos el QR de tu premio por email/)).toBeInTheDocument()
+  fireEvent.click(within(preview).getByRole('tab', { name: 'Email' }))
+  expect(await within(preview).findByText('Tu premio te espera')).toBeInTheDocument()
+  expect(within(preview).getByText(/Ejemplo de QR/)).toBeInTheDocument()
+  expect(api.put).not.toHaveBeenCalled()
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('saves conditions before channels and reconciles an unconfirmed channel write without resaving conditions', async () => {
+  let channelAttempts = 0
+  vi.mocked(api.patch).mockImplementation(async (url, body) => {
+    if (url === '/v2/events/SELECTED/configuration' && typeof body === 'object' && body !== null && 'prizeNotification' in body) {
+      channelAttempts += 1
+      if (channelAttempts === 1) throw new Error('network')
+      return { ok: true, configRevision: 5, game: { gameId: 'SELECTED', prizeNotification: body.prizeNotification } }
+    }
+    throw new Error('Unexpected PATCH')
+  })
+  mount()
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
+  expect(await screen.findByText(/Las condiciones se guardaron, pero no se pudo confirmar/)).toBeInTheDocument()
+  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
+  expect(api.patch).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Comprobar canales' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeEnabled())
+  expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
+  expect(await screen.findByText('Premios guardados.')).toBeInTheDocument()
+  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
+  expect(api.patch).toHaveBeenCalledTimes(2)
+})
+
+it('does not send changed channels when conditions cannot be confirmed', async () => {
+  vi.mocked(api.put).mockRejectedValue(new Error('network'))
+  mount()
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
+  expect(await screen.findByText(/Los canales no se han enviado/)).toBeInTheDocument()
+  expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
+  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
+  expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
+})
+
+it('uses the account-selected logo in the email example', async () => {
+  const originalGet = vi.mocked(api.get).getMockImplementation()!
+  const logo = { id: 'selected', kind: 'logo', contentType: 'image/png', url: 'https://example.test/account-logo.png' }
+  vi.mocked(api.get).mockImplementation(async url => url === '/v2/user/media'
+    ? { ok: true, logo: { selectedId: 'selected', selected: logo, items: [logo] } }
+    : originalGet(url))
+  mount()
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  const preview = screen.getByRole('complementary', { name: 'Vista previa de entrega' })
+  fireEvent.click(within(preview).getByRole('tab', { name: 'Email' }))
+  expect(await within(preview).findByRole('img', { name: 'Logo' })).toHaveAttribute('src', logo.url)
+})
+
+it('warns before discarding channel changes', async () => {
+  const close = mount(true)
+  await ready()
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  expect(screen.getByRole('alertdialog', { name: 'Descartar cambios' })).toBeInTheDocument()
+  expect(close).not.toHaveBeenCalled()
+  expect(api.put).not.toHaveBeenCalled()
 })
 
 it('saves rules only with the server revision and refreshes the revision for subsequent edits', async () => {
@@ -281,14 +399,14 @@ it('saves rules only with the server revision and refreshes the revision for sub
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await screen.findByText(/Condiciones guardadas/)
-  expect(api.put).toHaveBeenCalledWith('/v1/game/stack/prizes', {
+  expect(api.put).toHaveBeenCalledWith('/v2/events/SELECTED/rewards', {
     gameId: 'SELECTED', action: 'rules', expectedRevision: 'original-revision',
     rules: [expect.objectContaining({ id: expect.any(String), groups: [{ allocations: [{ prizeId: 'pizza', quantity: 2 }] }] })],
   })
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '3' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2))
   expect(vi.mocked(api.put).mock.calls[1][1]).toMatchObject({ expectedRevision: 'new-revision' })
 })
@@ -304,9 +422,9 @@ it('syncs an edited sub-stock through the event catalog without rewriting unchan
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   expect(screen.getByLabelText('Substock Pizza')).toHaveValue('100')
   fireEvent.change(screen.getByLabelText('Substock Pizza'), { target: { value: 'x' } })
-  expect(screen.getByRole('button', { name: 'Guardar condiciones' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
   fireEvent.change(screen.getByLabelText('Substock Pizza'), { target: { value: '40' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await screen.findByText(/Condiciones guardadas/)
   expect(api.put).toHaveBeenCalledTimes(1)
   expect(vi.mocked(api.put).mock.calls[0][1]).toMatchObject({
@@ -325,7 +443,7 @@ it.each(['inactive', 'closing'] as const)('makes %s events entirely read only', 
   expect(screen.getByLabelText('Cantidad de Pizza · 1.1')).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Añadir regla' })).toBeDisabled()
   expect(screen.queryByRole('button', { name: 'Guardar configuración' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Guardar condiciones' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Guardar premios' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Sorteo' }))
   expect(screen.queryByRole('button', { name: 'Ejecutar sorteo' })).not.toBeInTheDocument()
   expect(api.put).not.toHaveBeenCalled()
@@ -342,7 +460,7 @@ it('warns before discarding drafts and prevents closing during writes', async ()
   expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   expect(onClose).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1))
   expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
@@ -352,8 +470,21 @@ it('warns before discarding drafts and prevents closing during writes', async ()
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
+it('keeps the draft revision when a later activity check reads a newer configuration', async () => {
+  mount()
+  await ready()
+  fireEvent.change(screen.getByLabelText('Velocidad inicial'), { target: { value: '3' } })
+  snapshot.configRevision = 7
+  vi.mocked(api.patch).mockRejectedValueOnce(Object.assign(new Error('Conflict'), { status: 412 }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar')
+  expect(api.patch).toHaveBeenCalledTimes(1)
+  expect(vi.mocked(api.patch).mock.calls[0][2]).toEqual({ 'If-Match': '4' })
+  expect(screen.getByRole('button', { name: 'Guardar configuración' })).toBeDisabled()
+})
+
 it('does not announce success when persistence or responses cannot be confirmed', async () => {
-  vi.mocked(api.put).mockResolvedValue({ ok: false })
+  vi.mocked(api.patch).mockResolvedValue({ ok: false })
   mount()
   await ready()
   fireEvent.change(screen.getByLabelText('Velocidad inicial'), { target: { value: '3' } })
@@ -361,6 +492,26 @@ it('does not announce success when persistence or responses cannot be confirmed'
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar')
   expect(screen.queryByText('Configuración guardada.')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Guardar configuración' })).toBeDisabled()
+})
+
+it('restores game settings without discarding registration drafts, even after a failed reload', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(api.patch).mockResolvedValue({ ok: false })
+  mount()
+  fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Dirección (opcional)' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Juego' }))
+  fireEvent.change(screen.getByLabelText('Velocidad inicial'), { target: { value: '3' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar')
+  vi.mocked(api.get).mockRejectedValueOnce(new Error('Offline'))
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar configuración' }))
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('No se pudo restaurar'))
+  expect(screen.getByLabelText('Velocidad inicial')).toHaveValue(3)
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar configuración' }))
+  await screen.findByText('Se ha restaurado la configuración guardada.')
+  fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
+  expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
 })
 
 it('shows load failures, rejects mismatched identity and allows retry', async () => {
@@ -378,9 +529,9 @@ it('rejects a stale conditions response and requires reload before retry', async
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar condiciones' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Recarga las condiciones')
-  expect(screen.getByRole('button', { name: 'Guardar condiciones' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
+  expect(await screen.findByText(/Recarga las condiciones antes de reintentar/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
   expect(screen.queryByText(/Condiciones guardadas/)).not.toBeInTheDocument()
 })
 
@@ -390,8 +541,8 @@ it('assigns catalog prizes and ranking conditions together for a new T1MER event
   snapshot.configuration = {}
   snapshot.prizeCatalog = {}
   vi.mocked(api.get).mockImplementation(async url => structuredClone(
-    url === '/v1/prizes/catalog' ? { ok: true, catalog: [{ id: 'medal', name: 'Medal', imageKey: null }], revision: 1 }
-      : url === '/v1/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 } : snapshot,
+    url === '/v2/prizes/catalog' ? { ok: true, catalog: [{ id: 'medal', name: 'Medal', imageKey: null }], revision: 1 }
+      : url === '/v2/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 } : snapshot,
   ))
   vi.mocked(api.put).mockImplementation(async (_, body) => {
     snapshot.prizeCatalog = (body as { prizeCatalog: OperatorGameConfiguration['prizeCatalog'] }).prizeCatalog
@@ -406,30 +557,26 @@ it('assigns catalog prizes and ranking conditions together for a new T1MER event
   expect(screen.queryByRole('button', { name: 'Guardar configuración' })).not.toBeInTheDocument()
   expect(screen.queryByLabelText(/^email$/i)).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Premio de la regla 1'), { target: { value: 'medal' } })
+  expect(await within(screen.getByRole('complementary', { name: 'Vista previa de entrega' }))
+    .findByRole('option', { name: 'Medal' })).toBeInTheDocument()
   fireEvent.change(top, { target: { value: '7' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   await screen.findByText('Guardado.')
-  expect(api.put).toHaveBeenCalledWith('/v1/game', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledWith('/v2/events/SELECTED/prize-catalog', expect.objectContaining({
     gameId: 'SELECTED', preserveRewardConditions: false,
     prizeCatalog: expect.objectContaining({ ranking: expect.objectContaining({ sharedPrizeId: 'medal', topX: 7 }) }),
   }))
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar regla 1' }))
+  await waitFor(() => expect(within(screen.getByRole('complementary', { name: 'Vista previa de entrega' }))
+    .getByText(/Asigna un premio a una condición/)).toBeInTheDocument())
+  expect(api.put).toHaveBeenCalledTimes(1)
 })
 
-it('offers only native-compatible conditions and cannot add rules without catalog prizes', async () => {
-  snapshot.game.gameType = 'SEMAFORO'
-  snapshot.configuration = {}
-  mount()
-  fireEvent.click(await screen.findByRole('tab', { name: 'Premios' }))
-  expect(await screen.findByText('Añade premios en Administración > Premios antes de asignarlos a esta partida.')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Guardar condiciones' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Añadir regla' })).toBeDisabled()
-  expect(screen.queryByText('consiga una puntuación')).not.toBeInTheDocument()
-})
 
-it('retains L3TRAS drafts across parent renders and allows correcting validation errors', async () => {
-  snapshot.game.gameType = 'L3TRAS'
+it('retains LETRAS drafts across parent renders and allows correcting validation errors', async () => {
+  snapshot.game.gameType = 'LETRAS'
   snapshot.game.type = {}
-  snapshot.configuration = { objectiveWord: 'ORIGINAL', validationTimeLimitSeconds: 60 }
+  snapshot.configuration = { objectiveWord: 'ORIGINAL', primaryColor: '#1B7F5C', accentColor: '#D4A037' }
   mount()
   fireEvent.click(await screen.findByRole('tab', { name: 'Juego' }))
   const word = await screen.findByPlaceholderText('STAND')
@@ -468,40 +615,6 @@ it('traps keyboard focus, restores the trigger and blocks background interaction
   trigger.remove()
 })
 
-it.each([true, false])('guards INFOCARDS generation and custom interactions with active=%s', async active => {
-  snapshot.game.gameType = 'INFOCARDS'
-  snapshot.game.type = {}
-  snapshot.game.isActive = active
-  snapshot.game.lifecycleState = active ? 'active' : 'inactive'
-  snapshot.configuration = {}
-  vi.mocked(api.get).mockImplementation(async url => structuredClone(
-    url.startsWith('/v1/game/infocards') ? { ok: true, gameId: 'SELECTED', cards: [] } : snapshot,
-  ))
-  let finish!: (value: unknown) => void
-  vi.mocked(api.post).mockImplementation(() => new Promise(resolve => { finish = resolve }))
-  const onClose = mount()
-  const text = await screen.findByPlaceholderText('Describe tu producto, servicio o marca aquí...')
-  await screen.findByText(/Aún no hay tarjetas/)
-  const generate = screen.getByRole('button', { name: 'Generar tarjetas' })
-  if (!active) {
-    expect(text).toBeDisabled()
-    expect(generate).toBeDisabled()
-    const pdf = screen.getByRole('button', { name: /PDF/ })
-    expect(pdf).toHaveAttribute('aria-disabled', 'true')
-    fireEvent.drop(pdf, { dataTransfer: { files: [new File(['pdf'], 'a.pdf', { type: 'application/pdf' })] } })
-    expect(api.post).not.toHaveBeenCalled()
-    return
-  }
-  fireEvent.change(text, { target: { value: 'Product description' } })
-  fireEvent.click(generate)
-  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
-  expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
-  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-  expect(onClose).not.toHaveBeenCalled()
-  await act(async () => finish({ ok: true, gameId: 'SELECTED', cards: [] }))
-  expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeEnabled()
-  expect(onClose).not.toHaveBeenCalled()
-})
 
 it('blocks closing throughout the persistence confirmation', async () => {
   const onClose = mount()
@@ -511,7 +624,7 @@ it('blocks closing throughout the persistence confirmation', async () => {
     .mockImplementationOnce(async () => structuredClone(snapshot))
     .mockImplementationOnce(() => new Promise(resolve => { confirm = resolve }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
-  await waitFor(() => expect(api.put).toHaveBeenCalledOnce())
+  await waitFor(() => expect(api.patch).toHaveBeenCalledOnce())
   expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(onClose).not.toHaveBeenCalled()
@@ -541,7 +654,7 @@ it.each(['visibility', 'launch'])('blocks closing during raffle %s', async actio
   await waitFor(() => expect(screen.getByRole('switch', { name: 'Mostrar sorteo en el home' })).toBeEnabled())
   let finish!: (value: unknown) => void
   if (action === 'visibility') {
-    vi.mocked(api.put).mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    vi.mocked(api.patch).mockImplementation(() => new Promise(resolve => { finish = resolve }))
     fireEvent.click(screen.getByRole('switch', { name: 'Mostrar sorteo en el home' }))
   } else {
     vi.mocked(api.post).mockImplementation(() => new Promise(resolve => { finish = resolve }))
@@ -550,6 +663,6 @@ it.each(['visibility', 'launch'])('blocks closing during raffle %s', async actio
   expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeDisabled()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(onClose).not.toHaveBeenCalled()
-  await act(async () => finish({ ok: true, winners: [] }))
+  await act(async () => finish({ ok: true, configRevision: 5, winners: [] }))
   expect(screen.getByRole('button', { name: 'Cerrar configuración' })).toBeEnabled()
 })

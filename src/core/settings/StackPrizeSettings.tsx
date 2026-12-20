@@ -3,8 +3,11 @@ import { stackPrizeApi, type StackPrizeItem, type StackPrizeProgram, type StackP
 import {
   kivlyApi, type KivlyReward, type KivlyRewardDetail, type KivlyRewardDraft, type KivlyRewardUpdate,
 } from '../../api/kivlyApi'
-import { PrizeImageError, uploadPrizeImage, validatePrizeImage } from '../../api/prizeMedia'
 import { fetchSharedPrizeCatalog, type SharedPrize } from '../../api/sharedPrizeCatalog'
+import {
+  PRIZE_MODELS, prizeModelLabel, prizeModelPreviewUrl, resolvePrizeModelId, type PrizeModelId,
+} from '../prizeModels'
+import PrizeModelPicker from '../widgets/PrizeModelPicker'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import SaveButton from '../ui/SaveButton'
 import { inventoryReasonText } from '../inventoryReason'
@@ -81,29 +84,17 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
   const [rewardUpdateUncertain, setRewardUpdateUncertain] = useState(false)
   const [editingPrize, setEditingPrize] = useState<StackPrizeItem | null>(null)
   const [editingReward, setEditingReward] = useState<KivlyRewardDetail | null>(null)
-  const [rewardImage, setRewardImage] = useState<File | null>(null)
-  const [rewardImagePreview, setRewardImagePreview] = useState('')
-  const [imageRemoved, setImageRemoved] = useState(false)
+  const [rewardModelId, setRewardModelId] = useState<PrizeModelId | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [createSource, setCreateSource] = useState<'stand' | 'kivly'>('stand')
   const [initialStock, setInitialStock] = useState<{ stand: number | null; kivly: number | null }>({ stand: null, kivly: null })
-  const [validatingImage, setValidatingImage] = useState(false)
   const [search, setSearch] = useState('')
-  const [activeImageActions, setActiveImageActions] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
   const [catalogRevision, setCatalogRevision] = useState(0)
   const [dirty, setDirty] = useState(false)
-  const previews = useRef(new Map<string, string>())
   const catalogScroller = useRef<HTMLDivElement | null>(null)
   const uncertainRewardTitle = useRef<string | null>(null)
-  useEffect(() => () => {
-    previews.current.forEach((url) => URL.revokeObjectURL(url))
-    previews.current.clear()
-  }, [gameId])
-  useEffect(() => () => {
-    if (rewardImagePreview) URL.revokeObjectURL(rewardImagePreview)
-  }, [rewardImagePreview])
   useEffect(() => {
     let cancelled = false
     setData(null)
@@ -183,9 +174,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     setRewardForm(emptyKivlyRewardForm)
     setEditingPrize(null)
     setEditingReward(null)
-    setRewardImage(null)
-    setRewardImagePreview('')
-    setImageRemoved(false)
+    setRewardModelId(null)
     setCreateOpen(false)
     setInitialStock({ stand: null, kivly: null })
     setSearch('')
@@ -207,30 +196,11 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     setRewardError('')
     setRewardMessage('')
   }
-  const updateDraftImage = async (file: File) => {
-    setValidatingImage(true)
-    try {
-      await validatePrizeImage(file)
-      const preview = URL.createObjectURL(file)
-      setRewardImage(file)
-      setRewardImagePreview(preview)
-      setImageRemoved(false)
-      setRewardError('')
-    } catch (cause) {
-      setRewardError(cause instanceof PrizeImageError
-        ? t('Selecciona una imagen PNG válida de como máximo 5 MB.', 'Choose a valid PNG image no larger than 5 MB.')
-        : cause instanceof Error ? cause.message : t('No se pudo leer la imagen.', 'Could not read the image.'))
-    } finally {
-      setValidatingImage(false)
-    }
-  }
   const run = async (work: () => Promise<void>) => {
     if (busy) return
     setBusy(true); onSavingChange?.(true); setError(''); setMessage('')
     try { await work() } catch (cause) {
-      setError(cause instanceof PrizeImageError
-        ? t('Selecciona una imagen PNG válida de como máximo 5 MB.', 'Choose a valid PNG image no larger than 5 MB.')
-        : cause instanceof Error ? cause.message : t('No se pudo guardar.', 'Could not save.'))
+      setError(cause instanceof Error ? cause.message : t('No se pudo guardar.', 'Could not save.'))
     } finally { setBusy(false); onSavingChange?.(false) }
   }
   const save = () => run(async () => {
@@ -247,29 +217,26 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     setData((previous) => previous ? {
       ...previous, program: saved, enabled: true,
     } : previous)
-    onPersist({ stackPrizeProgram: saved, prizeCatalog: {} })
+    onPersist({ rewardProgram: saved, prizeCatalog: {} })
     setMessage(t('Premios guardados. Los premios ya ganados se conservan.', 'Prizes saved. Previously earned prizes are preserved.'))
     try { setData(await stackPrizeApi.get(gameId)) } catch {
       setMessage(t('Premios guardados. No se pudo refrescar la disponibilidad; recarga para verla actualizada.',
         'Prizes saved. Availability could not be refreshed; reload to see updated balances.'))
     }
   })
-  const chooseImage = (prize: StackPrizeItem, file: File) => run(async () => {
+  const chooseModel = (prize: StackPrizeItem, modelId: PrizeModelId | null) => {
     if (!program) return
     const configured = program.catalog.some((item) => item.id === prize.id)
-    if (!configured && program.catalog.length >= 32) throw new Error(t('El catálogo admite hasta 32 premios.', 'The catalog supports up to 32 prizes.'))
-    await validatePrizeImage(file)
-    const imageKey = await uploadPrizeImage(gameId, 'ranking', file)
-    const oldPreview = previews.current.get(prize.id)
-    if (oldPreview) URL.revokeObjectURL(oldPreview)
-    const imageUrl = URL.createObjectURL(file)
+    if (!configured && program.catalog.length >= 32) {
+      setError(t('El catálogo admite hasta 32 premios.', 'The catalog supports up to 32 prizes.'))
+      return
+    }
     const id = configured ? prize.id : newId()
-    previews.current.set(id, imageUrl)
     change({ ...program, catalog: configured
-      ? program.catalog.map((item) => item.id === prize.id ? { ...item, imageKey, imageUrl } : item)
-      : [...program.catalog, { ...prize, id, imageKey, imageUrl }] })
-    setMessage(t('Imagen preparada; guarda para aplicarla.', 'Image ready; save to apply it.'))
-  })
+      ? program.catalog.map((item) => item.id === prize.id ? { ...item, modelId } : item)
+      : [...program.catalog, { ...prize, id, modelId }] })
+    setMessage(t('Modelo 3D preparado; guarda para aplicarlo.', '3D model ready; save to apply it.'))
+  }
   const createKivlyReward = async () => {
     const editing = editingPrize?.source === 'kivly' ? editingPrize : null
     const configured = editing ? program?.catalog.some((item) => item.id === editing.id) : false
@@ -341,21 +308,13 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     let creationRequested = false
     let updateRequested = false
     try {
-      const imageKey = rewardImage ? await uploadPrizeImage(gameId, 'ranking', rewardImage) : undefined
       if (editing && update) {
         updateRequested = true
         const reward = await kivlyApi.updateReward(gameId, editing.rewardId!, update)
         const id = configured ? editing.id : newId()
-        const imageUrl = rewardImage ? URL.createObjectURL(rewardImage)
-          : imageRemoved ? null : editing.imageUrl ?? null
-        const oldPreview = previews.current.get(id)
-        if (oldPreview) URL.revokeObjectURL(oldPreview)
-        if (rewardImage && imageUrl) previews.current.set(id, imageUrl)
-        else previews.current.delete(id)
         const nextPrize: StackPrizeItem = {
           ...editing, id, name: reward.name, stockTotal: initialStock.kivly,
-          imageKey: imageKey ?? (imageRemoved ? null : editing.imageKey ?? null),
-          imageUrl,
+          modelId: rewardModelId,
         }
         change({ ...program, catalog: configured
           ? program.catalog.map((item) => item.id === editing.id ? nextPrize : item)
@@ -363,23 +322,21 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
         setRewards((previous) => previous.map((item) =>
           item.id === reward.id ? { ...item, name: reward.name } : item))
         resetPrizeForm()
-        setMessage(t('Premio actualizado en Kivly. Guarda para aplicar el límite por evento y la imagen.',
-          'Reward updated in Kivly. Save to apply the event cap and image.'))
+        setMessage(t('Premio actualizado en Kivly. Guarda para aplicar el límite por evento y el modelo 3D.',
+          'Reward updated in Kivly. Save to apply the event cap and 3D model.'))
       } else {
         creationRequested = true
         const reward = await kivlyApi.createReward(gameId, draft)
         const id = newId()
-        const imageUrl = rewardImage ? URL.createObjectURL(rewardImage) : reward.imageUrl
-        if (rewardImage && imageUrl) previews.current.set(id, imageUrl)
         change({ ...program, catalog: [...program.catalog, {
           id, source: 'kivly', rewardId: reward.id, locationId, name: reward.name,
-          stockTotal: initialStock.kivly, ...(imageKey ? { imageKey } : {}), imageUrl,
+          stockTotal: initialStock.kivly, modelId: rewardModelId, imageUrl: reward.imageUrl,
         }] })
         resetPrizeForm()
         uncertainRewardTitle.current = null
         setRewardCreationUncertain(false)
-        setMessage(t('Premio creado en Kivly. Guarda para aplicar el límite por evento y la imagen.',
-          'Reward created in Kivly. Save to apply the event cap and image.'))
+        setMessage(t('Premio creado en Kivly. Guarda para aplicar el límite por evento y el modelo 3D.',
+          'Reward created in Kivly. Save to apply the event cap and 3D model.'))
       }
       setCatalogRevision((revision) => revision + 1)
     } catch (cause) {
@@ -425,11 +382,11 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     !program.catalog.some((item) => item.source === 'stand' && item.sharedPrizeId === prize.id))
     .map((prize): StackPrizeItem => ({
       id: `shared_${prize.id}`, source: 'stand', sharedPrizeId: prize.id, name: prize.name,
-      imageKey: prize.imageKey, imageUrl: prize.imageUrl ?? null, stockTotal: null,
+      modelId: prize.modelId ?? null, imageKey: prize.imageKey, imageUrl: prize.imageUrl ?? null, stockTotal: null,
     })), ...(basket ? [] : rewards.filter((reward) => !program.catalog.some((prize) =>
     prize.source === 'kivly' && prize.rewardId === reward.id && prize.locationId === locationId)).map((reward): StackPrizeItem => ({
       id: `kivly_${reward.id}`, source: 'kivly', rewardId: reward.id, name: reward.name,
-      locationId: locationId ?? '', stockTotal: null, imageUrl: reward.imageUrl,
+      locationId: locationId ?? '', stockTotal: null, modelId: null, imageUrl: reward.imageUrl,
     })))]
   const parsedRewardValue = Number(rewardForm.value)
   const parsedPointsRequired = Number(rewardForm.pointsRequired)
@@ -456,18 +413,16 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     if (!program || !shared || (!editing && program.catalog.length >= 32)
       || !validCap(initialStock.stand)) return
     const id = editing?.id ?? newId()
+    const modelId = shared.modelId ?? null
     const imageKey = shared.imageKey
     const imageUrl = shared.imageUrl ?? null
-    const previousPreview = previews.current.get(id)
-    if (previousPreview) URL.revokeObjectURL(previousPreview)
-    previews.current.delete(id)
     change({
       ...program,
       catalog: editing ? program.catalog.map((item) => item.id === id ? {
-        ...item, name: shared.name, sharedPrizeId: shared.id, stockTotal: initialStock.stand, imageKey, imageUrl,
+        ...item, name: shared.name, sharedPrizeId: shared.id, stockTotal: initialStock.stand, modelId, imageKey, imageUrl,
       } : item) : [...program.catalog, {
         id, source: 'stand', name: shared.name, sharedPrizeId: shared.id, limit: null, stockTotal: initialStock.stand,
-        imageKey, imageUrl,
+        modelId, imageKey, imageUrl,
       }],
     })
     resetPrizeForm()
@@ -482,9 +437,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     setCreateSource('stand')
     setSharedPrizeId('')
     setRewardForm(emptyKivlyRewardForm)
-    setRewardImage(null)
-    setRewardImagePreview('')
-    setImageRemoved(false)
+    setRewardModelId(null)
     setInitialStock({ stand: null, kivly: null })
     setRewardError('')
     setRewardMessage('')
@@ -512,9 +465,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
       maxRedemptionsPerUser: reward.maxRedemptionsPerUser == null ? '' : String(reward.maxRedemptionsPerUser),
     })
     setInitialStock((previous) => ({ ...previous, kivly: prize.stockTotal }))
-    setRewardImage(null)
-    setRewardImagePreview(prize.imageUrl ?? '')
-    setImageRemoved(false)
+    setRewardModelId(resolvePrizeModelId(prize.modelId))
     setRewardError('')
     setRewardMessage('')
     setRewardUpdateUncertain(false)
@@ -531,7 +482,6 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
       setSharedPrizeId(prize.sharedPrizeId ?? sharedCatalog.find((item) =>
         item.name === prize.name && item.imageKey === prize.imageKey)?.id ?? '')
       setInitialStock((previous) => ({ ...previous, stand: prize.stockTotal }))
-      setImageRemoved(false)
       setRewardError('')
       setCreateOpen(true)
       return
@@ -576,7 +526,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     </div>}
     {!editable && <p role="status" className="text-sm text-textSub">{t('El juego se está cerrando o está cerrado. Los premios no se pueden editar.',
       'The game is closing or closed. Prizes cannot be edited.')}</p>}
-    <fieldset disabled={busy || validatingImage || !editable} className="space-y-4">
+    <fieldset disabled={busy || !editable} className="space-y-4">
       <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -629,37 +579,25 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
                   onChange={(event) => setInitialStock({ ...initialStock, [createSource]: event.target.value === '' ? null : event.target.valueAsNumber })} />
               </label>
               {createSource === 'stand'
-                ? <div className="space-y-1 text-xs text-textSub">
-                  <span>{t('Imagen del catálogo general', 'Shared catalog image')}</span>
-                  {sharedCatalog.find((prize) => prize.id === sharedPrizeId)?.imageUrl
-                    ? <img src={sharedCatalog.find((prize) => prize.id === sharedPrizeId)?.imageUrl ?? ''}
-                        alt="" className="h-8 w-8 rounded object-contain" />
-                    : <span className="text-xs">{t('Sin imagen', 'No image')}</span>}
-                </div>
-                : <div className="space-y-1 text-xs text-textSub">
-                <label className="block space-y-1">
-                  <span>{t('Imagen PNG', 'PNG image')}</span>
-                  <span className="flex h-8 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-white/25 px-2 text-xs hover:border-primary/60">
-                    {rewardImagePreview && <img
-                      src={rewardImagePreview}
-                      alt={editingPrize ? t('Vista previa del premio', 'Prize preview') : t('Vista previa del nuevo premio', 'New prize preview')}
-                      className="h-6 w-6 shrink-0 object-contain" />}
-                    <span className="truncate">{rewardImage?.name ?? t('Subir imagen', 'Upload image')}</span>
-                    <input type="file" accept="image/png" className="sr-only"
-                      aria-label={t('Imagen del nuevo premio Kivly', 'New Kivly reward image')}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0]
-                        event.target.value = ''
-                        if (file) void updateDraftImage(file)
-                      }} />
-                  </span>
-                </label>
-                {rewardImagePreview && <button type="button"
-                  className="text-xs underline" onClick={() => {
-                    setRewardImage(null)
-                    setRewardImagePreview('')
-                    setImageRemoved(!!editingPrize)
-                  }}>{t('Quitar imagen', 'Remove image')}</button>}
+                ? (() => {
+                  const selectedModelId = resolvePrizeModelId(sharedCatalog.find((prize) => prize.id === sharedPrizeId)?.modelId)
+                  return <div className="space-y-1 text-xs text-textSub">
+                    <span>{t('Modelo 3D del catálogo general', 'Shared catalog 3D model')}</span>
+                    {selectedModelId
+                      ? <div className="flex items-center gap-2">
+                          <img src={prizeModelPreviewUrl(selectedModelId)} alt="" className="h-8 w-8 rounded object-contain" />
+                          <span className="text-textMain">{prizeModelLabel(selectedModelId, t)}</span>
+                        </div>
+                      : <span className="text-xs">{t('Sin modelo 3D', 'No 3D model')}</span>}
+                  </div>
+                })()
+                : <div className="col-span-2 sm:col-span-4">
+                  <PrizeModelPicker
+                    value={rewardModelId}
+                    disabled={busy || !editable}
+                    showPreview
+                    onChange={setRewardModelId}
+                  />
                 </div>}
             </div>
           {!validInitialStock && <p role="alert" className="text-xs text-red-300">{t('El límite debe ser un entero ≥ 0 o vacío (sin reserva).', 'Cap must be a whole number ≥ 0 or empty (no reservation).')}</p>}
@@ -771,45 +709,19 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
             const configured = program.catalog.some((item) => item.id === prize.id)
             const stock = data.inventory.find((item) => item.prizeId === prize.id)
             const shared = data.globalInventory?.find(item => item.prizeId === prize.id)
-            const actionsVisible = activeImageActions === prize.id
+            const prizeModelId = resolvePrizeModelId(prize.modelId)
             return <article key={prize.id} aria-label={prize.name}
               className="min-w-0 shrink-0 basis-[78%] snap-start overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] text-sm sm:basis-[calc((100%_-_0.5rem)/2)] lg:basis-[calc((100%_-_1.5rem)/4)]">
-              <div className="group relative aspect-[4/3] w-full overflow-hidden bg-transparent"
-                onKeyDown={(event) => { if (event.key === 'Escape') setActiveImageActions(null) }}>
-              <button type="button" className="block h-full w-full"
-                aria-label={`${t('Opciones de imagen para', 'Image options for')} ${prize.name}`}
-                aria-expanded={actionsVisible} onClick={() => setActiveImageActions(actionsVisible ? null : prize.id)}
-                disabled={prize.source === 'stand' || (!configured && program.catalog.length >= 32)}>
-                {prize.imageUrl
-                  ? <img src={prize.imageUrl} alt={`${t('Vista previa del premio', 'Prize preview')} ${prize.name}`} className="h-full w-full object-contain" />
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-transparent flex items-center justify-center p-2">
+                {prizeModelId
+                  ? <img src={prizeModelPreviewUrl(prizeModelId)} alt={`${t('Vista previa del premio', 'Prize preview')} ${prize.name}`} className="h-full w-full object-contain" />
                   : <span className="flex h-full items-center justify-center text-4xl font-black text-gray-300">{prize.name.slice(0, 1).toUpperCase()}</span>}
-              </button>
-                {prize.source === 'kivly' && <div className={`absolute inset-0 flex flex-wrap content-center items-center justify-center gap-2 bg-black/65 p-2 transition-opacity group-focus-within:opacity-100 group-focus-within:pointer-events-auto ${actionsVisible ? 'opacity-100' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'}`}>
-                  <label className="cursor-pointer rounded-lg bg-white px-3 py-2 text-xs font-semibold text-gray-950 focus-within:ring-2 focus-within:ring-primary">
-                    {t('Subir', 'Upload')}
-                    <input type="file" accept="image/png" className="sr-only" disabled={!configured && program.catalog.length >= 32}
-                      aria-label={`${t('Imagen de', 'Image for')} ${prize.name}`} onChange={(event) => {
-                      const file = event.target.files?.[0]
-                      event.target.value = ''
-                      if (file) void chooseImage(prize, file)
-                    }} />
-                  </label>
-                  {prize.imageUrl && configured && <button type="button" className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-red-700"
-                    aria-label={`${t('Quitar imagen de', 'Remove image for')} ${prize.name}`}
-                    onClick={() => {
-                      const preview = previews.current.get(prize.id)
-                      if (preview) URL.revokeObjectURL(preview)
-                      previews.current.delete(prize.id)
-                      change({ ...program, catalog: program.catalog.map((item) =>
-                        item.id === prize.id ? { ...item, imageKey: null, imageUrl: null } : item) })
-                    }}>{t('Quitar', 'Remove')}</button>}
-                </div>}
               </div>
               <div className="space-y-3 p-3">
                 <div className="flex items-start gap-2">
                   <h4 className="min-w-0 flex-1 break-words font-semibold">{prize.name}</h4>
                   <span className="flex h-7 max-w-[5rem] shrink-0 items-center">
-                    <img src={prize.source === 'kivly' ? '/images/logo-kivly-footer.png' : '/images/logo-stand-footer.png'}
+                    <img src={prize.source === 'kivly' ? '/images/logo-kivly-footer.png' : '/images/stand-logo-dot.png'}
                       alt={prize.source === 'kivly' ? 'Kivly' : 'STAND'} className="max-h-5 max-w-full object-contain" />
                   </span>
                   <button type="button" className="shrink-0 text-xs underline" disabled={!configured}
@@ -818,6 +730,25 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
                     {t('Editar', 'Edit')}
                   </button>
                 </div>
+                {prize.source === 'kivly' && (
+                  <label className="block text-xs text-textSub">
+                    {t('Modelo 3D', '3D model')}
+                    <select
+                      aria-label={`${t('Modelo 3D de', '3D model for')} ${prize.name}`}
+                      className={`${selectField} mt-1 w-full text-textMain`}
+                      value={prizeModelId ?? ''}
+                      disabled={!configured && program.catalog.length >= 32}
+                      onChange={(event) => chooseModel(prize, resolvePrizeModelId(event.target.value))}
+                    >
+                      <option value="">{t('Sin modelo', 'No model')}</option>
+                      {PRIZE_MODELS.map((model) => (
+                        <option key={model.id} value={model.id}>
+                          {prizeModelLabel(model.id, t)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <span className="rounded-lg bg-black/15 p-2 text-textSub">{t('Reserva disponible', 'Available reservation')}: <strong className="text-textMain">{prize.stockTotal === null ? t('Sin reserva', 'No reservation') : stock?.remaining ?? '—'}</strong></span>
                     <span className="rounded-lg bg-black/15 p-2 text-textSub">{t('Disponible compartido', 'Shared available')}: <strong className="text-textMain">{shared ? shared.reason ? t('No disponible', 'Unavailable') : shared.remaining : '—'}</strong></span>
@@ -857,8 +788,8 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
           <a href="/admin/prizes" className="underline">{t('Abrir inventario general', 'Open general inventory')}</a></p>
         {data.globalInventory == null && <p className="text-xs text-amber-300">{t('No se pudo consultar la disponibilidad de las reservas.',
           'Reservation availability could not be checked.')}</p>}
-        <p className="text-xs text-textSub">{t('El nombre y la imagen se administran en el catálogo general de Premios.',
-          'Names and images are managed in the shared Prizes catalog.')}</p>
+        <p className="text-xs text-textSub">{t('El nombre y el modelo 3D se administran en el catálogo general de Premios.',
+          'Names and 3D models are managed in the shared Prizes catalog.')}</p>
       </section>
       {data.allocations.some(item => item.inventoryReasons && Object.keys(item.inventoryReasons).length > 0) && <section className="space-y-2 text-sm"
         aria-label={t('Premios no asignados por inventario', 'Prizes not assigned due to inventory')}>
@@ -913,7 +844,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     </section>}
     </div>
     <div className="settings-footer border-t border-white/10 pt-3">
-      <SaveButton className="w-full" disabled={busy || validatingImage || !editable || invalidProgram || (!dirty && data.enabled)}
+      <SaveButton className="w-full" disabled={busy || !editable || invalidProgram || (!dirty && data.enabled)}
         onClick={() => void save()}>{busy ? t('Guardando…', 'Saving…') : t('Guardar premios', 'Save prizes')}</SaveButton>
     </div>
   </div>

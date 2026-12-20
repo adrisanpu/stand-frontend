@@ -39,7 +39,7 @@ export default function AccountInformation({ user, loading = false, showEmail = 
     setStartingCheckout(true)
     setCheckoutError(false)
     try {
-      const data = await api.post<{ checkoutUrl: string }>('/v1/billing/checkout', {})
+      const data = await api.post<{ checkoutUrl: string }>('/v2/billing/checkout', {})
       if (!data.checkoutUrl) throw new Error('No checkout URL received')
       window.location.assign(data.checkoutUrl)
     } catch (error) {

@@ -7,7 +7,6 @@ import JoinForm from './JoinForm'
 import ParticipantPrizePromo from './ParticipantPrizePromo'
 import { ParticipantLanguageProvider, ParticipantLanguageSelector } from './participantLanguage'
 import type { PrizeCatalog } from '../prizes'
-import { prizeText } from '../../test/prizeText'
 
 vi.mock('../../api/publicApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../api/publicApi')>(),
@@ -19,6 +18,7 @@ const meta: PublicGameResponse = {
   ok: true, gameId: 'ABC123', gameType: 'T1MER', isActive: true,
   playMode: 'mobile', joinChannel: 'web', playerCount: 0, validatedCount: 0,
   recentPairs: [], joinUrl: '/play/ABC123',
+  participantFields: { phone: { enabled: true, required: true } },
 }
 beforeEach(() => {
   vi.clearAllMocks()
@@ -48,14 +48,35 @@ afterEach(() => {
 })
 
 const catalog: PrizeCatalog = {
-  validation: { name: 'Mochila', limit: 20, imageKey: 'validation.png', imageUrl: '/prizes/backpack.png' },
-  ranking: { name: 'Auriculares', limit: null, topX: 3, imageKey: 'ranking.png', imageUrl: '/prizes/headphones.png' },
-  raffle: { name: 'Sorteo secreto', limit: 1, imageUrl: '/prizes/raffle.png' },
+  validation: { name: 'Mochila', limit: 20, modelId: 'camiseta', imageKey: 'validation.png', imageUrl: '/prizes/backpack.png' },
+  ranking: { name: 'Auriculares', limit: null, topX: 3, modelId: 'entrada', imageKey: 'ranking.png', imageUrl: '/prizes/headphones.png' },
+  raffle: { name: 'Sorteo secreto', limit: 1, modelId: 'chupito', imageUrl: '/prizes/raffle.png' },
 }
+
+it('places the configured logo before progress, email and continue without duplicating it', () => {
+  const { container } = render(<JoinForm preview gameId="ABC123" gameMeta={{
+    ...meta,
+    formLogoUrl: '/form-logo.png',
+    formConfig: {
+      registrationTitle: '', registrationDescription: '', quizTitle: '', quizDescription: '',
+      logoKey: 'logo', bannerKey: null, appearance: null, quizMoment: 'disabled',
+    },
+  }} onJoined={vi.fn()} />)
+  const form = container.querySelector('form')!
+  const logo = form.querySelector('img')!
+  const progress = form.querySelector('.overlay-game-host__step-progress')!
+  const email = screen.getByLabelText('Email *')
+  const button = screen.getByRole('button', { name: 'Continuar' })
+  expect(form.querySelectorAll('img')).toHaveLength(1)
+  expect(logo).toHaveAttribute('src', '/form-logo.png')
+  for (const [before, after] of [[logo, progress], [progress, email], [email, button]]) {
+    expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  }
+})
 
 it('collects only enabled optional fields after the email step and binds them to verification', async () => {
   render(<JoinForm gameId="ABC123" gameMeta={{ ...meta, participantFields: {
-    address: { enabled: true }, company: { enabled: true }, sex: { enabled: true }, jobTitle: { enabled: true }, birthDate: { enabled: true },
+    phone: { enabled: true, required: true }, address: { enabled: true }, company: { enabled: true }, sex: { enabled: true }, jobTitle: { enabled: true }, birthDate: { enabled: true },
   } }} onJoined={vi.fn()} />)
   expect(screen.queryByLabelText('Dirección (opcional)')).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'player@example.com' } })
@@ -77,6 +98,49 @@ it('collects only enabled optional fields after the email step and binds them to
   }))
   expect(savePlayerSession).not.toHaveBeenCalled()
   expect(publicApi.requestEmailCode).not.toHaveBeenCalledWith(expect.objectContaining({ jobTitle: expect.anything() }))
+})
+
+it.each([
+  ['address', 'Dirección', 'La dirección es obligatoria.', 'Calle 1'],
+  ['company', 'Empresa', 'La empresa es obligatoria.', 'ACME'],
+  ['sex', 'Sexo', 'El sexo es obligatorio.', 'female'],
+  ['birthDate', 'Fecha de nacimiento', 'La fecha de nacimiento es obligatoria.', '1990-02-20'],
+] as const)('requires the configured %s field before requesting a code', async (key, label, error, value) => {
+  render(<JoinForm gameId="ABC123" gameMeta={{ ...meta, participantFields: {
+    phone: { enabled: false, required: false }, [key]: { enabled: true, required: true },
+  } }} onJoined={vi.fn()} />)
+  fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'player@example.com' } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar' })) })
+  fireEvent.change(screen.getByLabelText('Nombre completo *'), { target: { value: 'Ana' } })
+  fireEvent.click(screen.getByRole('checkbox'))
+  const field = screen.getByLabelText(`${label} *`)
+  expect(field).toBeRequired()
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }))
+  expect(screen.getByRole('alert')).toHaveTextContent(error)
+  expect(publicApi.requestEmailCode).not.toHaveBeenCalled()
+  fireEvent.change(field, { target: { value } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enviar código' })) })
+  expect(publicApi.requestEmailCode).toHaveBeenCalledWith(expect.objectContaining({ [key]: value }))
+})
+
+it('does not revalidate required details already held for a returning participant', async () => {
+  vi.mocked(publicApi.resumeEmailRegistration).mockResolvedValueOnce({
+    ok: true, detailsRequired: true, existingPlayer: true,
+    fields: { username: false, phone: false, consent: true, loyaltyConsent: false, address: false },
+  }).mockResolvedValueOnce({
+    ok: true, challengeId: 'returning-code', emailMasked: 'p***@example.com',
+    expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    resendAvailableAt: new Date(Date.now() + 60_000).toISOString(),
+  })
+  render(<JoinForm gameId="ABC123" gameMeta={{ ...meta, participantFields: {
+    address: { enabled: true, required: true },
+  } }} onJoined={vi.fn()} />)
+  fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'player@example.com' } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar' })) })
+  expect(screen.queryByLabelText('Dirección *')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('checkbox'))
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enviar código' })) })
+  expect(screen.getByLabelText('Código de verificación')).toBeInTheDocument()
 })
 
 it('uses the real registration UI in preview without sending emails, joining or storing sessions', async () => {
@@ -194,7 +258,7 @@ describe('same-game returning participant', () => {
       ok: true, detailsRequired: true, existingPlayer: false, knownClient: true,
       fields: { username: false, phone: true, consent: false, loyaltyConsent: false },
     }).mockResolvedValueOnce(challengeResponse())
-    render(<JoinForm gameId="ABC123" gameMeta={{ ...meta, gameType: 'STACK', participantFields: { profilePhoto: { enabled: true } } }} onJoined={vi.fn()} />)
+    render(<JoinForm gameId="ABC123" gameMeta={{ ...meta, gameType: 'STACK', participantFields: { phone: { enabled: true, required: true }, profilePhoto: { enabled: true } } }} onJoined={vi.fn()} />)
     await submitEmail()
     expect(screen.queryByLabelText('Nombre completo *')).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -249,7 +313,7 @@ describe('same-game returning participant', () => {
   })
 })
 
-it('requires a phone for STACK even when old metadata disables it', async () => {
+it('allows STACK registration without a phone when it is disabled', async () => {
   render(<JoinForm gameId="ABC123" gameMeta={{
     ...meta, gameType: 'STACK', participantFields: { phone: { enabled: false, required: false } },
   }} onJoined={vi.fn()} />)
@@ -257,18 +321,10 @@ it('requires a phone for STACK even when old metadata disables it', async () => 
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar' })) })
   fireEvent.change(screen.getByLabelText('Nombre completo *'), { target: { value: 'Player' } })
   fireEvent.click(screen.getAllByRole('checkbox')[0])
-  const phone = screen.getByLabelText('Teléfono *')
-  expect(phone).toBeRequired()
-  fireEvent.submit(phone.closest('form')!)
-  expect(screen.getByRole('alert')).toHaveTextContent('El teléfono es obligatorio.')
-  expect(publicApi.requestEmailCode).not.toHaveBeenCalled()
-  fireEvent.change(phone, { target: { value: 'invalid' } })
-  fireEvent.submit(phone.closest('form')!)
-  expect(screen.getByRole('alert')).toHaveTextContent('Introduce un teléfono válido.')
-  fireEvent.change(phone, { target: { value: '+34 612345678' } })
+  expect(screen.queryByLabelText(/Teléfono/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }))
   await screen.findByLabelText('Código de verificación')
-  expect(publicApi.requestEmailCode).toHaveBeenCalledWith(expect.objectContaining({ phone: '+34 612345678' }))
+  expect(publicApi.requestEmailCode).toHaveBeenCalledWith(expect.not.objectContaining({ phone: expect.anything() }))
 })
 
 describe('Kivly club registration', () => {
@@ -395,28 +451,29 @@ describe('Kivly club registration', () => {
 })
 
 describe('participant prize promotion', () => {
-  it('shows validation and ranking before registration fields, never the raffle', async () => {
+  it('shows validation and ranking spotlight cards before registration fields, never the raffle', async () => {
     render(<>
       <ParticipantPrizePromo catalog={catalog} stickers />
       <JoinForm gameId="ABC123" gameMeta={{ ...meta, prizeCatalog: catalog }} onJoined={vi.fn()} />
     </>)
-    expect(screen.getByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/prizes/backpack.png')
-    expect(screen.getByRole('img', { name: 'Auriculares' })).toHaveAttribute('src', '/prizes/headphones.png')
+    expect(screen.getByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/prizes/previews/camiseta.png')
+    expect(screen.queryByRole('img', { name: 'Auriculares' })).not.toBeInTheDocument()
     expect(screen.queryByText('Sorteo secreto')).not.toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'Sorteo secreto' })).not.toBeInTheDocument()
     const heading = screen.getByLabelText('Premios en juego')
     expect(heading.compareDocumentPosition(screen.getByLabelText('Email *')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(heading).toHaveClass('-mb-8', 'items-start')
-    expect(screen.getByText(prizeText('PREMIO: Mochila')).closest('.rounded-full')).toHaveClass('self-start', 'h-16', 'border-primary')
+    expect(screen.getAllByTestId('prize-spotlight-card')).toHaveLength(2)
+    expect(screen.getAllByRole('article')).toHaveLength(1)
     expect(screen.queryByText('0/20')).not.toBeInTheDocument()
   })
 
   it('keeps text-only prizes and hides slots with zero availability', async () => {
     render(<ParticipantPrizePromo catalog={{
-      validation: { name: 'Sin existencias', limit: 0, imageUrl: '/out.png' },
+      validation: { name: 'Sin existencias', limit: 0, modelId: 'chupito', imageUrl: '/out.png' },
       ranking: { name: 'Entrada', limit: null, topX: 3 },
     }} stickers />)
-    expect(screen.getByText(prizeText('PREMIO TOP 3: Entrada'))).toBeInTheDocument()
+    expect(screen.getByText('Premio del ranking · Top 3')).toBeInTheDocument()
+    expect(screen.getByText('Entrada')).toBeInTheDocument()
     expect(screen.queryByText('Sin existencias')).not.toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
@@ -435,10 +492,11 @@ describe('participant prize promotion', () => {
       </ParticipantLanguageProvider>
     )
     fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'player@example.com' } })
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
     expect(screen.getByLabelText('Prizes to play for')).toBeInTheDocument()
-    expect(screen.getByText(prizeText('PRIZE: Mochila'))).toBeInTheDocument()
-    expect(screen.getByText(prizeText('TOP PRIZE 3: Auriculares'))).toBeInTheDocument()
+    expect(screen.getByText('Pair prize')).toBeInTheDocument()
+    expect(screen.getByText('Mochila')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Auriculares' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Email *')).toHaveValue('player@example.com')
   })
 })
@@ -446,7 +504,7 @@ describe('participant prize promotion', () => {
 describe('participant registration fields', () => {
   it.each(Array.from({ length: 4 }, (_, mask) => ({
     email: Boolean(mask & 1), phone: Boolean(mask & 2),
-  })))('always requires email and phone despite legacy flags: %o', async ({ email, phone }) => {
+  })))('always requires email and respects phone configuration: %o', async ({ email, phone }) => {
     const onJoined = vi.fn()
     render(<JoinForm gameId="ABC123" gameMeta={{
       ...meta, participantFields: {
@@ -458,10 +516,14 @@ describe('participant registration fields', () => {
     fireEvent.change(emailInput, { target: { value: 'player@example.com' } })
     expect(publicApi.requestEmailCode).not.toHaveBeenCalled()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar' })) })
-    const phoneInput = screen.getByLabelText('Teléfono *')
-    expect(phoneInput).toBeRequired()
-    expect(phoneInput).toHaveAttribute('type', 'tel')
-    fireEvent.change(phoneInput, { target: { value: '+34 600123456' } })
+    if (phone) {
+      const phoneInput = screen.getByLabelText('Teléfono *')
+      expect(phoneInput).toBeRequired()
+      expect(phoneInput).toHaveAttribute('type', 'tel')
+      fireEvent.change(phoneInput, { target: { value: '+34 600123456' } })
+    } else {
+      expect(screen.queryByLabelText(/Teléfono/)).not.toBeInTheDocument()
+    }
     expect(screen.queryByLabelText('Instagram *')).not.toBeInTheDocument()
     const usernameInput = screen.getByLabelText('Nombre completo *')
     expect(usernameInput).toBeRequired()
@@ -474,7 +536,7 @@ describe('participant registration fields', () => {
       gameId: 'ABC123', consent: true,
       username: 'Player',
       email: 'player@example.com',
-      phone: '+34 600123456',
+      ...(phone ? { phone: '+34 600123456' } : {}),
     }
     await screen.findByLabelText('Código de verificación')
     expect(publicApi.requestEmailCode).toHaveBeenCalledWith({ ...registration, language: 'es' })
@@ -524,7 +586,7 @@ describe('participant registration fields', () => {
       }} onJoined={vi.fn()} />)
       fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'player@example.com' } })
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar' })) })
-      fireEvent.change(screen.getByLabelText('Teléfono *'), { target: { value: '+34123456789' } })
+      if (phone) fireEvent.change(screen.getByLabelText('Teléfono *'), { target: { value: '+34123456789' } })
       const input = screen.getByLabelText('Nombre completo *')
       expect(input).toHaveValue('')
       fireEvent.change(input, { target: { value: '  ' } })
@@ -599,7 +661,7 @@ describe('participant registration fields', () => {
         <ParticipantLanguageSelector />
         <JoinForm gameId="ABC123" gameMeta={meta} onJoined={vi.fn()} />
       </ParticipantLanguageProvider>)
-      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+      fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
       fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'player@example.com' } })
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continue' })) })
       expect(screen.getByLabelText('Full name *')).toBeRequired()
@@ -725,7 +787,7 @@ describe('participant registration fields', () => {
       render(<ParticipantLanguageProvider><ParticipantLanguageSelector />
         <JoinForm gameId="ABC123" gameMeta={meta} onJoined={vi.fn()} />
       </ParticipantLanguageProvider>)
-      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+      fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
       await fillFullName()
       fireEvent.click(screen.getByRole('checkbox'))
       fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
@@ -759,7 +821,7 @@ describe('participant registration fields', () => {
       fireEvent.change(input, { target: { value: '012345' } })
       fireEvent.click(screen.getByRole('button', { name: 'Verificar y empezar' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('El juego ha alcanzado el límite de participantes.')
-      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+      fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
       expect(screen.getByRole('alert')).toHaveTextContent('The game has reached its participant limit. Ask the event team.')
       expect(savePlayerSession).not.toHaveBeenCalled()
     })
@@ -913,7 +975,7 @@ describe('participant registration fields', () => {
       render(<ParticipantLanguageProvider><ParticipantLanguageSelector />
         <JoinForm gameId="ABC123" gameMeta={meta} onJoined={vi.fn()} />
       </ParticipantLanguageProvider>)
-      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+      fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
       await fillFullName()
       fireEvent.click(screen.getByRole('checkbox'))
       fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
@@ -934,7 +996,7 @@ describe('participant registration fields', () => {
       fireEvent.change(input, { target: { value: '012345' } })
       fireEvent.click(screen.getByRole('button', { name: 'Verificar y empezar' }))
       await screen.findByRole('alert')
-      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+      fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
       expect(screen.getByLabelText('Verification code')).toHaveValue('012345')
       expect(screen.getByRole('status')).toHaveTextContent('Code sent to: p***@example.com')
       expect(screen.getByRole('alert')).toHaveTextContent('The code is incorrect. Try again.')
@@ -1004,30 +1066,28 @@ describe('participant registration fields', () => {
     expect(publicApi.requestEmailCode).not.toHaveBeenCalled()
   })
 
-  it('rejects a whitespace-only phone despite legacy optional settings', async () => {
+  it('allows an empty optional phone', async () => {
     render(<JoinForm gameId="ABC123" gameMeta={{
       ...meta, participantFields: { email: { required: false }, phone: { required: false, enabled: true } },
     }} onJoined={vi.fn()} />)
     await continueToDetails()
-    const input = screen.getByLabelText('Teléfono *')
+    const input = screen.getByLabelText('Teléfono (opcional)')
     fireEvent.change(input, { target: { value: '   ' } })
     await fillFullName()
     fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('El teléfono es obligatorio.')
-    expect(publicApi.requestEmailCode).not.toHaveBeenCalled()
+    await waitFor(() => expect(publicApi.requestEmailCode).toHaveBeenCalledWith(expect.not.objectContaining({ phone: expect.anything() })))
     expect(publicApi.join).not.toHaveBeenCalled()
   })
 
-  it('requires phone despite explicit legacy hidden setting', async () => {
+  it('does not request a disabled phone', async () => {
     render(<JoinForm gameId="ABC123" gameMeta={{
-      ...meta, participantFields: { phone: { required: true, enabled: false } },
+      ...meta, participantFields: { phone: { required: false, enabled: false } },
     }} onJoined={vi.fn()} />)
     expect(screen.queryByLabelText('Teléfono (opcional)')).not.toBeInTheDocument()
     await startVerification()
     expect(publicApi.requestEmailCode).toHaveBeenCalledWith({
       gameId: 'ABC123', email: 'player@example.com', username: 'Player', consent: true, language: 'es',
-      phone: '+34 612345678',
     })
   })
 

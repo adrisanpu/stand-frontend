@@ -21,13 +21,13 @@ beforeEach(() => { vi.clearAllMocks() })
 it('requests the owner-protected analytics endpoint and validates its response', async () => {
   vi.mocked(api.get).mockResolvedValue(response)
   await expect(getFormResponses('ABC123')).resolves.toEqual(response)
-  expect(api.get).toHaveBeenCalledWith('/v1/game/quiz?gameId=ABC123&analytics=1')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/ABC123/quiz?analytics=1')
 })
 
 it('encodes game IDs and rejects malformed or mismatched responses', async () => {
   vi.mocked(api.get).mockResolvedValue({ ...response, gameId: 'other' })
   await expect(getFormResponses('A B')).rejects.toThrow('Invalid form responses response')
-  expect(api.get).toHaveBeenCalledWith('/v1/game/quiz?gameId=A%20B&analytics=1')
+  expect(api.get).toHaveBeenCalledWith('/v2/events/A%20B/quiz?analytics=1')
 })
 
 it('preserves authenticated profile fields and rejects malformed profile values', async () => {

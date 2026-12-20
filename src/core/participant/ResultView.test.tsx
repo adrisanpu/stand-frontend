@@ -19,8 +19,8 @@ const player: PlayerResponse = {
     { kind: 'raffle', token: 'raffle-token', delivered: false },
   ],
   prizeCatalog: {
-    validation: { name: 'Mochila', limit: 10, imageUrl: '/backpack.png' },
-    raffle: { name: 'Bicicleta', limit: 1, imageUrl: '/bike.png' },
+    validation: { name: 'Mochila', limit: 10, modelId: 'camiseta' },
+    raffle: { name: 'Bicicleta', limit: 1, modelId: 'entrada' },
   },
 }
 
@@ -31,10 +31,10 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); sessionStorage.clear() })
 
-it('shows the correct images alongside awarded prize QRs, including a won raffle', async () => {
+it('shows the correct model previews alongside awarded prize QRs, including a won raffle', async () => {
   render(<ResultView gameId="GAME1" />)
-  expect(await screen.findByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/backpack.png')
-  expect(screen.getByRole('img', { name: 'Bicicleta' })).toHaveAttribute('src', '/bike.png')
+  expect(await screen.findByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/prizes/previews/camiseta.png')
+  expect(screen.getByRole('img', { name: 'Bicicleta' })).toHaveAttribute('src', '/prizes/previews/entrada.png')
   expect(screen.getByRole('img', { name: 'QR Premio por pareja' })).toHaveAttribute('src', expect.stringContaining('data=validation-token'))
   expect(screen.getByRole('img', { name: 'QR Premio del sorteo' })).toHaveAttribute('src', expect.stringContaining('data=raffle-token'))
   expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
@@ -42,14 +42,14 @@ it('shows the correct images alongside awarded prize QRs, including a won raffle
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
 
-it('refreshes image URLs and removals while keeping the pending QR stable', async () => {
+it('refreshes model removals while keeping the pending QR stable', async () => {
   vi.useFakeTimers()
   render(<ResultView gameId="GAME1" />)
   await act(async () => {})
   vi.mocked(publicApi.getPlayer).mockResolvedValue({
     ...player,
     prizes: [{ kind: 'validation', token: 'new-token', delivered: false }],
-    prizeCatalog: { validation: { name: 'Mochila', limit: 10, imageKey: null, imageUrl: null } },
+    prizeCatalog: { validation: { name: 'Mochila', limit: 10, modelId: null, imageKey: null, imageUrl: null } },
   })
   await act(async () => { vi.advanceTimersByTime(30000) })
   expect(screen.queryByRole('img', { name: 'Mochila' })).not.toBeInTheDocument()

@@ -17,6 +17,7 @@ export interface RankingEntry {
 
 interface RankingResponse {
   ok: boolean
+  provisional?: boolean
   gameId: string
   limit: number
   results: RankingEntry[]
@@ -43,7 +44,7 @@ function truncateUsername(username: string | undefined, maxLen: number, anonymou
 }
 
 function rankingFetchLimit(topX: number | undefined, maxPrizeRanking: number | undefined): number {
-  return Math.max(DEFAULT_DISPLAY_COUNT, topX ?? 0, maxPrizeRanking ?? 0)
+  return Math.min(100, Math.max(DEFAULT_DISPLAY_COUNT, topX ?? 0, maxPrizeRanking ?? 0))
 }
 
 export default function Ranking({
@@ -59,18 +60,22 @@ export default function Ranking({
   const { t } = useOperatorLanguage()
   const topX = prize ? prize.topX : legacyTopX
   const maxPrizeRanking = prize ? prize.limit ?? undefined : legacyMax
-  const isT1mer = normalizeGameType(gameType) === 'T1MER'
-  const isScoreGame = ['STACK', 'BASKET'].includes(normalizeGameType(gameType))
+  const normalizedType = normalizeGameType(gameType)
+  const isT1mer = normalizedType === 'T1MER'
+  const isDistance = normalizedType === 'DRIVE' || normalizedType === 'CROSS'
+  const isScoreGame = ['STACK', 'BASKET', 'DRIVE', 'CROSS'].includes(normalizedType)
   const [ranking, setRanking] = useState<RankingEntry[] | null>(null)
+  const [provisional, setProvisional] = useState(false)
 
   const limit = rankingFetchLimit(topX, maxPrizeRanking)
 
   const fetchRanking = async () => {
     if (!gameId) return
     const data = await api.get<RankingResponse>(
-      `/v1/game/score?gameId=${encodeURIComponent(gameId)}&limit=${limit}`
+      `/v2/events/${encodeURIComponent(gameId)}/leaderboard?limit=${limit}`
     )
     if (!data.ok) throw new Error('API response not ok')
+    setProvisional(data.provisional === true)
     setRanking(Array.isArray(data.results) ? data.results : [])
   }
 
@@ -97,6 +102,7 @@ export default function Ranking({
     >
       <h2 className={`font-bold text-textMain flex flex-wrap items-center gap-2 flex-shrink-0 ${HOME_TITLE_TEXT} ${compact ? 'mb-1' : 'mb-2 sm:mb-4'}`}>
         {t('Ranking', 'Leaderboard')}
+        {provisional && <span className={HOME_BODY_TEXT}>{t('Provisional', 'Provisional')}</span>}
         {isStale && <span className={`${HOME_BODY_TEXT} font-normal text-yellow-500`}>● {t('sin señal', 'offline')}</span>}
       </h2>
       <div
@@ -132,7 +138,7 @@ export default function Ranking({
                   <span className="home-ranking-score flex items-center flex-shrink-0 whitespace-nowrap" data-testid="ranking-score">
                     <span className="home-ranking-value text-textMain font-bold tabular-nums text-base leading-none">
                       {isScoreGame
-                        ? (typeof entry.score === 'number' ? entry.score : '–')
+                        ? (typeof entry.score === 'number' ? (isDistance ? `${entry.score} m` : entry.score) : '–')
                         : (typeof entry.timer === 'number' ? entry.timer.toFixed(3) : '–')}
                     </span>
                   </span>

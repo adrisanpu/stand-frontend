@@ -64,7 +64,7 @@ export async function uploadDrafts(gameId: string, pairs: DraftPair[]) {
       if (!character.file) throw new Error('Falta una imagen de personaje.')
       const png = await toPng(character.file)
       const result = await api.post<{ ok: boolean; key: string; url: string; fields: Record<string, string> }>(
-        '/v1/game/empareja2/catalog', { gameId, uploadId: character.uploadId, sizeBytes: png.size },
+        `/v2/events/${encodeURIComponent(gameId)}/catalog`, { gameId, uploadId: character.uploadId, sizeBytes: png.size },
       )
       if (!result.ok || !result.key || !result.url || !result.fields) throw new Error('No se pudo preparar la subida.')
       const form = new FormData()

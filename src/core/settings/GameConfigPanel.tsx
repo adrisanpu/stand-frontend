@@ -16,7 +16,6 @@ type Props = {
   gameId: string
   gameDefinition: GameDefinition
   settings: any
-  /** Immediate settings updates triggered by explicit non-save actions (e.g. INFOCARDS AI generation). */
   onSettingsChange: (patch: any) => void
   /** Called once after access and game rules were all persisted successfully. */
   onSaved: (patch: GameConfigSavedPatch) => void
@@ -36,9 +35,24 @@ export const GAME_CONFIG_SAVE_LABEL = 'Guardar y aplicar cambios'
  * footer button that persists everything together.
  */
 export default function GameConfigPanel({ gameId, gameDefinition, settings, onSettingsChange, onSaved, onSavingChange, registrationOnly = false }: Props) {
-  if (registrationOnly) return <GameFormSettings gameId={gameId} section="registration" onBusyChange={onSavingChange} />
+  if (registrationOnly) return <RegistrationSettings gameId={gameId} onSavingChange={onSavingChange} />
   return <GameMechanicsPanel gameId={gameId} gameDefinition={gameDefinition} settings={settings}
     onSettingsChange={onSettingsChange} onSaved={onSaved} onSavingChange={onSavingChange} />
+}
+
+function RegistrationSettings({ gameId, onSavingChange }: { gameId: string; onSavingChange?: (saving: boolean) => void }) {
+  const { t } = useOperatorLanguage()
+  const [section, setSection] = useState<'client' | 'registration'>('registration')
+  return <div className="space-y-3">
+    <div role="tablist" aria-label={t('Configuración del registro', 'Registration settings')} className="flex gap-2">
+      {(['client', 'registration'] as const).map(id => <button key={id} type="button" role="tab"
+        aria-selected={section === id} onClick={() => setSection(id)}
+        className={`rounded-lg px-3 py-2 ${section === id ? 'bg-primary/20 font-semibold' : ''}`}>
+        {id === 'client' ? 'Client' : t('Registro', 'Registration')}
+      </button>)}
+    </div>
+    <GameFormSettings gameId={gameId} section={section} onBusyChange={onSavingChange} />
+  </div>
 }
 
 function GameMechanicsPanel({ gameId, gameDefinition, settings, onSettingsChange, onSaved, onSavingChange }: Props) {
@@ -69,7 +83,7 @@ function GameMechanicsPanel({ gameId, gameDefinition, settings, onSettingsChange
     const prefixes: Array<[string, string]> = [
       ['No se puede guardar: ', `${t('No se puede guardar:', 'Cannot save:')} `],
       ['No se pudo guardar el modo y acceso: ', `${t('No se pudo guardar el modo y acceso:', 'Could not save game mode and access:')} `],
-      ['El modo y acceso se guardaron, pero la configuración del juego no: ', `${t('El modo y acceso se guardaron, pero la configuración del juego no:', 'Game mode and access were saved, but game settings were not:')} `],
+      ['No se pudo guardar la configuración del juego: ', `${t('No se pudo guardar la configuración del juego:', 'Could not save game settings:')} `],
     ]
     for (const [spanish, translated] of prefixes) {
       if (message.startsWith(spanish)) {
@@ -129,25 +143,14 @@ function GameMechanicsPanel({ gameId, gameDefinition, settings, onSettingsChange
     pendingPatchRef.current = {}
     setSaving(true)
     setSaveState({ status: 'saving' })
-    let accessSaved = false
     try {
-      try {
-        access = await accessDraft.persist()
-        accessSaved = true
-      } catch (cause) {
-        throw new Error(`No se pudo guardar el modo y acceso: ${saveErrorMessage(cause, 'error desconocido.')}`)
-      }
-      if (rules) {
-        try {
-          await rules.save()
-        } catch (cause) {
-          throw new Error(`El modo y acceso se guardaron, pero la configuración del juego no: ${saveErrorMessage(cause, 'error desconocido.')}`)
-        }
-      }
+      if (rules) await rules.save()
+      else access = await accessDraft.persist()
     } catch (cause) {
       pendingPatchRef.current = {}
       setSaving(false)
-      fail(saveErrorMessage(cause, accessSaved ? 'No se pudo guardar la configuración del juego.' : 'No se pudo guardar.'))
+      const prefix = rules ? 'No se pudo guardar la configuración del juego: ' : 'No se pudo guardar el modo y acceso: '
+      fail(prefix + saveErrorMessage(cause, 'error desconocido.'))
       return
     }
     const patch: GameConfigSavedPatch = {

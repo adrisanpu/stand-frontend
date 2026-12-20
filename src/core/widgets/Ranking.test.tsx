@@ -8,6 +8,13 @@ vi.mock('../../api/api', () => ({ api: { get: vi.fn() } }))
 afterEach(cleanup)
 
 describe('Ranking game score formatting', () => {
+  it('labels provisional results and bounds the live request', async () => {
+    vi.mocked(api.get).mockResolvedValue({ ok: true, provisional: true, results: [] })
+    render(<Ranking gameId="A B" maxPrizeRanking={500} />)
+    expect(await screen.findByText('Provisional')).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith('/v2/events/A%20B/leaderboard?limit=100')
+  })
+
   it('hides avatars unless the game asks for profile photos', async () => {
     vi.mocked(api.get).mockResolvedValue({ ok: true, results: [{ rank: 1, username: 'Ana', score: 1, profilePicUrl: '/ana.png' }] })
     const { container } = render(<Ranking gameId="GAME1234" gameType="STACK" />)
@@ -48,7 +55,7 @@ describe('Ranking game score formatting', () => {
     expect(screen.queryByText('🎁')).not.toBeInTheDocument()
     expect(document.querySelectorAll('.home-ranking-row.bg-primary\\/10')).toHaveLength(2)
     expect(screen.getByText('+2 más').parentElement).toHaveClass('overflow-y-auto', 'flex-1', 'min-h-0')
-    expect(api.get).toHaveBeenCalledWith('/v1/game/score?gameId=GAME1234&limit=20')
+    expect(api.get).toHaveBeenCalledWith('/v2/events/GAME1234/leaderboard?limit=20')
   })
 
   it('translates the panel', async () => {

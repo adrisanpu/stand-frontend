@@ -17,7 +17,7 @@ export default function Catalog({ gameId, selected, revision = 0, onPublishedCou
     let cancelled = false
     setPairs(null)
     setError(false)
-    api.get<{ ok: boolean; pairs: Pair[] }>(`/v1/game/empareja2/catalog?gameId=${encodeURIComponent(gameId)}`)
+    api.get<{ ok: boolean; pairs: Pair[] }>(`/v2/events/${encodeURIComponent(gameId)}/catalog`)
       .then((response) => {
         if (!response.ok || !Array.isArray(response.pairs)) throw new Error('Invalid catalog response')
         if (!cancelled) {

@@ -27,7 +27,7 @@ describe('API error responses', () => {
         error: 'KivlyRewardCreationUncertain', detail: 'External response must remain private',
       }), { status: 502 })
     ))
-    await expect(api.get('/v1/kivly')).rejects.toMatchObject({
+    await expect(api.get('/v2/kivly')).rejects.toMatchObject({
       status: 502, code: 'KivlyRewardCreationUncertain', message: 'Kivly API error: 502',
     })
     expect(log).not.toHaveBeenCalled()
@@ -37,10 +37,10 @@ describe('API error responses', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: 'GameHasUncollectedPrizes' }), { status: 409 }),
+      new Response(JSON.stringify({ code: 'GameHasUncollectedPrizes', message: 'Delivery pending', requestId: 'req' }), { status: 409 }),
     ))
-    await expect(api.delete('/v1/game', { gameId: 'ABC123', permanent: true })).rejects.toMatchObject({
-      status: 409, code: 'GameHasUncollectedPrizes',
+    await expect(api.delete('/v2/events/ABC123', { permanent: true, confirmation: 'Event' })).rejects.toMatchObject({
+      status: 409, code: 'GameHasUncollectedPrizes', requestId: 'req', message: 'API error: 409 Delivery pending',
     })
   })
 })

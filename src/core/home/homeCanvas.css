@@ -13,6 +13,29 @@
   background: var(--color-background, #0b0a12);
   color: var(--color-text-main, #eaeaf2);
 }
+.home-default-background, .home-default-background__image, .home-default-background__scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.home-default-background { overflow: hidden; pointer-events: none; }
+.home-default-background__image { object-fit: cover; }
+.home-default-background__scene { overflow: hidden; }
+.home-default-background__scene .ruleta-stage__header,
+.home-default-background__scene .ruleta-stage__controls,
+.home-default-background__scene .ruleta-stage__error-card { display: none; }
+.home-default-background__scene .ruleta-stage__wheel-frame {
+  width: min(60%, 70cqh);
+  animation: home-wheel-float 5s ease-in-out infinite;
+}
+.home-default-background__scene { container-type: size; }
+.home-default-background__scene .t1mer-stage__center { max-width: 70%; }
+.home-default-background__scene .t1mer-stage__canvas-wrap { height: 70%; }
+@keyframes home-wheel-float {
+  50% { transform: translateY(-1.5%); }
+}
+.home-canvas-snapshot .home-default-background__scene { display: none; }
 .home-canvas-editing::after {
   content: '';
   position: absolute;

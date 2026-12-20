@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { getFormResponses, type FormResponsePlayer, type FormResponseQuestion, type FormResponses } from '../../api/formResponses'
+import { instagramApi, type InstagramEventAnalytics } from '../../api/instagramApi'
 import { listOperatorGames, type OperatorGame } from '../../api/operatorGames'
 import { getFeaturesByPlan } from '../../auth/featureFlags'
 import { useCurrentUser } from '../../auth/useCurrentUser'
@@ -17,11 +18,13 @@ export function buildResponsesSummary(players: FormResponsePlayer[], questions: 
     let answerCount = 0
     players.forEach((player, index) => {
       const answer = player.answers[question.id]
-      if (!answer?.trim()) return
+      if (answer === undefined || (typeof answer === 'string' && !answer.trim())
+        || (Array.isArray(answer) && answer.length === 0)) return
       answeredPlayers.add(index)
       answerCount += 1
-      counts.set(answer, (counts.get(answer) ?? 0) + 1)
-      if (question.options.length === 0) textAnswers.push(answer)
+      const values = Array.isArray(answer) ? answer : [String(answer)]
+      values.forEach(value => counts.set(value, (counts.get(value) ?? 0) + 1))
+      if (question.options.length === 0) textAnswers.push(values.join(', '))
     })
     const options = question.options.map(option => {
       const count = counts.get(option.payload) ?? 0
@@ -269,6 +272,7 @@ export function buildResponsesCsv(
     ...PARTICIPANT_PROFILE_FIELDS.map(({ key }) => participantProfileValue(key, player[key], language)),
     ...questions.map(question => {
       const payload = player.answers[question.id]
+      if (Array.isArray(payload)) return payload.map(value => question.options.find(option => option.payload === value)?.title ?? value).join(', ')
       return question.options.find(option => option.payload === payload)?.title ?? payload ?? ''
     }),
   ])
@@ -308,6 +312,8 @@ export default function AnalyticsAdmin() {
   const [gameStatus, setGameStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [responses, setResponses] = useState<FormResponses | null>(null)
   const [responseStatus, setResponseStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [igAnalytics, setIgAnalytics] = useState<InstagramEventAnalytics | null>(null)
+  const [igStatus, setIgStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [gameRetry, setGameRetry] = useState(0)
   const [retry, setRetry] = useState(0)
 
@@ -332,11 +338,15 @@ export default function AnalyticsAdmin() {
     if (!selectedId) {
       setResponses(null)
       setResponseStatus('idle')
+      setIgAnalytics(null)
+      setIgStatus('idle')
       return
     }
     let cancelled = false
     setResponses(null)
     setResponseStatus('loading')
+    setIgAnalytics(null)
+    setIgStatus('loading')
     void getFormResponses(selectedId).then(result => {
       if (!cancelled) {
         setResponses(result)
@@ -344,6 +354,14 @@ export default function AnalyticsAdmin() {
       }
     }).catch(() => {
       if (!cancelled) setResponseStatus('error')
+    })
+    void instagramApi.getEventAnalytics(selectedId).then(result => {
+      if (!cancelled) {
+        setIgAnalytics(result)
+        setIgStatus('ready')
+      }
+    }).catch(() => {
+      if (!cancelled) setIgStatus('error')
     })
     return () => { cancelled = true }
   }, [selectedId, retry])
@@ -427,6 +445,60 @@ export default function AnalyticsAdmin() {
               </article>
             </div>
           </section>
+          {igStatus === 'ready' && igAnalytics?.enabled && (
+            <section aria-label={t('Analítica de Instagram', 'Instagram analytics')} className="space-y-4">
+              <div>
+                <h2 className="text-lg font-semibold">
+                  {t('Instagram', 'Instagram')}
+                  {igAnalytics.username ? ` · @${igAnalytics.username}` : ''}
+                </h2>
+                <p className="mt-1 text-xs text-textSub">
+                  {t(
+                    'La variación neta de la cuenta incluye altas y bajas orgánicas durante el evento y se muestra por separado de los participantes verificados.',
+                    'Account net follower change includes organic follows and unfollows during the event and is shown separately from verified participants.',
+                  )}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <article className="card p-4">
+                  <p className="text-sm text-textSub">{t('Seguidores iniciales de la cuenta', 'Initial account followers')}</p>
+                  <p className="mt-1 text-3xl font-semibold tabular-nums">
+                    {igAnalytics.accountFollowers.initial !== null
+                      ? igAnalytics.accountFollowers.initial
+                      : t('No disponible', 'Unavailable')}
+                  </p>
+                </article>
+                <article className="card p-4">
+                  <p className="text-sm text-textSub">
+                    {igAnalytics.isClosed
+                      ? t('Seguidores al cierre de la cuenta', 'Final account followers')
+                      : t('Seguidores actuales de la cuenta', 'Current account followers')}
+                  </p>
+                  <p className="mt-1 text-3xl font-semibold tabular-nums">
+                    {(igAnalytics.isClosed ? igAnalytics.accountFollowers.final : igAnalytics.accountFollowers.current) !== null
+                      ? (igAnalytics.isClosed ? igAnalytics.accountFollowers.final : igAnalytics.accountFollowers.current)
+                      : t('No disponible', 'Unavailable')}
+                  </p>
+                </article>
+                <article className="card p-4">
+                  <p className="text-sm text-textSub">{t('Variación neta de la cuenta', 'Net account follower change')}</p>
+                  <p className="mt-1 text-3xl font-semibold tabular-nums">
+                    {igAnalytics.accountFollowers.netChange !== null
+                      ? `${igAnalytics.accountFollowers.netChange > 0 ? '+' : ''}${igAnalytics.accountFollowers.netChange}`
+                      : t('No disponible', 'Unavailable')}
+                  </p>
+                </article>
+                <article className="card p-4">
+                  <p className="text-sm text-textSub">{t('Participantes seguidores verificados', 'Verified-following participants')}</p>
+                  <p className="mt-1 text-3xl font-semibold tabular-nums">{igAnalytics.participants.verifiedFollowers}</p>
+                  <p className="mt-1 text-xs text-textSub">
+                    {t('Vinculados', 'Linked')}: {igAnalytics.participants.linked} · {t('No siguen', 'Not following')}: {igAnalytics.participants.notFollowing}
+                    {igAnalytics.participants.conflicts > 0 ? ` · ${t('Conflictos', 'Conflicts')}: ${igAnalytics.participants.conflicts}` : ''}
+                  </p>
+                </article>
+              </div>
+            </section>
+          )}
           <div className="grid gap-6 lg:grid-cols-2">
             <section aria-label={t('Registros acumulados', 'Cumulative registrations')} className="card flex h-[28rem] min-h-0 flex-col gap-4 overflow-hidden p-4 sm:p-6">
               <h2 className="text-lg font-semibold">{t('Evolución de registros', 'Registration timeline')}</h2>

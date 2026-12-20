@@ -1,5 +1,11 @@
 # New Game Playbook (Frontend + Backend Handoff)
 
+> **Architecture update:** The participant examples below include legacy
+> implementations. For new or migrated standalone games, start with
+> [GAME_MODULE_ARCHITECTURE.md](GAME_MODULE_ARCHITECTURE.md) and the current
+> T1MER module. Keep API calls and tokens in the platform adapter, not in the
+> stage. Verify integration and previews against the current source.
+
 Use this playbook when adding a new game to Stand. It is optimized for:
 
 - Maximum reuse of existing modules and UI patterns
@@ -26,9 +32,7 @@ Never mix these conventions. Most cross-repo bugs come from mismatched `id/type`
 
 Before writing code, pick the closest existing game and copy its structure:
 
-- Similar validation flow: start from `empareja2` or `cupido`
 - Similar timer/interaction flow: start from `t1mer`
-- Similar content cards/list flow: start from `infocards`
 
 If you cannot name an existing game to copy from, stop and review current game folders first.
 
@@ -131,15 +135,20 @@ The shared **Configurar juego** modal owns the only save button (**Guardar y apl
 must register their save handler via `registerSave` (use `useGameConfigSaveRegistration`) and hide their own save
 button when embedded. `validate` runs before anything is persisted; `save` must reject on failure and call
 `onChange` only after persisting. `access` is the current (unsaved) mode/access draft.
+Use the revision from the same snapshot as the edited settings. When loading
+standalone, call `loaded(response)` on the editor returned by `useEventConfiguration`
+when applying that snapshot. Never fetch a fresh revision just to retry a stale edit.
 
 ```tsx
 import type { GameConfigProps } from '../../core/types';
 import { useGameConfigSaveRegistration } from '../../core/settings/gameConfigSave';
+import { useEventConfiguration } from '../../api/eventConfiguration';
 
-export function GameConfig({ gameId, settings, onChange, registerSave }: GameConfigProps) {
+export function GameConfig({ gameId, configRevision, access, settings, onChange, registerSave }: GameConfigProps) {
+  const editor = useEventConfiguration(gameId, configRevision, registerSave ? access : undefined);
   const [value, setValue] = useState(settings?.value ?? '');
   const persist = async () => {
-    await api.put('/v1/game', { gameId, settings: { mygame: { value } } });
+    await editor.save({ settings: { mygame: { value } } });
     onChange({ value });
   };
   const embedded = useGameConfigSaveRegistration(registerSave, {
@@ -191,14 +200,15 @@ A new game is considered complete when:
 BASKET is a mobile, single-attempt game with a server-issued 30-second start
 snapshot. Keep its replay evidence and fixed physics in `src/games/basket/`;
 the participant sends only timestamped, quantized launch vectors through the
-shared `/v1/public/score` start/finish actions. The client must persist the
+shared `/v2/public/events/{id}/me/attempts` and `/{attemptId}/finish` actions.
+The participant token goes only in `Authorization: Bearer …`. The client must persist the
 attempt ID and each accepted shot before continuing, resume only the same
 attempt, and use the server snapshot and monotonic elapsed time rather than
 pausing or issuing a replacement attempt after reload.
 
-BASKET reuses the historical `/v1/game/stack/prizes` endpoint and the existing
-`stackPrizeState`, `stackPrizeRules`, and `stackPrizes` response fields. Those
-legacy names are shared for compatibility; BASKET scores and attempts remain
+BASKET uses the shared `/v2/events/{id}/rewards` endpoint and the existing
+`rewardState`, `rewardRules`, and `rewardSummary` response fields.
+BASKET scores and attempts remain
 under its own canonical game type. Its reward editor permits Stand inventory
 only, with `score`, `top_finish`, and `top_final` conditions. Do not expose
 Kivly or editable physics/duration settings for BASKET.

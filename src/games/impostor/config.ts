@@ -9,17 +9,14 @@ export const impostorDefinition: GameDefinition = {
     'Todos reciben una palabra secreta excepto el impostor. Cada jugador dice una palabra relacionada, después se vota y la mayoría decide quién era el impostor.',
   tags: { playerMode: 'multi', social: true, competitive: true, idealFor: ['fiesta', 'evento_corporativo', 'stand_feria'] },
   colors: {
-    primary: '#722F37',
-    accent: '#B45C66',
-    background: '#0B0A12',
+    primary: '#E6DCCB',
+    accent: '#C9A66B',
+    background: '#12151A',
     surface: 'rgba(255,255,255,0.04)',
-    textMain: '#EAEAF2',
-    textSub: '#9AA0A6',
+    textMain: '#F4EFE6',
+    textSub: '#B7AEA0',
   },
-  assets: {
-    logo: '/images/impostor-logo.png',
-    standLogo: '/images/logo-stand-footer.png',
-  },
+  assets: { logo: '/images/impostor-logo.png' },
   showRanking: false,
   GameConfigComponent: ImpostorGameConfig,
 }

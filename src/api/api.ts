@@ -49,50 +49,23 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    if (/^\/v1\/(?:game\/)?kivly(?:[/?]|$)/.test(endpoint)) {
-      const responseText = await response.text()
-      let code: string | undefined
-      try {
-        const payload: unknown = JSON.parse(responseText)
-        if (typeof payload === 'object' && payload !== null
-          && 'error' in payload && typeof payload.error === 'string') {
-          code = payload.error
-        }
-      } catch {
-        // Kivly responses may be non-JSON; retain only the HTTP status in that case.
-      }
-      throw Object.assign(new Error(`Kivly API error: ${response.status}`), {
-        status: response.status, code,
-      })
-    }
     let errorText = await response.text()
     let code: string | undefined
+    let requestId: string | undefined
     try {
-      const payload: unknown = JSON.parse(errorText)
-      if (typeof payload === 'object' && payload !== null
-        && 'error' in payload && typeof payload.error === 'string') {
-        code = payload.error
-      }
-      errorText = JSON.stringify(payload)
+      const payload = JSON.parse(errorText)
+      const domainCode = payload?.code ?? payload?.error
+      if (typeof domainCode === 'string') code = domainCode
+      if (typeof payload?.requestId === 'string') requestId = payload.requestId
+      errorText = typeof payload?.message === 'string' ? payload.message : code ?? response.statusText
     } catch {
       // Keep plain-text error responses as-is.
     }
     
-    // Log full request details for debugging
-    console.error('API request failed:', {
-      url,
-      method: fetchOptions.method || 'GET',
-      status: response.status,
-      statusText: response.statusText,
-      error: errorText,
-      hasToken: !!authToken,
-      requestHeaders: Object.keys(headers),
-      responseHeaders: Object.fromEntries(response.headers.entries()),
-    })
-    
-    // Include status code in error for 401 handling
-    throw Object.assign(new Error(`API error: ${response.status} ${errorText}`), {
-      status: response.status, code,
+    const message = /^\/v2\/(?:events\/[^/]+\/)?kivly(?:[/?]|$)/.test(endpoint)
+      ? `Kivly API error: ${response.status}` : `API error: ${response.status} ${errorText}`
+    throw Object.assign(new Error(message), {
+      status: response.status, code, requestId,
     })
   }
 
@@ -109,11 +82,18 @@ export const api = {
   get: <T>(endpoint: string, token?: string | null) =>
     request<T>(endpoint, { method: 'GET', token }),
 
-  post: <T>(endpoint: string, data?: unknown, token?: string | null) =>
+  post: <T>(endpoint: string, data?: unknown, headers?: Record<string, string>) =>
     request<T>(endpoint, {
       method: 'POST',
       body: data ? JSON.stringify(data) : undefined,
-      token,
+      headers,
+    }),
+
+  patch: <T>(endpoint: string, data: unknown, headers: Record<string, string>) =>
+    request<T>(endpoint, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+      headers,
     }),
 
   put: <T>(endpoint: string, data?: unknown, token?: string | null) =>

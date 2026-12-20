@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import type { GameConfigProps } from '../../core/types'
 import { api } from '../../api/api'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import { saveErrorMessage, useGameConfigSaveRegistration } from '../../core/settings/gameConfigSave'
 import { useOperatorLanguage } from '../../core/shell/operatorLanguage'
 import SaveButton from '../../core/ui/SaveButton'
@@ -27,7 +28,8 @@ interface GameDataResponse {
   empareja2CatalogPairCount?: number
 }
 
-export default function Empareja2GameConfig({ gameId, gameName: _gameName, settings, settingsLoaded, onChange, onDraftChange, registerSave }: GameConfigProps) {
+export default function Empareja2GameConfig({ gameId, gameName: _gameName, settings, settingsLoaded, configRevision, access, onChange, onDraftChange, registerSave }: GameConfigProps) {
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId, configRevision, registerSave ? access : undefined)
   const { t } = useOperatorLanguage()
   const [numPairsInput, setNumPairsInput] = useState<string>(
     (settings as Empareja2Settings | null)?.numPairs != null
@@ -65,8 +67,9 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
     setLoadError('')
     ;(async () => {
       try {
-        const data = await api.get<GameDataResponse>(`/v1/game?gameId=${encodeURIComponent(gameId)}`)
+        const data = await api.get<GameDataResponse & { configRevision: number }>(`/v2/events/${encodeURIComponent(gameId)}`)
         if (cancelled) return
+        loadRevision(data)
         if (!data.ok || !data.game) throw new Error('No se pudo cargar la configuración.')
         if (data.empareja2CatalogPairCount != null) setCatalogPairCount(data.empareja2CatalogPairCount)
         const backend = data.settings?.empareja2
@@ -81,7 +84,7 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
     return () => {
       cancelled = true
     }
-  }, [gameId, settingsLoaded])
+  }, [gameId, settingsLoaded, loadRevision])
 
   const validate = () => {
     if (!loaded) return loadError || t('La configuración del juego aún se está cargando.', 'The game configuration is still loading.')
@@ -104,8 +107,9 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
     }
     if (gameId) {
       if (draftPairs.length) {
-        if (!registerSave) {
-          await api.put('/v1/game', { gameId, participantFields: { email: { required: emailRequired } } })
+        if (registerSave && access) await saveConfiguration({})
+        else if (!registerSave) {
+          await saveConfiguration({ participantFields: { email: { required: emailRequired } } })
         }
         let publication = pendingPublication
         if (!publication) {
@@ -116,7 +120,7 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
         }
         let result: { ok: boolean }
         try {
-          result = await api.put<{ ok: boolean }>('/v1/game/empareja2/catalog', { gameId, ...publication })
+          result = await api.put<{ ok: boolean }>(`/v2/events/${encodeURIComponent(gameId)}/catalog`, { gameId, ...publication })
         } catch (error) {
           const status = (error as { status?: number }).status
           if (status != null && status >= 400 && status < 500) {
@@ -133,8 +137,7 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
         operationId.current = null
         setPendingPublication(null)
       } else {
-        await api.put('/v1/game', {
-          gameId,
+        await saveConfiguration({
           ...(!registerSave ? { participantFields: { email: { required: emailRequired } } } : {}),
           settings: { empareja2: { numPairs: numPairsClamped } },
         })
@@ -184,22 +187,22 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
   const sliderDisabled = catalogPairCount == null
 
   return (
-    <div className="space-y-6">
+    <div className="empareja2-settings space-y-6 rounded-xl bg-surface p-4 text-textMain">
       {loadError && <p role="alert" className="text-sm text-red-300">{localizeOperatorMessage(loadError, t)}</p>}
       {!loaded && !loadError && <p role="status">{t('Cargando configuración...', 'Loading configuration...')}</p>}
       <div className="space-y-4">
         <div>
           <div className="mb-2 flex items-center gap-2">
-            <label className="block text-sm font-medium text-gray-300" htmlFor="empareja2-difficulty-range">
+            <label className="block text-sm font-medium text-textMain" htmlFor="empareja2-difficulty-range">
               {t('Dificultad para encontrar a tu pareja', 'Difficulty finding your match')}
             </label>
           </div>
           {sliderDisabled ? (
-            <p className="text-sm text-gray-500 py-2">{t('Cargando número de parejas del catálogo...', 'Loading the number of pairs in the catalog...')}</p>
+            <p className="text-sm text-textSub py-2">{t('Cargando número de parejas del catálogo...', 'Loading the number of pairs in the catalog...')}</p>
           ) : (
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
               <div className="min-w-0">
-                <div className="mb-1 flex justify-between text-xs text-gray-400">
+                <div className="mb-1 flex justify-between text-xs text-textSub">
                   <span>{t('+fácil', '+easy')}</span>
                   <span>{t('+difícil', '+hard')}</span>
                 </div>
@@ -215,14 +218,13 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
                   aria-label={t('Número de parejas (dificultad)', 'Number of pairs (difficulty)')}
                 />
               </div>
-              <p className="shrink-0 text-sm text-gray-300 text-right">
+              <p className="shrink-0 text-sm text-textMain text-right">
                 <strong>{numPairsValue}</strong> {numPairsValue === 1 ? t('pareja seleccionada', 'pair selected') : t('parejas seleccionadas', 'pairs selected')}
               </p>
             </div>
           )}
         </div>
 
-        <Catalog gameId={gameId} selected={sliderDisabled ? null : numPairsValue} revision={catalogRevision} onPublishedCount={setCatalogPairCount} />
         {pendingPublication && <p role="status" className="text-sm text-amber-300">
           {t('Publicación pendiente de confirmación. Vuelve a guardar para comprobarla sin duplicar parejas.', 'Publication is awaiting confirmation. Save again to check it without duplicating pairs.')}
         </p>}
@@ -232,10 +234,11 @@ export default function Empareja2GameConfig({ gameId, gameName: _gameName, setti
             setDraftPairs(pairs)
           }} />
         </fieldset>}
+        <Catalog gameId={gameId} selected={sliderDisabled ? null : numPairsValue} revision={catalogRevision} onPublishedCount={setCatalogPairCount} />
 
-        {!embedded && <div className="space-y-3 border-t border-white/10 pt-4">
-          <p className="text-sm font-medium text-gray-300">{t('Datos del participante', 'Participant information')}</p>
-          <label className="flex items-center gap-2 text-sm text-gray-300">
+        {!embedded && <div className="space-y-3 border-t border-current/10 pt-4">
+          <p className="text-sm font-medium text-textMain">{t('Datos del participante', 'Participant information')}</p>
+          <label className="flex items-center gap-2 text-sm text-textMain">
             <input type="checkbox" checked={emailRequired} onChange={(e) => setEmailRequired(e.target.checked)} />
             {t('Email obligatorio (CRM / contacto)', 'Email required (CRM / contact)')}
           </label>

@@ -12,7 +12,7 @@ export function stackPrizePromotions(
   const result = new Map<string, StickerPrize>()
   for (const rule of rules) {
     if (conditions && !conditions.includes(rule.condition)) continue
-    const heading = rule.condition === 'score' && rule.scoreOperator
+    const baseHeading = rule.condition === 'score' && rule.scoreOperator
       ? rule.scoreOperator === 'between'
         ? t(`Puntuación entre ${rule.scoreValue} y ${rule.scoreMaxValue}`, `Score between ${rule.scoreValue} and ${rule.scoreMaxValue}`)
         : t(`Puntuación ${rule.scoreOperator} ${rule.scoreValue}`, `Score ${rule.scoreOperator} ${rule.scoreValue}`)
@@ -27,13 +27,17 @@ export function stackPrizePromotions(
         : rule.condition === 'top_final' ? `${t('TOP FINAL', 'FINAL TOP')} ${rule.topX ?? ''}`.trim()
         : rule.condition === 'top_finish' ? `TOP ${rule.topX ?? ''}`.trim()
           : ''
+    const heading = rule.requireInstagramFollow && !participant
+      ? [baseHeading, t('Seguir en Instagram', 'Follow on Instagram')].filter(Boolean).join(' · ')
+      : baseHeading
     const prizes = rule.prizes ?? rule.names.map((name) => ({ id: name, name }))
     for (const prize of prizes) {
+      const igKey = rule.requireInstagramFollow ? ':ig' : ''
       const key = conditions || participant
-        ? `${rule.condition}:${rule.topX ?? ''}:${rule.scoreOperator ?? ''}:${rule.scoreValue ?? ''}:${rule.scoreMaxValue ?? ''}:${prize.id}`
+        ? `${rule.condition}:${rule.topX ?? ''}:${rule.scoreOperator ?? ''}:${rule.scoreValue ?? ''}:${rule.scoreMaxValue ?? ''}${igKey}:${prize.id}`
         : rule.condition === 'score'
-          ? `${rule.condition}:${rule.scoreOperator ?? ''}:${rule.scoreValue ?? ''}:${rule.scoreMaxValue ?? ''}:${prize.id}`
-          : prize.id
+          ? `${rule.condition}:${rule.scoreOperator ?? ''}:${rule.scoreValue ?? ''}:${rule.scoreMaxValue ?? ''}${igKey}:${prize.id}`
+          : `${prize.id}${igKey}`
       if (!result.has(key)) result.set(key, { ...prize, id: key, limit: null, heading, ...(participant && { condition: rule.condition }) })
     }
   }

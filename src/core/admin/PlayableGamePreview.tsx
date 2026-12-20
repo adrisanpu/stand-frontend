@@ -1,23 +1,41 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { isStackConfig, type StackConfig, type StackSnapshot } from '../../games/stack/stackLogic'
-import { createStackScene, type StackSceneController } from '../../games/stack/stackScene'
-import { isRulet4Config, rulet4Segments, type Rulet4Settings } from '../../games/rulet4/rulet4Logic'
-import Rulet4Wheel, { type WheelSpin } from '../../games/rulet4/Rulet4Wheel'
-import { formatTimer, timerDifference } from '../../games/t1mer/timerLogic'
-import TimerDisplay from '../../games/t1mer/TimerDisplay'
-import { L3trasPlayView } from '../../games/l3tras/ParticipantPlay'
-import { PairPlayView } from '../../games/semaforo/ParticipantPlay'
-import { InfocardsPlayView } from '../../games/infocards/ParticipantPlay'
-import { ImpostorRound } from '../../games/impostor/ParticipantPlay'
-import BasketLocalPreview from '../../games/basket/LocalPreview'
-import type { ImpostorParticipantState } from '../../api/publicApi'
+import { useEffect, useMemo, useState } from 'react'
+import { isStackConfig, type StackConfig } from '../../games/stack/stackLogic'
+import StackStage from '../../games/stack/StackStage'
+import { useLocalStackPreviewController } from '../../games/stack/useStackController'
+import { isRuletaConfig, type RuletaResult, type RuletaSettings } from '../../games/ruleta/ruletaLogic'
+import { RuletaStage } from '../../games/ruleta/RuletaStage'
+import { createLocalRuletaPreviewAdapter } from '../../games/ruleta/ruletaAdapter'
+import { GAME_MODULE_CONTRACT_VERSION, type PrizeOutcome } from '../gameRuntime/contract'
+import T1merBombStage from '../../games/t1mer/T1merBombStage'
+import { timerDifference } from '../../games/t1mer/timerLogic'
+import type { T1merAttemptResult } from '../../games/t1mer/t1merEngine'
+import LetrasStage from '../../games/letras/LetrasStage'
+import { createLocalLetrasPreviewAdapter } from '../../games/letras/letrasAdapter'
+import {
+  DEFAULT_LETRAS_ACCENT_COLOR,
+  DEFAULT_LETRAS_PRIMARY_COLOR,
+  normalizeHexColor,
+  type LetrasFeedback,
+  type LetrasPlayState,
+  type LetrasStageResult,
+} from '../../games/letras/letrasTypes'
+import ImpostorStage from '../../games/impostor/ImpostorStage'
+import ImpostorParticipantResult from '../../games/impostor/ImpostorParticipantResult'
+import type { ImpostorPhase, ImpostorRole, ImpostorRoundView } from '../../games/impostor/impostorTypes'
+import BasketStage from '../../games/basket/BasketStage'
+import { useLocalBasketPreviewController } from '../../games/basket/useBasketController'
+import DriveStage from '../../games/drive/DriveStage'
+import CrossPreview from '../../games/cross/CrossPreview'
+import { isCrossConfig } from '../../games/cross/crossTypes'
+import { useLocalDrivePreviewController } from '../../games/drive/useDriveController'
+import Empareja2Stage from '../../games/empareja2/Empareja2Stage'
+import { createLocalEmpareja2PreviewAdapter, type LocalEmpareja2PreviewSimulation } from '../../games/empareja2/empareja2Adapter'
+import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS, type Empareja2CatalogPair, type Empareja2StageResult, type Empareja2ValidationFeedback } from '../../games/empareja2/empareja2Types'
 import { mobileActionClass } from '../participant/useMobilePlay'
-import { localPairAnswer, localPairQuestions, useLocalMobilePreview, type PreviewSettings } from './localMobilePreview'
-import { getGameForm } from '../../api/gameForms'
-import { isFormQuestions, type FormQuestion, type QuizMoment } from '../formConfig'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 
-export type PreviewContent = { questions: FormQuestion[]; quizMoment?: QuizMoment }
+export type PreviewSettings = Record<string, unknown>
+
 
 const buttonClass = mobileActionClass
 
@@ -25,13 +43,13 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
   const integer = (value: unknown, min: number, max: number) =>
     typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
   switch (gameType) {
-    case 'T1MER': case 'SEMAFORO': case 'BASKET': return null
+    case 'T1MER': case 'BASKET': case 'DRIVE': return null
+    case 'CROSS': return isCrossConfig(settings) ? null : t('Revisa la configuración de CROSS.', 'Check the CROSS settings.')
     case 'STACK': return isStackConfig(settings) ? null : t('Revisa la configuración de STACK antes de probar.', 'Check the STACK settings before playing.')
-    case 'RULET4': return isRulet4Config(settings) ? null : t('Revisa los paneles y pesos de RULET4 antes de probar.', 'Check the RULET4 panels and weights before playing.')
-    case 'L3TRAS':
+    case 'RULETA': return isRuletaConfig(settings) ? null : t('Revisa los paneles y pesos de RULETA antes de probar.', 'Check the RULETA panels and weights before playing.')
+    case 'LETRAS':
       return typeof settings.objectiveWord === 'string' && /^[A-Z]{1,40}$/.test(settings.objectiveWord)
-        && (settings.validationTimeLimitSeconds === undefined || integer(settings.validationTimeLimitSeconds, 15, 3600))
-        ? null : t('Revisa la palabra (A-Z) y el tiempo de L3TRAS antes de probar.', 'Check the L3TRAS word (A-Z) and time limit before playing.')
+        ? null : t('Revisa la palabra (A-Z, 1 a 40 letras) de LETRAS antes de probar.', 'Check the LETRAS word (A-Z, 1 to 40 letters) before playing.')
     case 'EMPAREJA2':
       return integer(settings.numPairs, 1, 10000)
         && (settings.catalogPairCount == null || (typeof settings.catalogPairCount === 'number' && Number(settings.numPairs) <= settings.catalogPairCount))
@@ -40,233 +58,967 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
       return integer(settings.maxPlayers, 3, 25) && Array.isArray(settings.words) && settings.words.length > 0
         && settings.words.every(word => typeof word === 'string' && word.trim().length > 0)
         ? null : t('Revisa los jugadores y las palabras de IMPOSTOR antes de probar.', 'Check the IMPOSTOR players and words before playing.')
-    case 'INFOCARDS':
-      return Array.isArray(settings.cards) && settings.cards.length > 0 && settings.cards.every(card =>
-        card && typeof card === 'object' && typeof card.id === 'string' && typeof card.title === 'string'
-        && card.title.trim() && typeof card.body === 'string')
-        ? null : t('Carga o crea tarjetas válidas en el editor antes de probar INFOCARDS.', 'Load or create valid cards in the editor before playing INFOCARDS.')
-    case 'CUPIDO': return t('CUPIDO sigue en desarrollo.', 'CUPIDO is still under development.')
     default: return t('Este juego no tiene una prueba disponible.', 'No preview is available for this game.')
   }
 }
 
 function TimerPreview() {
   const { t } = useOperatorLanguage()
-  const [phase, setPhase] = useState<'idle' | 'running' | 'finished'>('idle')
-  const [elapsed, setElapsed] = useState(0)
-  const start = useRef(0)
-  useEffect(() => {
-    if (phase !== 'running') return
-    const timer = window.setInterval(() => {
-      const time = (Date.now() - start.current) / 1000
-      setElapsed(time)
-      if (time >= 5) window.clearInterval(timer)
-    }, 10)
-    return () => window.clearInterval(timer)
-  }, [phase])
-  return <div className="space-y-4 text-center">
-    <p>{t('Detén el cronómetro lo más cerca posible de 10 segundos. Se oculta a los 5 s.', 'Stop the timer as close to 10 seconds as possible. It hides at 5 s.')}</p>
-    <TimerDisplay
-      value={phase === 'running' && elapsed >= 5 ? '??:??.?' : formatTimer(elapsed)}
-      countingHidden={phase === 'running' && elapsed >= 5}
-    />
-    {phase === 'idle' && <button className={buttonClass} onClick={() => {
-      start.current = Date.now()
-      setPhase('running')
-    }}>{t('Empezar', 'Start')}</button>}
-    {phase === 'running' && <button className={buttonClass} onClick={() => {
-      setElapsed((Date.now() - start.current) / 1000)
-      setPhase('finished')
-    }}>{t('Detener', 'Stop')}</button>}
-    {phase === 'finished' && <p role="status">{t('Resultado simulado:', 'Simulated result:')} {elapsed.toFixed(3)} s · {t('Diferencia:', 'Difference:')} {timerDifference(elapsed).toFixed(3)} s</p>}
-  </div>
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'finished'>('ready')
+  const [result, setResult] = useState<Omit<T1merAttemptResult, 'rank'> | null>(null)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <T1merBombStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={phase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#EF4444',
+            accent: '#3B82F6',
+            background: '#0B0A12',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#EAEAF2',
+            textSub: '#9AA0A6',
+            mode: 'dark',
+          }}
+          player={{ displayName: 'Alex', validationCode: 1234 }}
+          config={{ startLabel: t('Empezar', 'Start'), stopLabel: t('Detener', 'Stop') }}
+          result={result}
+          prizeOutcome={simulatedOutcome}
+          onStart={() => setPhase('playing')}
+          onComplete={(attempt) => {
+            setResult(attempt)
+            setPhase('finished')
+          }}
+        />
+      </div>
+      {phase === 'finished' && result && (
+        <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
+          <p role="status" className="text-xs text-white/85">
+            {t('Resultado simulado:', 'Simulated result:')} {result.time.toFixed(3)} s · {t('Diferencia:', 'Difference:')} {timerDifference(result.time).toFixed(3)} s
+          </p>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+            {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setSimulatedOutcome(outcome)}
+                className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+              >
+                {outcome === 'won'
+                  ? t('Premio', 'Won')
+                  : outcome === 'lost'
+                  ? t('Sin premio', 'Lost')
+                  : outcome === 'pending'
+                  ? t('Pendiente', 'Pending')
+                  : t('Neutral', 'Neutral')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
 function StackPreview({ config }: { config: StackConfig }) {
   const { t } = useOperatorLanguage()
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const controller = useRef<StackSceneController | null>(null)
-  const [snapshot, setSnapshot] = useState<StackSnapshot>({ state: 'IDLE', score: 0, perfect: false, placements: [] })
-  const [error, setError] = useState('')
-  const [ready, setReady] = useState(false)
-  const [paused, setPaused] = useState(false)
+  const controller = useLocalStackPreviewController()
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <StackStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={controller.phase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#9CA3AF',
+            accent: '#D1D5DB',
+            background: '#0B0A12',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#EAEAF2',
+            textSub: '#9AA0A6',
+            mode: 'dark',
+            gameName: 'STACK',
+          }}
+          player={{ displayName: 'Alex' }}
+          config={{
+            stackConfig: config,
+            canStart: true,
+            resetNonce: controller.resetNonce,
+            labels: {
+              blocksLabel: t('Bloques', 'Blocks'),
+              pauseLabel: t('Pausar', 'Pause'),
+              resumeLabel: t('Reanudar', 'Resume'),
+              pausedLabel: t('Partida pausada', 'Game paused'),
+              placeLabel: t('COLOCAR', 'PLACE'),
+              placingLabel: t('Colocando...', 'Placing...'),
+              tapHint: t('Toca para apilar', 'Tap to stack'),
+              startLabel: t('Empezar', 'Start'),
+              perfectLabel: 'PERFECT!',
+              perfectSubLabel: t('Sin perder superficie', 'Without losing surface'),
+              sceneAriaLabel: t('STACK 3D de prueba', 'STACK 3D preview'),
+              loadingLabel: t('Cargando escena 3D...', 'Loading 3D scene...'),
+              webglUnavailableTitle: t('Vista 3D no disponible', '3D view unavailable'),
+              webglLostTitle: t('Vista 3D interrumpida', '3D view interrupted'),
+              webglNoticeBody: t('Esta experiencia necesita WebGL 3D. Pulsa Reintentar 3D para continuar.', 'This experience requires 3D WebGL. Press Retry 3D to continue.'),
+              retry3dLabel: t('Reintentar 3D', 'Retry 3D'),
+              readyHint: t('Toca la pantalla, pulsa COLOCAR o usa Espacio. Prueba local sin guardado.', 'Tap the screen, press PLACE, or use Space. Local preview with no saving.'),
+            },
+          }}
+          result={controller.lastResult}
+          prizeOutcome={simulatedOutcome}
+          onStart={controller.start}
+          onComplete={controller.finish}
+        />
+      </div>
+      {controller.phase === 'finished' && controller.lastResult && (
+        <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
+          <p role="status" className="text-xs font-semibold text-white/90">
+            {t('Resultado simulado:', 'Simulated result:')} {controller.lastResult.score} {t('bloques', 'blocks')}
+          </p>
+          <p className="text-[11px] text-white/70">
+            {t('Prueba local, sin ranking ni premios.', 'Local preview, no leaderboard or prizes.')}
+          </p>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setSimulatedOutcome('not_applicable')
+                controller.reset()
+              }}
+              className="rounded-full border border-white/30 bg-white/15 px-3 py-1 font-semibold text-white"
+            >
+              {t('Jugar otra vez', 'Play again')}
+            </button>
+          </div>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+            {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setSimulatedOutcome(outcome)}
+                className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+              >
+                {outcome === 'won'
+                  ? t('Premio', 'Won')
+                  : outcome === 'lost'
+                  ? t('Sin premio', 'Lost')
+                  : outcome === 'pending'
+                  ? t('Pendiente', 'Pending')
+                  : t('Neutral', 'Neutral')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function RoulettePreview({ config }: { config: RuletaSettings }) {
+  const { language, t } = useOperatorLanguage()
+  const configKey = useMemo(() => JSON.stringify(config), [config])
+  const adapter = useMemo(
+    () => createLocalRuletaPreviewAdapter(JSON.parse(configKey) as RuletaSettings),
+    [configKey],
+  )
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'finished'>('ready')
+  const [result, setResult] = useState<RuletaResult | null>(null)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+  const [pendingOutcome, setPendingOutcome] = useState<PrizeOutcome>('not_applicable')
+  const [submissionError, setSubmissionError] = useState<string | null>(null)
+  const [remaining, setRemaining] = useState<Record<string, number>>(() => adapter.getRemaining())
+
   useEffect(() => {
-    if (!canvas.current) return
-    let active = true
-    let scene: StackSceneController | undefined
-    try {
-      scene = createStackScene(canvas.current, {
-        config,
-        onUpdate: value => { if (active) setSnapshot(value) },
-        onPauseChange: value => { if (active) setPaused(value) },
-        onContextLost: () => { if (active) setError('Se ha perdido WebGL. Reinicia la prueba para recuperarlo.') },
-        onContextRestored: () => { if (active) setError('') },
-        onError: () => { if (active) setError('No se pudo mostrar STACK. Este juego necesita WebGL 2.') },
-      })
-      controller.current = scene
-      setReady(true)
-    } catch {
-      setError('No se pudo mostrar STACK. Este juego necesita WebGL 2.')
+    setPhase('ready')
+    setResult(null)
+    setSimulatedOutcome('not_applicable')
+    setPendingOutcome('not_applicable')
+    setSubmissionError(null)
+    setRemaining(adapter.getRemaining())
+  }, [adapter])
+
+  const triggerPreviewSpin = () => {
+    const outcome = adapter.spin(language === 'en' ? 'en' : 'es')
+    setRemaining(outcome.remainingByPrizeId)
+    if (!outcome.ok) {
+      setSubmissionError(outcome.message)
+      setPhase('ready')
+      return
     }
-    return () => {
-      active = false
-      controller.current = null
-      scene?.dispose()
-    }
-  }, [config])
-  return <div className="space-y-3">
-    <p>{t('Bloques:', 'Blocks:')} {snapshot.score}</p>
-    <canvas ref={canvas} className="h-72 w-full" aria-label="STACK 3D de prueba" />
-    {error && <p role="alert">{t(error, 'STACK could not be displayed. This game requires WebGL 2. Reset the preview to retry.')}</p>}
-    {paused && !error && <p role="status">{t('Prueba pausada. Vuelve a esta ventana para jugar.', 'Preview paused. Return to this window to play.')}</p>}
-    {snapshot.state === 'GAME_OVER' ? <p role="status">{t('Resultado simulado:', 'Simulated result:')} {snapshot.score} {t('bloques', 'blocks')}</p>
-      : <button className={buttonClass} disabled={!ready || !!error || paused || snapshot.state === 'PLACING'} onClick={() => {
-        if (snapshot.state === 'IDLE') controller.current?.start()
-        else controller.current?.place()
-      }}>{snapshot.state === 'IDLE' ? t('Empezar', 'Start') : t('Colocar', 'Place')}</button>}
-  </div>
+    setSubmissionError(null)
+    setResult(outcome.result)
+    setPendingOutcome(outcome.prizeOutcome)
+    setPhase('playing')
+  }
+
+  const hasLinkedPrizes = Object.keys(remaining).length > 0
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <RuletaStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={phase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#FACC15',
+            accent: '#FBBF24',
+            background: '#0B2218',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#EAEAF2',
+            textSub: '#9AA0A6',
+            mode: 'dark',
+            gameName: 'RULETA',
+          }}
+          player={{ displayName: 'Alex', validationCode: 1234 }}
+          config={{ ruleta: config }}
+          result={result}
+          prizeOutcome={simulatedOutcome}
+          submissionError={submissionError}
+          onStart={triggerPreviewSpin}
+          onRetrySubmit={submissionError ? triggerPreviewSpin : undefined}
+          onComplete={(completed) => {
+            setResult(completed)
+            setSimulatedOutcome(pendingOutcome)
+            setPhase('finished')
+          }}
+        />
+      </div>
+      <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
+        <p className="text-xs text-white/75">
+          {config.panels.map((panel) => `${panel.label} (${panel.count})`).join(' · ')}
+        </p>
+        {hasLinkedPrizes && (
+          <p className="text-xs text-amber-200/90">
+            {t('Stock simulado restante:', 'Simulated remaining stock:')}{' '}
+            {Object.entries(remaining).map(([pid, qty]) => `${pid}: ${qty}`).join(' · ')}
+          </p>
+        )}
+        {phase === 'finished' && result && (
+          <>
+            <p role="status" className="text-xs text-white/90">
+              {t('Resultado simulado:', 'Simulated result:')} {result.panel.label}.{' '}
+              {t('No se reserva ni entrega ningún premio.', 'No prize is reserved or delivered.')}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setResult(null)
+                  setSubmissionError(null)
+                  setPhase('ready')
+                }}
+                className="rounded-full border border-amber-300/60 bg-amber-400/20 px-3 py-1 font-semibold text-amber-100"
+              >
+                {t('Girar de nuevo', 'Spin again')}
+              </button>
+              {hasLinkedPrizes && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    adapter.reset()
+                    setRemaining(adapter.getRemaining())
+                    setResult(null)
+                    setSubmissionError(null)
+                    setPhase('ready')
+                  }}
+                  className="rounded-full border border-white/25 px-3 py-1 text-white/85"
+                >
+                  {t('Reiniciar stock simulado', 'Reset simulated stock')}
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+              {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+                <button
+                  key={outcome}
+                  type="button"
+                  onClick={() => setSimulatedOutcome(outcome)}
+                  className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+                >
+                  {outcome === 'won'
+                    ? t('Premio', 'Won')
+                    : outcome === 'lost'
+                    ? t('Sin premio', 'Lost')
+                    : outcome === 'pending'
+                    ? t('Pendiente', 'Pending')
+                    : t('Neutral', 'Neutral')}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
-function RoulettePreview({ config }: { config: Rulet4Settings }) {
-  const { t } = useOperatorLanguage()
-  const segments = useMemo(() => rulet4Segments(config), [config])
-  const [ready, setReady] = useState(false)
-  const [spin, setSpin] = useState<WheelSpin | null>(null)
-  const [completed, setCompleted] = useState(false)
-  return <div className="space-y-4 text-center">
-    <div className="h-72"><Rulet4Wheel segments={segments} spin={spin} completed={completed} dimmed={false}
-      onReadyChange={setReady} onComplete={() => setCompleted(true)} /></div>
-    <p className="text-sm">{config.panels.map(panel => `${panel.label} (${panel.count})`).join(' · ')}</p>
-    {!completed && <button className={buttonClass} disabled={!ready || !!spin}
-      onClick={() => setSpin({ id: 1, index: Math.floor(Math.random() * segments.length) })}>{spin ? t('Girando…', 'Spinning…') : t('Girar ruleta', 'Spin wheel')}</button>}
-    {completed && spin && <p role="status">{t('Resultado simulado:', 'Simulated result:')} {segments[spin.index].label}. {t('No se reserva ni entrega ningún premio.', 'No prize is reserved or delivered.')}</p>}
-  </div>
-}
+function LetrasPreview({ settings }: { settings: PreviewSettings }) {
+  const { language, t } = useOperatorLanguage()
+  const objectiveWord = typeof settings.objectiveWord === 'string' && /^[A-Z]{1,40}$/.test(settings.objectiveWord)
+    ? settings.objectiveWord
+    : 'STAND'
+  const primaryColor = normalizeHexColor(settings.primaryColor, DEFAULT_LETRAS_PRIMARY_COLOR)
+  const accentColor = normalizeHexColor(settings.accentColor, DEFAULT_LETRAS_ACCENT_COLOR)
+  const adapter = useMemo(() => createLocalLetrasPreviewAdapter(objectiveWord), [objectiveWord])
+  const [play, setPlay] = useState<LetrasPlayState>(() => adapter.getState())
+  const [feedback, setFeedback] = useState<LetrasFeedback | null>(null)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
 
-function MobilePreview({ gameType, settings }: { gameType: 'L3TRAS' | 'SEMAFORO' | 'INFOCARDS'; settings: PreviewSettings }) {
-  const { t } = useOperatorLanguage()
-  const runtime = useLocalMobilePreview(gameType, settings)
-  return <div className="space-y-4">
-    {gameType === 'L3TRAS' && <>
-      <details open><summary>{t('Jugadores simulados', 'Simulated players')}</summary>
-        <ul className="flex flex-wrap gap-3 text-sm">{Array.from(String(settings.objectiveWord), (letter, index) =>
-          <li key={index}>{index === 0 ? t('Tú', 'You') : `${t('Jugador', 'Player')} ${index + 1}`}: {letter} · {1000 + index}</li>)}</ul>
-      </details>
-      <L3trasPlayView runtime={runtime} />
-    </>}
-    {gameType === 'SEMAFORO' && <>
-      <p className="text-sm">{t('Sam es tu pareja local: código 1001. 5 s por pregunta y máximo 3 fallos. Las respuestas de ambos jugadores son simuladas.', 'Sam is your local partner: code 1001. 5 s per question and at most 3 mistakes. Both players’ answers are simulated.')}</p>
-      <details><summary>{t('Respuestas de los jugadores simulados', 'Simulated player answers')}</summary>
-        <ul>{localPairQuestions(settings).map(question => <li key={question.id}>{question.text}: Sam → {localPairAnswer(question, 0).title}; Alex → {localPairAnswer(question, 1).title}</li>)}</ul>
-      </details>
-      <PairPlayView runtime={runtime} />
-    </>}
-    {gameType === 'INFOCARDS' && <InfocardsPlayView runtime={runtime} />}
-  </div>
-}
-
-function SemaforoPreview({ settings, gameId, content }: { settings: PreviewSettings; gameId?: string; content?: PreviewContent }) {
-  const { t } = useOperatorLanguage()
-  const [remote, setRemote] = useState<PreviewContent | null>(null)
-  const [error, setError] = useState('')
-  const [retry, setRetry] = useState(0)
   useEffect(() => {
-    if (content || !gameId) return
-    let active = true
-    setRemote(null)
-    setError('')
-    void getGameForm(gameId).then(form => {
-      if (active) setRemote({ questions: form.questions, quizMoment: form.formConfig.quizMoment })
-    }).catch(() => {
-      if (active) setError('No se pudo cargar el cuestionario de SEMAFORO. Reintenta la carga.')
-    })
-    return () => { active = false }
-  }, [gameId, content, retry])
-  const configured = content ?? remote
-  if (gameId && !configured) return <div className="space-y-3">
-    {error ? <><p role="alert">{t(error, 'Could not load the SEMAFORO questionnaire. Retry loading.')}</p><button className={buttonClass} onClick={() => setRetry(value => value + 1)}>{t('Reintentar carga', 'Retry loading')}</button></>
-      : <p role="status">{t('Cargando cuestionario de SEMAFORO…', 'Loading the SEMAFORO questionnaire…')}</p>}
-  </div>
-  if (configured && !isFormQuestions(configured.questions)) return <p role="alert">{t('Revisa las preguntas de SEMAFORO antes de probar.', 'Check the SEMAFORO questions before playing.')}</p>
-  return <div className="space-y-3">
-    {!configured && <p className="text-sm">{t('Cuestionario de ejemplo: no se ha proporcionado el contenido de una partida.', 'Sample questionnaire: no game content was provided.')}</p>}
-    {configured && configured.quizMoment !== undefined && configured.quizMoment !== 'after_registration' && <p className="text-sm">{t('La pareja se valida sin quiz cruzado porque el cuestionario no se completa antes del juego.', 'The pair is validated without a cross-quiz because the questionnaire is not completed before playing.')}</p>}
-    <MobilePreview key={JSON.stringify(configured)} gameType="SEMAFORO" settings={{ ...settings, ...configured }} />
-  </div>
+    setPlay(adapter.getState())
+    setFeedback(null)
+    setSimulatedOutcome('not_applicable')
+  }, [adapter])
+
+  const validated = play.phase === 'finished'
+  const stageResult: LetrasStageResult | null = validated
+    ? {
+        validated: true,
+        objectiveWord,
+        slots: play.slots.map((slot, index) => slot ?? objectiveWord[index] ?? ''),
+      }
+    : null
+
+  const handleSubmitCode = (code: string) => {
+    const outcome = adapter.submitCode(code, language)
+    setPlay(outcome.state)
+    if (outcome.ok) {
+      setFeedback(
+        outcome.completed
+          ? {
+              kind: 'finished',
+              message: t('¡Álbum completado!', 'Album complete!'),
+            }
+          : {
+              kind: 'added',
+              message: t('¡Cromo pegado en el álbum!', 'Sticker placed in the album!'),
+            },
+      )
+    } else {
+      setFeedback(outcome.feedback)
+    }
+  }
+
+  const handleResetWord = () => {
+    const next = adapter.reset()
+    setPlay(next)
+    setFeedback(null)
+    setSimulatedOutcome('not_applicable')
+  }
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <LetrasStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={validated ? 'finished' : 'playing'}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: primaryColor,
+            accent: accentColor,
+            background: '#1E140E',
+            surface: 'rgba(28, 19, 13, 0.72)',
+            textMain: '#FAF3E7',
+            textSub: '#E6D6C2',
+            mode: 'dark',
+            gameName: 'LETRAS',
+          }}
+          player={{ displayName: 'Alex', validationCode: adapter.ownCode }}
+          config={{
+            objectiveWord,
+            stageColors: { primaryColor, accentColor },
+            ownLetter: adapter.ownLetter,
+            play,
+            feedback,
+            showPlayDock: !validated,
+            onSubmitCode: handleSubmitCode,
+            onResetWord: handleResetWord,
+            onRecoverStatus: () => {
+              setPlay(adapter.getState())
+              setFeedback(null)
+            },
+          }}
+          result={stageResult}
+          prizeOutcome={validated ? simulatedOutcome : 'not_applicable'}
+          onStart={() => {}}
+          onComplete={() => {}}
+        />
+      </div>
+      <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#140e0a]/92 px-3 py-2.5 text-center text-white backdrop-blur-md">
+        <details open>
+          <summary className="cursor-pointer text-[11px] font-semibold text-white/85">
+            {t('Jugadores simulados (pulsa para pegar cromo)', 'Simulated players (tap to stick sticker)')}
+          </summary>
+          <ul className="mt-1.5 flex flex-wrap justify-center gap-1.5 text-[11px]">
+            {adapter.roster.map((sim, index) => {
+              const alreadyUsed = play.slots[index] !== null
+              return (
+                <li key={sim.code}>
+                  <button
+                    type="button"
+                    disabled={validated || alreadyUsed}
+                    onClick={() => handleSubmitCode(sim.code)}
+                    className={`rounded-full border px-2 py-0.5 font-mono transition ${
+                      alreadyUsed
+                        ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                        : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+                    }`}
+                  >
+                    {sim.isOwn ? t('Tú', 'You') : `J${index + 1}`}: {sim.letter} · {sim.code}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </details>
+        {validated && (
+          <div className="space-y-1.5 pt-1">
+            <p role="status" className="text-xs font-semibold text-emerald-200">
+              {t('Palabra completada (simulación local, sin premios reales)', 'Word completed (local preview, no real prizes)')}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5 text-[11px]" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+              {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+                <button
+                  key={outcome}
+                  type="button"
+                  onClick={() => setSimulatedOutcome(outcome)}
+                  className={`rounded-full border px-2.5 py-0.5 ${simulatedOutcome === outcome ? 'border-white bg-white font-semibold text-black' : 'border-white/20 text-white/75'}`}
+                >
+                  {outcome === 'won'
+                    ? t('Premio', 'Won')
+                    : outcome === 'lost'
+                    ? t('Sin premio', 'Lost')
+                    : outcome === 'pending'
+                    ? t('Pendiente', 'Pending')
+                    : t('Neutral', 'Neutral')}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleResetWord}
+              className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25"
+            >
+              {t('Jugar otra vez', 'Play again')}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
-function PairPreview({ settings }: { settings: PreviewSettings }) {
-  const { t } = useOperatorLanguage()
-  const [code, setCode] = useState('')
-  const [result, setResult] = useState(false)
-  const [error, setError] = useState('')
-  const count = Number(settings.numPairs)
-  return <div className="space-y-4 text-center">
-    <p>{t('Te toca:', 'Your character:')} <strong>{t('Sol', 'Sun')}</strong> · {t('Tu código:', 'Your code:')} 1000</p>
-    <p>{t('Tu misión: encuentra a', 'Your mission: find')} <strong>{t('Luna', 'Moon')}</strong></p>
-    <p className="text-sm">{count} {t('parejas simuladas. Luna: código 1001.', 'simulated pairs. Moon: code 1001.')}{count > 1 ? t(' Otro personaje (sin pareja contigo): 1002.', ' Another character (not your partner): 1002.') : ''} {t('Los personajes de esta prueba son de ejemplo.', 'This preview uses sample characters.')}</p>
-    {result ? <p role="status">{t('¡Pareja validada! Resultado simulado, sin premio real.', 'Pair validated! Simulated result, no real prize.')}</p> : <form className="space-y-3" onSubmit={event => {
-      event.preventDefault()
-      if (code === '1001') { setResult(true); setError('') }
-      else setError(code === '1000' ? t('Introduce el código de otra persona.', 'Enter another person’s code.') : t('Ese código no es el de tu pareja simulada.', 'That is not your simulated partner’s code.'))
-    }}>
-      <label className="block" htmlFor="preview-pair-code">{t('Código de tu pareja', 'Partner code')}</label>
-      <input id="preview-pair-code" className="w-full rounded-xl border border-primary/30 bg-transparent p-3" value={code}
-        inputMode="numeric" pattern="[0-9]{4}" maxLength={4} onChange={event => setCode(event.target.value)} />
-      <button className={buttonClass} disabled={code.length !== 4}>{t('Validar pareja', 'Validate pair')}</button>
-    </form>}
-    {error && <p role="alert">{error}</p>}
-  </div>
+function Empareja2Preview({ settings }: { settings: PreviewSettings }) {
+  const { language, t } = useOperatorLanguage()
+  const count = Math.max(1, Number(settings.numPairs) || 1)
+  const samplePairs = useMemo<readonly Empareja2CatalogPair[]>(() => {
+    const provided = Array.isArray(settings.catalogPairs) ? (settings.catalogPairs as Empareja2CatalogPair[]) : null
+    const source = provided && provided.length > 0 ? provided : EMPAREJA2_PREVIEW_SAMPLE_PAIRS
+    return source.slice(0, Math.max(1, Math.min(count, source.length)))
+  }, [count, settings.catalogPairs])
+
+  const adapter = useMemo(() => createLocalEmpareja2PreviewAdapter(samplePairs), [samplePairs])
+  const [viewMode, setViewMode] = useState<'assigned' | 'pre_assign'>('assigned')
+  const [simMode, setSimMode] = useState<LocalEmpareja2PreviewSimulation>('ok')
+  const [validated, setValidated] = useState(false)
+  const [feedback, setFeedback] = useState<Empareja2ValidationFeedback | null>(null)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  const assignment = useMemo(
+    () => (viewMode === 'assigned' ? { ...adapter.getAssignment(0), validated } : null),
+    [adapter, viewMode, validated],
+  )
+
+  const stageResult: Empareja2StageResult | null = validated && assignment
+    ? {
+        validated: true,
+        yourCharacterName: assignment.yourCharacter.name,
+        partnerCharacterName: assignment.partnerCharacter.name,
+      }
+    : null
+
+  const handleSubmitPartnerCode = (partnerCode: string) => {
+    const outcome = adapter.validate(partnerCode, simMode, language === 'en' ? 'en' : 'es')
+    if (outcome.ok) {
+      setFeedback({ kind: 'validated' })
+      setValidated(true)
+    } else {
+      setFeedback(outcome.feedback)
+    }
+  }
+
+  const handleRecoverStatus = () => {
+    if (simMode === 'ambiguous') {
+      setFeedback({ kind: 'validated' })
+      setValidated(true)
+      return
+    }
+    setFeedback(null)
+  }
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <Empareja2Stage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={validated ? 'finished' : viewMode === 'pre_assign' ? 'overlay_locked' : 'playing'}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#1f1b16',
+            accent: '#8a7e6d',
+            background: '#f6f1e7',
+            surface: '#ffffff',
+            textMain: '#1f1b16',
+            textSub: '#6b5f4f',
+            mode: 'light',
+            gameName: 'EMPAREJA2',
+          }}
+          player={{ displayName: 'Alex', validationCode: adapter.ownCode }}
+          config={{
+            assignment,
+            catalogPairs: adapter.getCatalogPairs(),
+            catalogStatus: 'ready',
+            validationFeedback: feedback,
+            showValidationDock: viewMode === 'assigned' && !validated,
+            onSubmitPartnerCode: handleSubmitPartnerCode,
+            onRecoverStatus: handleRecoverStatus,
+          }}
+          result={stageResult}
+          prizeOutcome={simulatedOutcome}
+          onComplete={() => {}}
+        />
+      </div>
+
+      <div className="relative z-10 space-y-2 border-t border-[#e2d9c8] bg-[#faf7f0]/95 px-3 py-2.5 text-center text-[#1f1b16]">
+        <p className="text-[11px] text-[#6b5f4f]">
+          {count} {t('parejas simuladas. Pareja local: código', 'simulated pairs. Local partner: code')} {adapter.expectedPartnerCode}.{' '}
+          {t('Los personajes de esta prueba son de ejemplo.', 'This preview uses sample characters.')}
+        </p>
+
+        <div className="flex flex-wrap justify-center gap-1.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode(viewMode === 'assigned' ? 'pre_assign' : 'assigned')
+              setFeedback(null)
+            }}
+            className="rounded-full border border-[#d6cab5] bg-white px-2.5 py-1 font-medium"
+          >
+            {viewMode === 'assigned'
+              ? t('Ver rotación pre-asignación', 'View pre-assignment rotation')
+              : t('Ver pareja asignada', 'View assigned pair')}
+          </button>
+          {viewMode === 'assigned' && !validated && (
+            <select
+              aria-label={t('Simular respuesta de validación', 'Simulate validation response')}
+              value={simMode}
+              onChange={(event) => {
+                setSimMode(event.target.value as LocalEmpareja2PreviewSimulation)
+                setFeedback(null)
+              }}
+              className="rounded-full border border-[#d6cab5] bg-white px-2.5 py-1 font-medium"
+            >
+              <option value="ok">{t('Validación normal (1001)', 'Normal validation (1001)')}</option>
+              <option value="wrong_pair">{t('Simular pareja incorrecta', 'Simulate wrong pair')}</option>
+              <option value="network">{t('Simular error de red', 'Simulate network error')}</option>
+              <option value="ambiguous">{t('Simular error ambiguo', 'Simulate ambiguous error')}</option>
+            </select>
+          )}
+        </div>
+
+        {validated && (
+          <div className="space-y-1.5 pt-0.5">
+            <p role="status" className="text-xs font-semibold text-emerald-700">
+              {t('¡Pareja validada! Resultado simulado, sin premio real.', 'Pair validated! Simulated result, no real prize.')}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+              {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+                <button
+                  key={outcome}
+                  type="button"
+                  onClick={() => setSimulatedOutcome(outcome)}
+                  className={`rounded-full border px-2.5 py-0.5 ${simulatedOutcome === outcome ? 'border-[#1f1b16] bg-[#1f1b16] text-white font-semibold' : 'border-[#d6cab5] bg-white text-[#574c3d]'}`}
+                >
+                  {outcome === 'won'
+                    ? t('Premio', 'Won')
+                    : outcome === 'lost'
+                    ? t('Sin premio', 'Lost')
+                    : outcome === 'pending'
+                    ? t('Pendiente', 'Pending')
+                    : t('Neutral', 'Neutral')}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function ImpostorPreview({ settings }: { settings: PreviewSettings }) {
   const { t } = useOperatorLanguage()
-  const [phase, setPhase] = useState<ImpostorParticipantState['phase']>('lobby')
+  const [validated, setValidated] = useState(true)
+  const [inRound, setInRound] = useState(true)
+  const [round, setRound] = useState(1)
+  const [phase, setPhase] = useState<ImpostorPhase>('lobby')
   const [turn, setTurn] = useState(0)
-  const [role, setRole] = useState<'crew' | 'impostor'>('crew')
-  const [winner, setWinner] = useState<'crew' | 'impostor'>('crew')
+  const [role, setRole] = useState<ImpostorRole>('crew')
+  const [winner, setWinner] = useState<ImpostorRole>('crew')
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
   const words = settings.words as string[]
-  const [word] = useState(() => words[Math.floor(Math.random() * words.length)])
+  const [wordIndex, setWordIndex] = useState(() => Math.floor(Math.random() * words.length))
+  const word = words[wordIndex % words.length]
   const count = Number(settings.maxPlayers)
-  const state: ImpostorParticipantState = {
-    phase, round: 1, inRound: true, role, word: role === 'crew' ? word : null,
-    currentTurn: phase === 'word_round' ? { isMine: turn === 0, name: turn === 0 ? 'Alex' : `${t('Jugador', 'Player')} ${turn + 1} ${t('(simulado)', '(simulated)')}` } : null,
-    winner: phase === 'result' ? winner : null, won: phase === 'result' ? winner === role : null,
+
+  const roundState: ImpostorRoundView = {
+    validated,
+    phase,
+    round: phase === 'lobby' ? 0 : round,
+    inRound: validated && phase !== 'lobby' && inRound,
+    role: validated && phase !== 'lobby' && inRound ? role : null,
+    word: validated && phase !== 'lobby' && inRound && role === 'crew' ? word : null,
+    currentTurn: validated && phase === 'word_round' && inRound
+      ? {
+          isMine: turn === 0,
+          name: turn === 0 ? 'Alex' : `${t('Jugador', 'Player')} ${turn + 1} ${t('(simulado)', '(simulated)')}`,
+        }
+      : null,
+    winner: phase === 'result' ? winner : null,
+    won: phase === 'result' && inRound ? winner === role : null,
   }
-  return <div className="space-y-4">
-    <p>{count} {t('jugadores locales; el resto se simula. No hay moderación ni votación real.', 'local players; the others are simulated. No real moderation or voting.')}</p>
-    {phase === 'lobby' && <label className="block">{t('Tu papel', 'Your role')}
-      <select className="ml-3 rounded border border-primary/30 bg-surface p-2" value={role} onChange={event => setRole(event.target.value as typeof role)}>
-        <option value="crew">{t('Jugador', 'Player')}</option><option value="impostor">{t('Impostor', 'Impostor')}</option>
-      </select>
-    </label>}
-    <ImpostorRound state={state} />
-    {phase === 'lobby' && <button className={buttonClass} onClick={() => setPhase('word_round')}>{t('Empezar ronda', 'Start round')}</button>}
-    {phase === 'word_round' && <button className={buttonClass} onClick={() => {
-      if (turn + 1 >= count) setPhase('voting')
-      else setTurn(turn + 1)
-    }}>{turn === 0 ? t('He dicho mi palabra', 'I said my word') : t('Simular siguiente jugador', 'Simulate next player')}</button>}
-    {phase === 'voting' && <div className="space-y-3">
-      <p>{t('Voto local (los demás jugadores votan automáticamente):', 'Local vote (the other players vote automatically):')}</p>
-      <button className={buttonClass} onClick={() => { setWinner('crew'); setPhase('result') }}>{t('Señalar al impostor', 'Vote for the impostor')}</button>
-      <button className={buttonClass} onClick={() => { setWinner('impostor'); setPhase('result') }}>{t('Señalar a otro jugador', 'Vote for another player')}</button>
-    </div>}
-    {phase === 'result' && <p role="status">{t('Resultado simulado. Palabra de la ronda:', 'Simulated result. Round word:')} {word}</p>}
-  </div>
+
+  const stageResult = phase === 'result' && validated && inRound
+    ? { round, inRound: true, role, winner, won: winner === role }
+    : null
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-[260px] w-full">
+        <ImpostorStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={phase === 'result' ? 'finished' : 'playing'}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#E6DCCB',
+            accent: '#C9A66B',
+            background: '#12151A',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#F4EFE6',
+            textSub: '#B7AEA0',
+            mode: 'dark',
+            gameName: 'IMPOSTOR',
+          }}
+          player={{ displayName: 'Alex', validationCode: 1234 }}
+          config={{ roundState, hostHandlesWebglBlocker: false }}
+          result={stageResult}
+          prizeOutcome={simulatedOutcome}
+          onComplete={() => {}}
+        />
+      </div>
+
+      <div className="relative z-10 max-h-[58%] overflow-y-auto space-y-2.5 border-t border-white/10 bg-[#0c0f14]/95 px-4 py-3 text-center text-xs text-white backdrop-blur-md">
+        <p className="text-white/75">
+          {count} {t('jugadores locales; el resto se simula. No hay moderación ni votación real.', 'local players; the others are simulated. No real moderation or voting.')}
+        </p>
+
+        {phase === 'lobby' && (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <label className="inline-flex items-center gap-1.5">
+              <span>{t('Tu papel', 'Your role')}</span>
+              <select
+                className="rounded border border-white/20 bg-[#181c24] px-2 py-1 text-white"
+                value={role}
+                onChange={(event) => setRole(event.target.value as ImpostorRole)}
+              >
+                <option value="crew">{t('Jugador', 'Player')}</option>
+                <option value="impostor">{t('Impostor', 'Impostor')}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => setValidated((v) => !v)}
+              className="rounded-full border border-white/20 px-2.5 py-1 text-white/85"
+            >
+              {validated ? t('Simular sin validar', 'Simulate unvalidated') : t('Validar jugador', 'Validate player')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setInRound((v) => !v)}
+              className="rounded-full border border-white/20 px-2.5 py-1 text-white/85"
+            >
+              {inRound ? t('Simular fuera de ronda', 'Simulate waiting') : t('Incluir en ronda', 'Include in round')}
+            </button>
+          </div>
+        )}
+
+        {phase === 'lobby' && validated && (
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => {
+              setTurn(0)
+              setPhase('word_round')
+            }}
+          >
+            {t('Empezar ronda', 'Start round')}
+          </button>
+        )}
+
+        {phase === 'word_round' && (
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => {
+              if (!inRound || turn + 1 >= count) setPhase('voting')
+              else setTurn(turn + 1)
+            }}
+          >
+            {turn === 0 && inRound
+              ? t('He dicho mi palabra', 'I said my word')
+              : t('Simular siguiente jugador', 'Simulate next player')}
+          </button>
+        )}
+
+        {phase === 'voting' && (
+          <div className="space-y-2">
+            <p className="text-white/80">
+              {t('Voto local (los demás jugadores votan automáticamente):', 'Local vote (the other players vote automatically):')}
+            </p>
+            <div className="grid grid-cols-1 gap-2">
+              <button type="button" className={buttonClass} onClick={() => { setWinner('crew'); setPhase('result') }}>
+                {t('Señalar al impostor', 'Vote for the impostor')}
+              </button>
+              <button type="button" className={buttonClass} onClick={() => { setWinner('impostor'); setPhase('result') }}>
+                {t('Señalar a otro jugador', 'Vote for another player')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'result' && stageResult && (
+          <div className="space-y-2.5">
+            <ImpostorParticipantResult result={stageResult} prizeOutcome={simulatedOutcome} />
+            <p role="status" className="text-white/75">
+              {t('Resultado simulado. Palabra de la ronda:', 'Simulated result. Round word:')} {word}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+              {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+                <button
+                  key={outcome}
+                  type="button"
+                  onClick={() => setSimulatedOutcome(outcome)}
+                  className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+                >
+                  {outcome === 'won'
+                    ? t('Premio', 'Won')
+                    : outcome === 'lost'
+                    ? t('Sin premio', 'Lost')
+                    : outcome === 'pending'
+                    ? t('Pendiente', 'Pending')
+                    : t('Neutral', 'Neutral')}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => {
+                setRound((r) => r + 1)
+                setWordIndex((idx) => idx + 1)
+                setTurn(0)
+                setInRound(true)
+                setPhase('word_round')
+              }}
+            >
+              {t('Siguiente ronda', 'Next round')}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
-export default function PlayableGamePreview({ gameType, settings, gameId, content }: {
-  gameType: string; settings: PreviewSettings; gameId?: string; content?: PreviewContent
+function BasketPreview() {
+  const { t } = useOperatorLanguage()
+  const controller = useLocalBasketPreviewController(t)
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <BasketStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={controller.stagePhase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#9CA3AF',
+            accent: '#D1D5DB',
+            background: '#0B0A12',
+            surface: 'rgba(255,255,255,0.04)',
+            textMain: '#EAEAF2',
+            textSub: '#9AA0A6',
+            mode: 'dark',
+          }}
+          player={{ displayName: 'Alex' }}
+          config={controller.stageConfig}
+          result={controller.result}
+          prizeOutcome={simulatedOutcome}
+          onStart={controller.startOrRetry}
+          onComplete={() => {}}
+        />
+      </div>
+      {controller.status === 'finished' && controller.result && (
+        <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
+          <p role="status" className="text-xs font-semibold text-white/90">
+            {t('Resultado simulado', 'Simulated result')}: {controller.result.score} {t('canastas', 'baskets')}
+          </p>
+          <p className="text-[11px] text-white/70">
+            {t('Prueba local, sin ranking ni premios.', 'Local preview, no leaderboard or prizes.')}
+          </p>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+            {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setSimulatedOutcome(outcome)}
+                className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+              >
+                {outcome === 'won'
+                  ? t('Premio', 'Won')
+                  : outcome === 'lost'
+                  ? t('Sin premio', 'Lost')
+                  : outcome === 'pending'
+                  ? t('Pendiente', 'Pending')
+                  : t('Neutral', 'Neutral')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DrivePreview() {
+  const { t } = useOperatorLanguage()
+  const controller = useLocalDrivePreviewController()
+  const [simulatedOutcome, setSimulatedOutcome] = useState<PrizeOutcome>('not_applicable')
+
+  return (
+    <div className="relative flex h-full w-full flex-col">
+      <div className="relative flex-1 min-h-0 w-full">
+        <DriveStage
+          contractVersion={GAME_MODULE_CONTRACT_VERSION}
+          phase={controller.phase}
+          paused={false}
+          reducedMotion={false}
+          theme={{
+            primary: '#FF4F9A',
+            accent: '#3DF5E0',
+            background: '#120A24',
+            surface: 'rgba(255,255,255,0.06)',
+            textMain: '#F8F4FF',
+            textSub: '#C9B8E6',
+            mode: 'dark',
+            gameName: 'DRIVE',
+          }}
+          player={{ displayName: 'Alex' }}
+          config={{
+            configVersion: '1',
+            courseSeed: 202607,
+            roadHalfWidth: 5.5,
+            initialSpeed: 18,
+            maxSpeed: 54,
+            speedRampDistance: 1200,
+            resetNonce: controller.resetNonce,
+            labels: {
+              distanceLabel: t('Distancia', 'Distance'),
+              speedLabel: t('Velocidad', 'Speed'),
+              muteLabel: t('Silenciar sonido', 'Mute sound'),
+              unmuteLabel: t('Activar sonido', 'Unmute sound'),
+              controlsHint: t('Mantén pulsado el volante a izquierda o derecha (o usa ← / →). Prueba local sin guardado.', 'Hold left or right on the steering wheel (or use ← / →). Local preview with no saving.'),
+              startLabel: t('Arrancar', 'Start driving'),
+              retry3dLabel: t('Reintentar 3D', 'Retry 3D'),
+              steeringGroupLabel: t('Volante de dirección', 'Steering wheel'),
+              steerLeftLabel: t('Girar a la izquierda', 'Steer left'),
+              steerRightLabel: t('Girar a la derecha', 'Steer right'),
+            },
+          }}
+          result={controller.lastResult}
+          prizeOutcome={simulatedOutcome}
+          onStart={controller.start}
+          onComplete={controller.finish}
+        />
+      </div>
+      {controller.phase === 'finished' && controller.lastResult && (
+        <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#120a24]/92 px-4 py-3 text-center text-white backdrop-blur-md">
+          <p role="status" className="text-xs font-semibold text-white/95">
+            {t('Resultado simulado', 'Simulated result')}: {controller.lastResult.distance} m
+          </p>
+          <p className="text-[11px] text-white/70">
+            {t('Prueba local, sin ranking ni premios.', 'Local preview, no leaderboard or prizes.')}
+          </p>
+          <div className="flex flex-wrap justify-center gap-1.5 text-xs" aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')}>
+            {(['pending', 'won', 'lost', 'not_applicable'] as const).map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setSimulatedOutcome(outcome)}
+                className={`rounded-full border px-2.5 py-1 ${simulatedOutcome === outcome ? 'border-white bg-white text-black font-semibold' : 'border-white/20 text-white/75'}`}
+              >
+                {outcome === 'won'
+                  ? t('Premio', 'Won')
+                  : outcome === 'lost'
+                  ? t('Sin premio', 'Lost')
+                  : outcome === 'pending'
+                  ? t('Pendiente', 'Pending')
+                  : t('Neutral', 'Neutral')}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={controller.reset}
+            className="mt-1 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25"
+          >
+            {t('Jugar otra vez', 'Play again')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function PlayableGamePreview({ gameType, settings }: {
+  gameType: string; settings: PreviewSettings; gameId?: string
 }) {
   switch (gameType) {
     case 'T1MER': return <TimerPreview />
     case 'STACK': return <StackPreview config={settings as StackConfig} />
-    case 'RULET4': return <RoulettePreview config={settings as Rulet4Settings} />
-    case 'L3TRAS': case 'INFOCARDS': return <MobilePreview gameType={gameType} settings={settings} />
-    case 'SEMAFORO': return <SemaforoPreview settings={settings} gameId={gameId} content={content} />
-    case 'EMPAREJA2': return <PairPreview settings={settings} />
+    case 'RULETA': return <RoulettePreview config={settings as RuletaSettings} />
+    case 'LETRAS': return <LetrasPreview settings={settings} />
+    case 'EMPAREJA2': return <Empareja2Preview settings={settings} />
     case 'IMPOSTOR': return <ImpostorPreview settings={settings} />
-    case 'BASKET': return <BasketLocalPreview />
+    case 'BASKET': return <BasketPreview />
+    case 'DRIVE': return <DrivePreview />
+    case 'CROSS': return isCrossConfig(settings) ? <CrossPreview config={settings} /> : null
     default: return null
   }
 }

@@ -1,13 +1,45 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
-import { saveAppearance, uploadLogo } from './userMedia'
+import { resolveLogoDisplayUrl, saveAppearance, uploadLogo, type UserMediaResponse } from './userMedia'
 
 vi.mock('./api', () => ({
   api: { post: vi.fn(), put: vi.fn() },
 }))
 
 describe('user media uploads', () => {
+  it('uses the new theme-aware Stand assets instead of legacy remote defaults', () => {
+    const legacyDefault = {
+      id: 'platform', kind: 'logo' as const, name: 'Stand', fileName: 'old.png',
+      contentType: 'image/png', sizeBytes: 100, key: 'platform/old', url: '/old-stand.png',
+    }
+    const media: UserMediaResponse = {
+      ok: true,
+      logo: {
+        items: [], selectedId: null, selected: null,
+        defaults: { dark: legacyDefault, light: legacyDefault },
+      },
+    }
+    expect(resolveLogoDisplayUrl(media, true)).toBe('/images/stand-logo-light.png')
+    expect(resolveLogoDisplayUrl(media, false)).toBe('/images/stand-logo-dark.png')
+  })
+
+  it('preserves the user-selected logo when migrating the platform identity', () => {
+    const selected = {
+      id: 'custom', kind: 'logo' as const, name: 'Client', fileName: 'client.png',
+      contentType: 'image/png', sizeBytes: 100, key: 'users/client', url: '/client.png',
+    }
+    const media: UserMediaResponse = {
+      ok: true,
+      logo: { items: [selected], selectedId: selected.id, selected },
+    }
+    expect(resolveLogoDisplayUrl(media, true)).toBe('/client.png')
+    expect(resolveLogoDisplayUrl(media, false)).toBe('/client.png')
+    media.logo.selected = null
+    expect(resolveLogoDisplayUrl(media, true)).toBe('/client.png')
+    expect(resolveLogoDisplayUrl(media, false)).toBe('/client.png')
+  })
+
   afterEach(() => {
     vi.resetAllMocks()
     vi.unstubAllGlobals()
@@ -17,7 +49,7 @@ describe('user media uploads', () => {
     const appearance = { colors: { primary: '#ff0000', accent: '#00ff00' }, themeMode: 'light' as const }
     vi.mocked(api.put).mockResolvedValueOnce({ ok: true })
     await saveAppearance(appearance)
-    expect(api.put).toHaveBeenCalledWith('/v1/user/media', { kind: 'appearance', appearance })
+    expect(api.put).toHaveBeenCalledWith('/v2/user/media', { kind: 'appearance', appearance })
     vi.mocked(api.put).mockRejectedValueOnce(new Error('No se pudo guardar'))
     await expect(saveAppearance(appearance)).rejects.toThrow('No se pudo guardar')
   })
@@ -41,7 +73,7 @@ describe('user media uploads', () => {
 
     await uploadLogo(file)
 
-    expect(api.post).toHaveBeenNthCalledWith(1, '/v1/user/media?action=upload-url', {
+    expect(api.post).toHaveBeenNthCalledWith(1, '/v2/user/media?action=upload-url', {
       files: [{
         kind: 'logo', fileName: file.name, contentType: file.type, sizeBytes: file.size,
         name: undefined,
@@ -53,8 +85,8 @@ describe('user media uploads', () => {
     expect(options.method).toBe('POST')
     expect(options.body.get('key')).toBe('signed-key')
     expect(options.body.get('file')).toBe(file)
-    expect(api.post).toHaveBeenNthCalledWith(2, '/v1/user/media', { items: [meta] })
-    expect(api.put).toHaveBeenCalledWith('/v1/user/media', { kind: 'logo', mediaId: meta.id })
+    expect(api.post).toHaveBeenNthCalledWith(2, '/v2/user/media', { items: [meta] })
+    expect(api.put).toHaveBeenCalledWith('/v2/user/media', { kind: 'logo', mediaId: meta.id })
   })
 
   it('does not register or select a logo when storage rejects the upload', async () => {

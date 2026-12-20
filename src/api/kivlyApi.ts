@@ -72,7 +72,7 @@ export type KivlyRewardUpdate = Pick<KivlyRewardDraft,
 export const kivlyApi = {
   async listRegistrationReviews(gameId: string): Promise<KivlyRegistrationReview[]> {
     const data = await api.get<{ requests: KivlyRegistrationReview[] }>(
-      `/v1/game/kivly/registrations?gameId=${encodeURIComponent(gameId)}`,
+      `/v2/events/${encodeURIComponent(gameId)}/kivly/registrations`,
     )
     if (!Array.isArray(data?.requests) || !data.requests.every((item) =>
       typeof item?.requestId === 'string' && !!item.requestId
@@ -89,13 +89,13 @@ export const kivlyApi = {
   },
   async approveRegistration(gameId: string, requestId: string): Promise<void> {
     const data = await api.post<{ ok: boolean }>(
-      `/v1/game/kivly/registrations?gameId=${encodeURIComponent(gameId)}`, { requestId },
+      `/v2/events/${encodeURIComponent(gameId)}/kivly/registrations`, { requestId },
     )
     if (data?.ok !== true) throw new Error('Kivly registration approval not confirmed')
   },
   async listRewards(gameId: string): Promise<KivlyReward[]> {
     const data = await api.get<{ ok: boolean; rewards: KivlyReward[] }>(
-      `/v1/game/kivly/rewards?gameId=${encodeURIComponent(gameId)}`,
+      `/v2/events/${encodeURIComponent(gameId)}/kivly/rewards`,
     )
     if (data?.ok !== true || !Array.isArray(data.rewards)
       || !data.rewards.every((reward) => typeof reward?.id === 'string' && !!reward.id
@@ -107,7 +107,7 @@ export const kivlyApi = {
   },
   async getReward(gameId: string, rewardId: string): Promise<KivlyRewardDetail> {
     const data = await api.get<{ ok: boolean; reward: KivlyRewardDetail }>(
-      `/v1/game/kivly/rewards?gameId=${encodeURIComponent(gameId)}&rewardId=${encodeURIComponent(rewardId)}`,
+      `/v2/events/${encodeURIComponent(gameId)}/kivly/rewards?rewardId=${encodeURIComponent(rewardId)}`,
     )
     const reward = data?.reward
     if (data?.ok !== true || reward?.id !== rewardId || typeof reward.title !== 'string'
@@ -128,7 +128,7 @@ export const kivlyApi = {
   },
   async createReward(gameId: string, reward: KivlyRewardDraft): Promise<KivlyReward> {
     const data = await api.post<{ ok: boolean; reward: KivlyReward }>(
-      '/v1/game/kivly/rewards', { gameId, ...reward },
+      `/v2/events/${encodeURIComponent(gameId)}/kivly/rewards`, { gameId, ...reward },
     )
     if (data?.ok !== true || typeof data.reward?.id !== 'string' || !data.reward.id
       || typeof data.reward.name !== 'string' || !data.reward.name) {
@@ -138,7 +138,7 @@ export const kivlyApi = {
   },
   async updateReward(gameId: string, rewardId: string, reward: KivlyRewardUpdate): Promise<KivlyReward> {
     const data = await api.put<{ ok: boolean; reward: KivlyReward }>(
-      '/v1/game/kivly/rewards', { gameId, rewardId, ...reward },
+      `/v2/events/${encodeURIComponent(gameId)}/kivly/rewards`, { gameId, rewardId, ...reward },
     )
     if (data?.ok !== true || data.reward?.id !== rewardId
       || typeof data.reward.name !== 'string' || !data.reward.name) {
@@ -147,7 +147,7 @@ export const kivlyApi = {
     return data.reward
   },
   async getAccountConnection(): Promise<KivlyAccountConnection> {
-    const data = await api.get<{ ok: boolean; connection: KivlyAccountConnection }>('/v1/kivly')
+    const data = await api.get<{ ok: boolean; connection: KivlyAccountConnection }>('/v2/kivly')
     if (data?.ok !== true || typeof data.connection?.connected !== 'boolean'
       || !Array.isArray(data.connection.locations)
       || !data.connection.locations.every((location) =>
@@ -167,16 +167,16 @@ export const kivlyApi = {
     return data.connection
   },
   async saveClubSettings(clubSettings: KivlyClubSettings) {
-    const result = await api.put<{ ok: boolean }>('/v1/kivly', { clubSettings })
+    const result = await api.put<{ ok: boolean }>('/v2/kivly', { clubSettings })
     if (result?.ok !== true) throw new Error('Kivly club settings not confirmed')
   },
   async connectAccount(clientId: string, clientSecret: string) {
-    const result = await api.put<{ ok: boolean; warning?: string }>('/v1/kivly', { clientId, clientSecret })
+    const result = await api.put<{ ok: boolean; warning?: string }>('/v2/kivly', { clientId, clientSecret })
     if (result?.ok !== true) throw new Error('Kivly connection not confirmed')
     return result.warning === 'KivlySecretCleanupRequired'
   },
   async disconnectAccount() {
-    const result = await api.delete<{ ok: boolean; warning?: string }>('/v1/kivly')
+    const result = await api.delete<{ ok: boolean; warning?: string }>('/v2/kivly')
     if (result?.ok !== true) throw new Error('Kivly disconnection not confirmed')
     return result.warning === 'KivlySecretCleanupRequired'
   },

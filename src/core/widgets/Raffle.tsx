@@ -2,6 +2,8 @@ import IconButton from '../ui/IconButton'
 import ConfigurationActions from '../ui/ConfigurationActions'
 import { useState, useEffect, useRef } from 'react'
 import { api } from '../../api/api'
+import { drawRaffle } from '../../api/raffle'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 
 type RaffleProps = {
@@ -13,11 +15,6 @@ type RaffleProps = {
   embedded?: boolean
   onBusyChange?: (busy: boolean) => void
   onReadyChange?: (ready: boolean) => void
-}
-
-type RaffleResponse = {
-  gameId: string
-  winners: string[]
 }
 
 interface AutoRaffleConfig {
@@ -71,17 +68,19 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
   const visibilityBusy = useRef(false)
   const running = useRef(false)
   const visibilityGeneration = useRef(0)
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId)
 
   useEffect(() => {
     const generation = ++visibilityGeneration.current
     setHomeVisibility(null)
     setVisibilityError(null)
     if (!gameId) return
-    void api.get<{ ok: boolean; game?: { showRaffleOnHome?: boolean } }>(
-      `/v1/game?gameId=${encodeURIComponent(gameId)}`,
+    void api.get<{ ok: boolean; configRevision: number; game?: { showRaffleOnHome?: boolean } }>(
+      `/v2/events/${encodeURIComponent(gameId)}`,
     ).then((response) => {
       if (visibilityGeneration.current !== generation) return
       if (!response.ok || !response.game) throw new Error('Invalid game response')
+      loadRevision(response)
       setHomeVisibility({ gameId, enabled: response.game.showRaffleOnHome !== false })
     }).catch(() => {
       if (visibilityGeneration.current === generation) {
@@ -89,7 +88,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
       }
     })
     return () => { visibilityGeneration.current += 1 }
-  }, [gameId, visibilityLoadVersion, t])
+  }, [gameId, visibilityLoadVersion, t, loadRevision])
 
   const saveHomeVisibility = async (enabled: boolean) => {
     if (!gameId || homeVisibility?.gameId !== gameId || visibilityBusy.current || running.current) return
@@ -99,8 +98,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
     setVisibilitySaving(true)
     setVisibilityError(null)
     try {
-      const response = await api.put<{ ok?: boolean }>('/v1/game', { gameId, showRaffleOnHome: enabled })
-      if (response.ok === false) throw new Error('Raffle visibility save failed')
+      await saveConfiguration({ showRaffleOnHome: enabled })
       if (visibilityGeneration.current !== generation) return
       setHomeVisibility({ gameId, enabled })
       onVisibilitySaved?.()
@@ -214,7 +212,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
     setWinners(null)
 
     try {
-      const result = await api.post<RaffleResponse>('/v1/game/raffle', {
+      const result = await drawRaffle({
         gameId,
         numberOfWinners,
         applicableOnlyValidated
@@ -324,7 +322,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
             onChange={(e) => setEligibilityMode(e.target.value as EligibilityMode)}>
             <option value="all">{t('Todos', 'Everyone')}</option>
             <option value="quiz">{t('Cuestionario completado', 'Questionnaire completed')}</option>
-            <option value="validated">{gameType === 'STACK' ? t('Partida completada', 'Game completed') : t('Validados', 'Validated')}</option>
+            <option value="validated">{['STACK', 'DRIVE', 'CROSS'].includes(gameType ?? '') ? t('Partida completada', 'Game completed') : t('Validados', 'Validated')}</option>
           </select>
         </label>
         <label htmlFor="number-of-winners" className="space-y-1 text-sm text-textSub">

@@ -4,6 +4,7 @@ import { listOperatorGames, type OperatorGame } from '../../api/operatorGames'
 import { getFeaturesByPlan } from '../../auth/featureFlags'
 import { useCurrentUser } from '../../auth/useCurrentUser'
 import { getGameById } from '../../games'
+import { prizeModelPreviewUrl, resolvePrizeModelId } from '../prizeModels'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { buildClientWorkbook, loadClientExport } from './clientExport'
 
@@ -251,7 +252,9 @@ export default function ClientsAdmin() {
                     {awardIndex === 0 && lead}
                     <td className="p-2 align-top">
                       <span className="flex items-center gap-2">
-                        {award.imageUrl && <img src={award.imageUrl} alt="" className="h-8 w-8 shrink-0 rounded object-contain" />}
+                        {resolvePrizeModelId(award.modelId) && (
+                          <img src={prizeModelPreviewUrl(resolvePrizeModelId(award.modelId)!)} alt="" className="h-8 w-8 shrink-0 rounded object-contain" />
+                        )}
                         <span className="font-medium">{award.name || t('Premio sin nombre', 'Unnamed prize')}</span>
                       </span>
                     </td>

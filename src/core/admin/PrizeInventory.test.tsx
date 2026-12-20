@@ -78,7 +78,7 @@ it('shows read-only stock, a distribution bar and linked event counts', async ()
   mount()
   const gift = await row('Gift')
   expect(screen.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual([
-    'Selección', 'Foto', 'Nombre', 'Origen', 'Stock', 'Distribución', 'Partidas',
+    'Selección', 'Modelo', 'Nombre', 'Origen', 'Stock', 'Distribución', 'Partidas',
   ])
   expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^10$/)
   expect(gift.getByRole('img', { name: 'Disponible: 0 (0%) · Repartido: 7 (70%) · Canjeado: 3 (30%)' })).toBeInTheDocument()

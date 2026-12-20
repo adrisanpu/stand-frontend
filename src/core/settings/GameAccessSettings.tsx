@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api/api'
+import { useEventConfiguration } from '../../api/eventConfiguration'
 import SaveButton from '../ui/SaveButton'
 import type { ParticipantFieldsConfig } from '../../api/publicApi'
 import { resolveParticipantFields } from '../lib/participantFields'
@@ -39,6 +40,7 @@ export function translateGameAccessMessage(message: string, t: Translator): stri
 
 /** Loads the saved playMode/joinChannel and keeps an unsaved draft. Nothing is persisted until `persist`. */
 export function useGameAccessDraft(gameId: string, gameType: string, onLoaded?: (access: GameAccess) => void): GameAccessDraft {
+  const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId)
   const [access, setAccess] = useState<GameAccess | null>(null)
   const [status, setStatus] = useState<GameAccessLoadStatus>('loading')
   const [loadError, setLoadError] = useState('')
@@ -50,12 +52,13 @@ export function useGameAccessDraft(gameId: string, gameType: string, onLoaded?: 
     setStatus('loading')
     setAccess(null)
     setLoadError('')
-    void api.get<{ ok: boolean; game?: { playMode?: string; joinChannel?: string; participantFields?: ParticipantFieldsConfig } }>(
-      `/v1/game?gameId=${encodeURIComponent(gameId)}`,
+    void api.get<{ ok: boolean; configRevision: number; game?: { playMode?: string; joinChannel?: string; participantFields?: ParticipantFieldsConfig } }>(
+      `/v2/events/${encodeURIComponent(gameId)}`,
     ).then((data) => {
       if (cancelled) return
       if (!data.ok || !data.game) throw new Error('No se pudo cargar el acceso del juego.')
       const loaded = resolveGameAccess(gameType, data.game)
+      loadRevision(data)
       setAccess(loaded)
       setParticipantFields(resolveParticipantFields(data.game.participantFields, gameType))
       onLoaded?.(loaded)
@@ -66,7 +69,7 @@ export function useGameAccessDraft(gameId: string, gameType: string, onLoaded?: 
       setLoadError(cause instanceof Error ? cause.message : 'No se pudo cargar el acceso del juego.')
     })
     return () => { cancelled = true }
-  }, [gameId, gameType, loadVersion, onLoaded])
+  }, [gameId, gameType, loadVersion, onLoaded, loadRevision])
 
   const reload = useCallback(() => setLoadVersion((v) => v + 1), [])
 
@@ -75,11 +78,10 @@ export function useGameAccessDraft(gameId: string, gameType: string, onLoaded?: 
       throw new Error(loadError || 'El modo y acceso aún no se han cargado.')
     }
     const valid = resolveGameAccess(gameType, access)
-    const result = await api.put<{ ok?: boolean }>('/v1/game', {
-      gameId, ...valid,
+    await saveConfiguration({
+      ...valid,
       ...(includeParticipantFields ? { participantFields } : {}),
     })
-    if (result?.ok === false) throw new Error('No se pudo guardar el acceso del juego.')
     return valid
   }
 

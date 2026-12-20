@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api/api'
 import { usePolling } from '../../hooks/usePolling'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
+import { resolvePrizeModelId } from '../prizeModels'
 import type { GamePrize, PrizeSlot } from '../prizes'
 import { PrizeImage } from './PrizePresentation'
 
@@ -43,14 +44,15 @@ export default function HomePrizes({ prizes, gameId, gameName, refreshInterval =
 
   usePolling(async () => {
     if (!needsCounters || !gameName) return
-    const data = await api.get<CountersResponse>(`/v1/game?gameName=${encodeURIComponent(gameName)}`)
+    const data = await api.get<CountersResponse>(`/v2/events/by-name?gameName=${encodeURIComponent(gameName)}`)
     if (!data.ok) throw new Error('API response not ok')
     const next: Partial<Record<PrizeSlot, number>> = {
       validation: data.validatedCount ?? 0,
       raffle: Array.isArray(data.raffleWinners) ? data.raffleWinners.length : 0,
     }
     if (rankingLimit != null) {
-      const score = await api.get<ScoreResponse>(`/v1/game/score?gameId=${encodeURIComponent(gameId)}&limit=${rankingLimit}`)
+      const limit = Math.min(100, Math.max(1, rankingLimit))
+      const score = await api.get<ScoreResponse>(`/v2/events/${encodeURIComponent(gameId)}/leaderboard?limit=${limit}`)
       next.ranking = Array.isArray(score.results) ? Math.min(score.results.length, rankingLimit) : 0
     }
     setCounts(next)
@@ -62,17 +64,16 @@ export default function HomePrizes({ prizes, gameId, gameName, refreshInterval =
     </div>
   }
   const prize = prizes[index % count]
+  const prizeModelId = resolvePrizeModelId(prize.modelId)
   const current = prize.slot ? counts[prize.slot] : undefined
   const sliding = count > 1
   return <div data-testid="home-prizes" className="card h-full w-full min-w-0 flex items-center gap-3 overflow-hidden rounded-2xl border-2 border-primary p-2"
     aria-roledescription={t('carrusel', 'carousel')} aria-label={t('Premios', 'Prizes')}>
-    <div key={`${prize.id}-image`} className={`h-full aspect-square shrink-0 overflow-hidden rounded-xl bg-primary flex items-center justify-center p-1 ${sliding ? 'prize-catalog-slide' : ''}`}>
-      {prize.imageUrl
-        ? <PrizeImage prize={prize} className="h-full w-full object-contain" />
-        : <svg aria-hidden="true" className="h-1/2 w-1/2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112-2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-          </svg>}
-    </div>
+    {prizeModelId && (
+      <div key={`${prize.id}-image`} className={`h-full aspect-square shrink-0 overflow-hidden rounded-xl bg-primary flex items-center justify-center p-1 ${sliding ? 'prize-catalog-slide' : ''}`}>
+        <PrizeImage prize={prize} animated className="h-full w-full" imgClassName="h-full w-full object-contain" />
+      </div>
+    )}
     <div key={prize.id} className={`min-w-0 flex-1 flex flex-col justify-center gap-1 ${sliding ? 'prize-catalog-slide' : ''}`} aria-live="polite">
       {prize.heading && <span className="block truncate font-semibold uppercase tracking-wider text-primary">{prize.heading}</span>}
       <p title={prize.name} className="font-bold leading-tight text-textMain line-clamp-2 [overflow-wrap:anywhere]">{prize.name}</p>

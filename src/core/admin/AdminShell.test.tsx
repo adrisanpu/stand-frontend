@@ -6,7 +6,7 @@ import { kivlyApi } from '../../api/kivlyApi'
 import { STORAGE_KEY_THEME_MODE } from '../storageKeys'
 import AdminShell from './AdminShell'
 
-vi.mock('../../api/api', () => ({ api: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+vi.mock('../../api/api', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 vi.mock('../../auth/useCurrentUser', () => ({
   useCurrentUser: () => ({
     user: { id: 'user-1', name: 'Ana', email: 'ana@example.com', plan: 'free', profilePicUrl: 'https://example.com/photo.jpg' },
@@ -39,7 +39,7 @@ function mount(path = '/admin/games') {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [game] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [game] })
   vi.mocked(kivlyApi.getAccountConnection).mockResolvedValue({ connected: false, locations: [], locationId: null })
 })
 afterEach(cleanup)
@@ -65,7 +65,7 @@ it('opens account settings from the sidebar identity block', async () => {
   }
   expect(document.querySelector('img[src="https://example.com/photo.jpg"]')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('link', { name: 'Configurar cuenta' }))
-  expect(screen.getByRole('link', { name: 'Configurar cuenta' })).toHaveAttribute('aria-current', 'page')
+  await waitFor(() => expect(screen.getByRole('link', { name: 'Configurar cuenta' })).toHaveAttribute('aria-current', 'page'))
   expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Ana')
   expect(screen.getByRole('textbox', { name: 'Email' })).toHaveAttribute('readonly')
 })
@@ -85,35 +85,43 @@ it('opens the selected event independently of a stale browser selection', async 
   expect(localStorage.getItem('gameId')).toBe('OLD')
 })
 
-it.each(['plus', 'coverflow'])('opens the same creation and configuration modal from %s', async entry => {
+it.each(['plus', 'coverflow'])('opens the same integrated creation and configuration view from %s', async entry => {
   vi.mocked(api.get).mockImplementation(async url => {
-    if (url.includes('configuration=true')) return {
+    if (url.includes('/configuration')) return {
       ok: true, game: { ...game, lifecycleState: 'active',
         setupReview: { version: 1, revision: 'r1', confirmedSections: [], completed: false },
-      }, configuration: {}, rewardConditionsRevision: 'revision',
+      }, configuration: {}, configRevision: 1, rewardConditionsRevision: 'revision',
     }
-    if (url.startsWith('/v1/game/stack/prizes')) return {
+    if (url.endsWith('/rewards')) return {
       ok: true, state: 'open', programRevision: 'revision', program: { version: 3, catalog: [], rules: [] },
     }
-    return { ok: true, games: [] }
+    return { ok: true, items: [] }
   })
   mount('/admin/games?game=STACK')
   expect(await screen.findByText('Todavía no tienes partidas')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: entry === 'plus'
     ? 'Crear partida' : 'Ver explicación y crear partida de STACK' }))
-  const dialog = screen.getByRole('dialog')
-  expect(dialog).toHaveAccessibleName('Crear partida · STACK')
+  const editor = screen.getByRole('region', { name: 'Crear partida · STACK' })
+  expect(editor).toHaveClass('game-configuration')
+  expect(editor).toHaveClass('w-full', 'flex-1')
+  expect(editor.parentElement).toHaveClass('flex-1')
+  expect(editor.closest('main')).toHaveClass('flex-1')
+  expect(editor.closest('main')).not.toHaveClass('max-w-7xl', 'p-4', 'sm:p-8')
+  expect(screen.queryByRole('searchbox', { name: 'Buscar partidas' })).not.toBeInTheDocument()
+  expect(document.getElementById('showcase-STACK')).not.toBeVisible()
+  expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).toHaveAttribute('inert')
+  expect(document.body.style.overflow).not.toBe('hidden')
   fireEvent.click(screen.getByRole('button', { name: 'Crear partida de prueba' }))
   expect(await screen.findByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
   expect(screen.queryByText('/home?gameId=NEW')).not.toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Premios' })).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Sorteo' })).toBeInTheDocument()
-  expect(screen.getByRole('dialog')).toBe(dialog)
-  expect(screen.getByRole('button', { name: 'Finalizar configuración' })).toBeDisabled()
+  expect(screen.getByRole('region', { name: 'NEW_EVENT' })).toBe(editor)
+  expect(screen.getByRole('button', { name: 'Jugar' })).toBeDisabled()
 })
 
 it('does not present a failed lookup as an empty list and supports retry', async () => {
-  vi.mocked(api.get).mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({ ok: true, games: [game] })
+  vi.mocked(api.get).mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({ ok: true, items: [game] })
   mount()
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar')
   expect(screen.queryByText('Todavía no tienes partidas')).not.toBeInTheDocument()
@@ -128,25 +136,24 @@ it('refreshes the event list when finishing setup after creation', async () => {
   vi.mocked(api.put).mockResolvedValue({ ok: true, gameId: 'NEW',
     setupReview: { ...setupReview, revision: 'r2', completed: true } })
   vi.mocked(api.get).mockImplementation(async url => {
-    if (url.includes('configuration=true')) {
+    if (url.includes('/configuration')) {
       created = true
-      return { ok: true, game: { ...game, lifecycleState: 'active', setupReview }, configuration: {}, rewardConditionsRevision: 'revision' }
+      return { ok: true, game: { ...game, lifecycleState: 'active', setupReview }, configuration: {}, configRevision: 1, rewardConditionsRevision: 'revision' }
     }
-    if (url.startsWith('/v1/game/stack/prizes')) return {
+    if (url.endsWith('/rewards')) return {
       ok: true, state: 'open', programRevision: 'revision', program: { version: 3, catalog: [], rules: [] },
     }
-    return { ok: true, games: created ? [game] : [] }
+    return { ok: true, items: created ? [game] : [] }
   })
   mount('/admin/games?game=STACK')
   await screen.findByText('Todavía no tienes partidas')
   fireEvent.click(screen.getByRole('button', { name: 'Crear partida' }))
   fireEvent.click(screen.getByRole('button', { name: 'Crear partida de prueba' }))
-  await screen.findByRole('dialog', { name: 'NEW_EVENT' })
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Finalizar configuración' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Finalizar configuración' }))
-  expect(await screen.findByRole('link', { name: 'Entrar en la partida NEW_EVENT' })).toBeInTheDocument()
-  expect(vi.mocked(api.get).mock.calls.filter(([url]) => url === '/v1/game')).toHaveLength(2)
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await screen.findByRole('region', { name: 'NEW_EVENT' })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Jugar' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+  expect(await screen.findByText('/home?gameId=NEW')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'NEW_EVENT' })).not.toBeInTheDocument()
   expect(api.delete).not.toHaveBeenCalled()
 })
 
@@ -238,13 +245,13 @@ it('uses icon-only actions with accessible names and hover titles', async () => 
   expect(screen.queryByRole('button', { name: 'Archivar' })).not.toBeInTheDocument()
 })
 
-it('opens configuration over the existing filtered list, without navigating to the home', async () => {
+it('opens configuration in place of the filtered list, without navigating to the home', async () => {
   vi.mocked(api.get).mockImplementation(async url => {
-    if (url.includes('configuration=true')) return {
+    if (url.includes('/configuration')) return {
       ok: true, game: { ...game, gameType: 'T1MER', lifecycleState: 'active' },
-      configuration: {}, rewardConditionsRevision: 'revision',
+      configuration: {}, configRevision: 1, rewardConditionsRevision: 'revision',
     }
-    return { ok: true, games: [{ ...game, gameType: 'T1MER' }] }
+    return { ok: true, items: [{ ...game, gameType: 'T1MER' }] }
   })
   mount()
   await screen.findByText('NEW_EVENT')
@@ -252,18 +259,21 @@ it('opens configuration over the existing filtered list, without navigating to t
   const configure = screen.getByRole('button', { name: 'Configurar partida NEW_EVENT' })
   configure.focus()
   fireEvent.click(configure)
-  expect(await screen.findByRole('dialog')).toHaveAccessibleName('NEW_EVENT')
-  expect(screen.getByRole('searchbox')).toHaveValue('NEW')
+  expect(await screen.findByRole('region', { name: 'NEW_EVENT' })).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  expect(document.getElementById('showcase-T1MER')).not.toBeVisible()
+  expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).toHaveAttribute('inert')
   expect(screen.queryByText('/home?gameId=NEW')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'NEW_EVENT' })).not.toBeInTheDocument())
   await screen.findByText('NEW_EVENT')
   expect(screen.getByRole('searchbox')).toHaveValue('NEW')
+  expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).not.toHaveAttribute('inert')
 })
 
 it('switches the event table when another game reaches the centre of the showcase', async () => {
   vi.mocked(api.get).mockResolvedValue({
-    ok: true, games: [game, { gameId: 'OTHER', gameName: 'Otra', gameType: 'T1MER', playerCount: 8, createdAt: '2025-01-01T10:00:00Z' }],
+    ok: true, items: [game, { gameId: 'OTHER', gameName: 'Otra', gameType: 'T1MER', playerCount: 8, createdAt: '2025-01-01T10:00:00Z' }],
   })
   mount()
   await screen.findByText('Otra')
@@ -278,13 +288,17 @@ it('switches the event table when another game reaches the centre of the showcas
   fireEvent.keyDown(listbox, { key: 'ArrowRight' })
   expect(listbox).toHaveAttribute('aria-activedescendant', 'showcase-BASKET')
   fireEvent.keyDown(listbox, { key: 'ArrowRight' })
+  expect(listbox).toHaveAttribute('aria-activedescendant', 'showcase-DRIVE')
+  fireEvent.keyDown(listbox, { key: 'ArrowRight' })
+  expect(listbox).toHaveAttribute('aria-activedescendant', 'showcase-CROSS')
+  fireEvent.keyDown(listbox, { key: 'ArrowRight' })
   expect(listbox).toHaveAttribute('aria-activedescendant', 'showcase-EMPAREJA2')
   expect(screen.getByText('Este juego no tiene partidas.')).toBeInTheDocument()
 })
 
 it.each(['new_event', 'NEW', 'new event'])('filters event names using %s', async query => {
   vi.mocked(api.get).mockResolvedValue({
-    ok: true, games: [game, { gameId: 'OTHER', gameName: 'Otra', gameType: 'STACK', playerCount: 8, createdAt: '2025-01-01T10:00:00Z' }],
+    ok: true, items: [game, { gameId: 'OTHER', gameName: 'Otra', gameType: 'STACK', playerCount: 8, createdAt: '2025-01-01T10:00:00Z' }],
   })
   mount()
   await screen.findByText('Otra')
@@ -320,7 +334,7 @@ const sortableGames = [
 const eventNames = () => screen.getAllByRole('rowheader').map(header => header.textContent)
 
 it('places global actions above the table and selected event actions in its last cell', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: sortableGames })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: sortableGames })
   mount('/admin/games?game=STACK')
   await screen.findByText('Alpha')
   expect(eventNames()).toEqual(['Alpha', 'Beta', 'Legacy'])
@@ -349,7 +363,7 @@ it.each([
   ['Creada', ['Beta', 'Alpha', 'Legacy'], ['Alpha', 'Beta', 'Legacy']],
   ['Jugadores', ['Beta', 'Alpha', 'Legacy'], ['Alpha', 'Beta', 'Legacy']],
 ])('sorts %s in both directions with missing metadata last', async (column, ascending, descending) => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: sortableGames })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: sortableGames })
   mount('/admin/games?game=STACK')
   await screen.findByText('Alpha')
   expect(eventNames()).toEqual(['Alpha', 'Beta', 'Legacy'])
@@ -366,7 +380,7 @@ it.each([
 })
 
 it('keeps explicit selection while sorting and retains sorting while filtering names', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: sortableGames })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: sortableGames })
   mount('/admin/games?game=STACK')
   await screen.findByText('Alpha')
   fireEvent.click(screen.getByRole('radio', { name: 'Seleccionar Beta' }))
@@ -387,7 +401,7 @@ it('keeps explicit selection while sorting and retains sorting while filtering n
 
 it('keeps tied sort values stable without mutating the API result', async () => {
   const tied = sortableGames.slice(0, 2).map(item => ({ ...item, createdAt: game.createdAt, playerCount: 17 }))
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: tied })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: tied })
   mount('/admin/games?game=STACK')
   await screen.findByText('Beta')
   expect(eventNames()).toEqual(['Beta', 'Alpha'])
@@ -400,7 +414,7 @@ it('keeps tied sort values stable without mutating the API result', async () => 
 
 it('orders archived events with restore and delete actions only in the selected row', async () => {
   const archived = sortableGames.slice(0, 2).map(item => ({ ...item, isActive: false, lifecycleState: 'inactive', archivedAt: '2026-11-20T08:00:00Z' }))
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: archived })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: archived })
   mount('/admin/games?archived=1&game=STACK')
   await screen.findByText('Alpha')
   expect(eventNames()).toEqual(['Alpha', 'Beta'])
@@ -414,71 +428,96 @@ it('orders archived events with restore and delete actions only in the selected 
   expect(screen.getByRole('radio', { name: 'Seleccionar Beta' })).toBeChecked()
 })
 
-it('opens the catalog over the list and closes with Escape, restoring focus and search', async () => {
+it('opens creation in place of the list and closes with Escape, restoring focus and search', async () => {
   mount()
   await screen.findByText('NEW_EVENT')
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'new' } })
   const trigger = screen.getByRole('button', { name: 'Crear partida' })
   trigger.focus()
   fireEvent.click(trigger)
-  const dialog = screen.getByRole('dialog')
-  expect(screen.getByText('NEW_EVENT')).toBeInTheDocument()
-  expect(window.document.body.style.overflow).toBe('hidden')
-  fireEvent.keyDown(dialog, { key: 'Tab' })
-  expect(within(dialog).getByRole('button', { name: 'Cerrar configuración' })).toHaveFocus()
-  fireEvent.keyDown(dialog, { key: 'Escape' })
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(trigger).toHaveFocus()
+  const editor = screen.getByRole('region', { name: 'Crear partida · STACK' })
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  expect(window.document.body.style.overflow).not.toBe('hidden')
+  expect(editor).toHaveFocus()
+  fireEvent.keyDown(editor, { key: 'Escape' })
+  expect(screen.queryByRole('region', { name: 'Crear partida · STACK' })).not.toBeInTheDocument()
+  await waitFor(() => expect(trigger).toHaveFocus())
   expect(screen.getByRole('searchbox')).toHaveValue('new')
+  expect(screen.getByRole('searchbox').closest('main')).toHaveClass('max-w-7xl', 'p-4', 'sm:p-8')
   expect(document.body.style.overflow).not.toBe('hidden')
 })
 
-it('redirects the old catalog URL to the overlay on the event list', async () => {
+it('redirects the old catalog URL to the integrated creation view', async () => {
   mount('/admin/games/catalog')
-  expect(await screen.findByRole('dialog')).toBeInTheDocument()
-  expect(await screen.findByText('NEW_EVENT')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: /Crear partida/ })).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+  expect(screen.queryByRole('region', { name: /Crear partida/ })).not.toBeInTheDocument()
+  expect(await screen.findByRole('searchbox')).toBeInTheDocument()
+})
+
+it.each(['form', 'setup'])('opens a direct %s link in the integrated editor', async parameter => {
+  vi.mocked(api.get).mockImplementation(async url => {
+    if (url.includes('/configuration')) return {
+      ok: true, game: { ...game, gameType: 'T1MER', lifecycleState: 'active',
+        ...(parameter === 'setup' ? { setupReview: { version: 1, revision: 'r1', confirmedSections: [], completed: false } } : {}),
+      }, configuration: {}, configRevision: 1, rewardConditionsRevision: 'revision',
+    }
+    return { ok: true, items: [game] }
+  })
+  mount(`/admin/games?${parameter}=NEW`)
+  expect(await screen.findByRole('region', { name: 'NEW_EVENT' })).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).toHaveAttribute('inert')
+  if (parameter === 'form') {
+    expect(screen.getByRole('tab', { name: 'Registro' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Administración' }).closest('aside')).not.toHaveAttribute('inert')
+  } else {
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
+    expect(screen.getByRole('alertdialog', { name: '¿Eliminar NEW_EVENT?' })).toBeInTheDocument()
+  }
 })
 
 it('does not replace missing legacy metadata with invented dates or zero players', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [{ gameId: 'OLD', gameName: 'Legacy', gameType: 'STACK' }] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [{ gameId: 'OLD', gameName: 'Legacy', gameType: 'STACK' }] })
   mount()
   const card = (await screen.findByText('Legacy')).closest('tr')!
   expect(within(card).getAllByText('No disponible')).toHaveLength(3)
 })
 
 it('confirms deactivation, then reactivates without resetting the event', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [{ ...game, gameType: 'T1MER' }] })
-  vi.mocked(api.put).mockResolvedValueOnce({ game: { gameId: 'NEW', isActive: false, lifecycleState: 'inactive' } })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [{ ...game, gameType: 'T1MER' }] })
+  vi.mocked(api.post).mockResolvedValueOnce({ game: { gameId: 'NEW', isActive: false, lifecycleState: 'inactive' } })
     .mockResolvedValueOnce({ game: { gameId: 'NEW', isActive: true, lifecycleState: 'active' } })
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'Pausar' }))
-  expect(api.put).not.toHaveBeenCalled()
+  expect(api.post).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar desactivación' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Reanudar' }))
   await screen.findByRole('button', { name: 'Pausar' })
-  expect(api.put).toHaveBeenNthCalledWith(1, '/v1/game', { gameId: 'NEW', isActive: false })
-  expect(api.put).toHaveBeenNthCalledWith(2, '/v1/game', { gameId: 'NEW', isActive: true })
+  expect(api.post).toHaveBeenNthCalledWith(1, '/v2/events/NEW/close', { gameId: 'NEW' })
+  expect(api.post).toHaveBeenNthCalledWith(2, '/v2/events/NEW/reopen', { gameId: 'NEW' })
 })
 
 it('requires confirmation to archive, supports cancel and removes only the confirmed event', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [{ ...game, isActive: false, lifecycleState: 'inactive' }] })
-  vi.mocked(api.delete).mockResolvedValue({ gameId: 'NEW', message: 'Game archived successfully' })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [{ ...game, isActive: false, lifecycleState: 'inactive' }] })
+  vi.mocked(api.post).mockResolvedValue({ gameId: 'NEW', message: 'Game archived successfully' })
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'Archivar' }))
-  expect(api.delete).not.toHaveBeenCalled()
+  expect(api.post).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
   expect(screen.queryByRole('button', { name: 'Confirmar archivo' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Archivar' }))
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar archivo' }))
   await screen.findByText('Todavía no tienes partidas')
-  expect(api.delete).toHaveBeenCalledWith('/v1/game', { gameId: 'NEW' })
+  expect(api.post).toHaveBeenCalledWith('/v2/events/NEW/archive', { gameId: 'NEW' })
 })
 
 it('keeps the card on failed archival and requires a reload before retry', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [{ ...game, isActive: false, lifecycleState: 'inactive' }] })
-  vi.mocked(api.delete).mockRejectedValue(new Error('Unavailable'))
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [{ ...game, isActive: false, lifecycleState: 'inactive' }] })
+  vi.mocked(api.post).mockRejectedValue(new Error('Unavailable'))
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'Archivar' }))
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar archivo' }))
@@ -490,8 +529,8 @@ it('keeps the card on failed archival and requires a reload before retry', async
 })
 
 it('allows archiving a closing STACK game to stop it immediately', async () => {
-  vi.mocked(api.put).mockResolvedValue({ game: { gameId: 'NEW', isActive: false, lifecycleState: 'closing' } })
-  vi.mocked(api.delete).mockResolvedValue({ gameId: 'NEW', message: 'Game archived successfully' })
+  vi.mocked(api.post).mockResolvedValueOnce({ status: 'pending', operationId: 'job', game: { gameId: 'NEW', isActive: false, lifecycleState: 'closing' } })
+  vi.mocked(api.post).mockResolvedValue({ gameId: 'NEW', message: 'Game archived successfully' })
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'Pausar' }))
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar desactivación' }))
@@ -500,24 +539,45 @@ it('allows archiving a closing STACK game to stop it immediately', async () => {
   expect(screen.getByRole('dialog')).toHaveTextContent('Detiene el cierre y los trabajos pendientes.')
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar archivo' }))
   await screen.findByText('Todavía no tienes partidas')
-  expect(api.delete).toHaveBeenCalledWith('/v1/game', { gameId: 'NEW' })
+  expect(api.post).toHaveBeenCalledWith('/v2/events/NEW/archive', { gameId: 'NEW' })
+})
+
+it('follows the accepted operation until closure is completed', async () => {
+  const pending = { ok: true, operationId: 'job', status: 'pending', game: { ...game, isActive: false, lifecycleState: 'closing' } }
+  vi.mocked(api.post).mockResolvedValueOnce(pending)
+  vi.useFakeTimers()
+  try {
+    await act(async () => { mount() })
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar desactivación' })) })
+    vi.mocked(api.get).mockResolvedValueOnce(pending).mockResolvedValueOnce({
+      ...pending, status: 'completed', game: { ...pending.game, lifecycleState: 'inactive' },
+    })
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
+    expect(api.get).toHaveBeenLastCalledWith('/v2/events/NEW/operations/job')
+    expect(screen.getByRole('button', { name: 'Cerrando…' })).toBeDisabled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
+    expect(screen.getByRole('button', { name: 'Reanudar' })).toBeEnabled()
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('updates closing events in the background without unmounting their cards', async () => {
   vi.mocked(api.get).mockResolvedValue({
-    ok: true, games: [{ ...game, isActive: false, lifecycleState: 'closing' }],
+    ok: true, items: [{ ...game, isActive: false, lifecycleState: 'closing' }],
   })
   vi.useFakeTimers()
   try {
     await act(async () => { mount() })
     const card = screen.getByText('NEW_EVENT').closest('tr')
-    let resolveRefresh!: (value: { ok: boolean; games: Array<typeof game & { lifecycleState: string }> }) => void
+    let resolveRefresh!: (value: { ok: boolean; items: Array<typeof game & { lifecycleState: string }> }) => void
     vi.mocked(api.get).mockImplementationOnce(() => new Promise(resolve => { resolveRefresh = resolve }))
     await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
     expect(screen.queryByText('Cargando partidas…')).not.toBeInTheDocument()
     expect(screen.getByText('NEW_EVENT').closest('tr')).toBe(card)
     await act(async () => {
-      resolveRefresh({ ok: true, games: [{ ...game, isActive: false, lifecycleState: 'inactive' }] })
+      resolveRefresh({ ok: true, items: [{ ...game, isActive: false, lifecycleState: 'inactive' }] })
     })
     expect(screen.getByRole('button', { name: 'Reanudar' })).toBeEnabled()
     expect(screen.getByText('NEW_EVENT').closest('tr')).toBe(card)
@@ -528,7 +588,7 @@ it('updates closing events in the background without unmounting their cards', as
 
 it('keeps closing event cards visible and reports background refresh failures', async () => {
   vi.mocked(api.get).mockResolvedValue({
-    ok: true, games: [{ ...game, isActive: false, lifecycleState: 'closing' }],
+    ok: true, items: [{ ...game, isActive: false, lifecycleState: 'closing' }],
   })
   vi.useFakeTimers()
   try {
@@ -548,7 +608,7 @@ const archivedGame = { ...game, isActive: false, lifecycleState: 'inactive', arc
 
 it('switches lists using an accessible archive icon and retains search', async () => {
   vi.mocked(api.get).mockImplementation(async path => ({
-    ok: true, games: path.includes('archived=true') ? [archivedGame] : [game],
+    ok: true, items: path.includes('archived=true') ? [archivedGame] : [game],
   }))
   mount()
   await screen.findByText('NEW_EVENT')
@@ -561,23 +621,23 @@ it('switches lists using an accessible archive icon and retains search', async (
   expect(screen.getByRole('searchbox')).toHaveValue('new')
   fireEvent.click(screen.getByRole('button', { name: 'Volver a partidas' }))
   expect(await screen.findByRole('button', { name: 'Pausar' })).toBeEnabled()
-  expect(api.get).toHaveBeenNthCalledWith(2, '/v1/game?archived=true')
+  expect(api.get).toHaveBeenNthCalledWith(2, '/v2/events?archived=true&reviewVersion=2')
 })
 
 it('restores an archived card without activating it', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [archivedGame] })
-  vi.mocked(api.put).mockResolvedValue({
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [archivedGame] })
+  vi.mocked(api.post).mockResolvedValue({
     message: 'Game unarchived successfully', game: { ...game, isActive: false, lifecycleState: 'inactive' },
   })
   mount('/admin/games?archived=1')
   fireEvent.click(await screen.findByRole('button', { name: 'Desarchivar' }))
   expect(await screen.findByText('No tienes partidas archivadas')).toBeInTheDocument()
-  expect(api.put).toHaveBeenCalledOnce()
-  expect(api.put).toHaveBeenCalledWith('/v1/game', { gameId: 'NEW', archived: false })
+  expect(api.post).toHaveBeenCalledOnce()
+  expect(api.post).toHaveBeenCalledWith('/v2/events/NEW/unarchive', { gameId: 'NEW' })
 })
 
 it('requires the exact event name and explains permanent deletion effects', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [archivedGame] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [archivedGame] })
   vi.mocked(api.delete).mockResolvedValue({ gameId: 'NEW', message: 'Game permanently deleted successfully' })
   mount('/admin/games?archived=1')
   fireEvent.click(await screen.findByRole('button', { name: 'Borrar definitivamente' }))
@@ -594,11 +654,11 @@ it('requires the exact event name and explains permanent deletion effects', asyn
   fireEvent.change(name, { target: { value: 'NEW_EVENT' } })
   fireEvent.click(confirm)
   expect(await screen.findByText('No tienes partidas archivadas')).toBeInTheDocument()
-  expect(api.delete).toHaveBeenCalledWith('/v1/game', { gameId: 'NEW', permanent: true, confirmation: 'NEW_EVENT' })
+  expect(api.delete).toHaveBeenCalledWith('/v2/events/NEW', { permanent: true, confirmation: 'NEW_EVENT' })
 })
 
 it('explains a partially started deletion that can be retried', async () => {
-  vi.mocked(api.get).mockResolvedValue({ ok: true, games: [archivedGame] })
+  vi.mocked(api.get).mockResolvedValue({ ok: true, items: [archivedGame] })
   vi.mocked(api.delete).mockRejectedValue(Object.assign(new Error('Deletion in progress'), { code: 'GameDeletionInProgress' }))
   mount('/admin/games?archived=1')
   fireEvent.click(await screen.findByRole('button', { name: 'Borrar definitivamente' }))
@@ -615,7 +675,7 @@ it.each([
 ])('shows a compact %s confirmation outside the game card', async (action, message) => {
   vi.mocked(api.get).mockResolvedValue({
     ok: true,
-    games: action === 'Archivar' ? [{ ...game, isActive: false, lifecycleState: 'inactive' }] : [game],
+    items: action === 'Archivar' ? [{ ...game, isActive: false, lifecycleState: 'inactive' }] : [game],
   })
   mount()
   const actionButton = await screen.findByRole('button', {
@@ -631,7 +691,7 @@ it.each([
 
 it('does not allow restoration of a partially deleted event', async () => {
   vi.mocked(api.get).mockResolvedValue({
-    ok: true, games: [{ ...archivedGame, deletionStartedAt: '2026-01-02T00:00:00Z' }],
+    ok: true, items: [{ ...archivedGame, deletionStartedAt: '2026-01-02T00:00:00Z' }],
   })
   mount('/admin/games?archived=1')
   expect(await screen.findByRole('button', { name: 'Desarchivar' })).toBeDisabled()
@@ -640,13 +700,13 @@ it('does not allow restoration of a partially deleted event', async () => {
 })
 
 it('never shows stale current cards or a late response in the archived view', async () => {
-  let resolveCurrent: ((value: { ok: boolean; games: typeof game[] }) => void) | undefined
+  let resolveCurrent: ((value: { ok: boolean; items: typeof game[] }) => void) | undefined
   vi.mocked(api.get).mockImplementation(path => path.includes('archived=true')
-    ? Promise.resolve({ ok: true, games: [] })
+    ? Promise.resolve({ ok: true, items: [] })
     : new Promise(resolve => { resolveCurrent = resolve }))
   mount()
   fireEvent.click(screen.getByRole('button', { name: 'Ver partidas archivadas' }))
   await screen.findByText('No tienes partidas archivadas')
-  resolveCurrent?.({ ok: true, games: [game] })
+  resolveCurrent?.({ ok: true, items: [game] })
   await waitFor(() => expect(screen.queryByText('NEW_EVENT')).not.toBeInTheDocument())
 })

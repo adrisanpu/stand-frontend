@@ -15,7 +15,7 @@
 - Cognito OAuth uses PKCE. Tokens belong in `sessionStorage` through `src/auth/authStorage.ts`; never put auth tokens in `localStorage`.
 - `useAuth()` provides authentication/session actions. `useCurrentUser()` loads the backend user and plan.
 - Route API requests through the exported `api` singleton in `src/api/api.ts`, which attaches the ID token. Direct `fetch` is appropriate only for flows such as Cognito token exchange and presigned object uploads.
-- Canonical game IDs are uppercase (`T1MER`, `RULET4`, `L3TRAS`, `EMPAREJA2`, `CUPIDO`, `SEMAFORO`, `INFOCARDS`, `IMPOSTOR`). Normalize external game type strings with `normalizeGameType()` in `src/core/gameTypeMap.ts`.
+- Canonical game IDs are uppercase (`T1MER`, `RULET4`, `L3TRAS`, `EMPAREJA2`, `IMPOSTOR`). Normalize external game type strings with `normalizeGameType()` in `src/core/gameTypeMap.ts`.
 - Game modules live in `src/games/<id>/`; register each `GameDefinition` in `src/games/index.ts`. Follow the scoped instructions in `.github/instructions/` for React/API and game architecture changes.
 - Auth tokens use `sessionStorage`; game selection (`gameId`, `gameName`, `gameType`) and operator preferences use `localStorage`.
 - Check `docs/new-game-playbook.md` when adding a game and `docs/operator-game-ui.md` for operator game layout and validation conventions.

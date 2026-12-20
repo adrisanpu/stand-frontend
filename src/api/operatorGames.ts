@@ -1,12 +1,13 @@
 import { api } from './api'
+import { listEvents } from './eventList'
 import { normalizeGameType } from '../core/gameTypeMap'
 import { getGameById } from '../games'
 import type { PrizeCatalog } from '../core/prizes'
 
-export const SETUP_REVIEW_SECTIONS = ['appearance', 'form', 'configuration', 'questionnaire', 'conditions', 'prizes'] as const
+export const SETUP_REVIEW_SECTIONS = ['appearance', 'client', 'form', 'configuration', 'questionnaire', 'conditions', 'prizes'] as const
 export type SetupReviewSection = typeof SETUP_REVIEW_SECTIONS[number]
 export type SetupReviewProgress = {
-  version: 1
+  version: 1 | 2
   revision: string
   confirmedSections: SetupReviewSection[]
   completed: boolean
@@ -15,13 +16,24 @@ export type SetupReviewProgress = {
 function isSetupReviewProgress(value: unknown): value is SetupReviewProgress {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const progress = value as Partial<SetupReviewProgress>
-  return progress.version === 1 && typeof progress.revision === 'string' && !!progress.revision.trim()
+  const expected: readonly SetupReviewSection[] = progress.version === 1 ? SETUP_REVIEW_SECTIONS.filter(section => section !== 'client') : SETUP_REVIEW_SECTIONS
+  return (progress.version === 1 || progress.version === 2) && typeof progress.revision === 'string' && !!progress.revision.trim()
     && typeof progress.completed === 'boolean' && Array.isArray(progress.confirmedSections)
-    && progress.confirmedSections.every(section => SETUP_REVIEW_SECTIONS.includes(section))
+    && progress.confirmedSections.every(section => expected.includes(section))
     && new Set(progress.confirmedSections).size === progress.confirmedSections.length
-    && (!progress.completed || progress.confirmedSections.length === SETUP_REVIEW_SECTIONS.length)
+    && (!progress.completed || progress.confirmedSections.length === expected.length)
 }
 
+function normalizeReview(progress: SetupReviewProgress): SetupReviewProgress {
+  if (progress.version !== 1) return progress
+  const confirmed = new Set(progress.confirmedSections)
+  if (progress.completed || confirmed.has('form')) confirmed.add('client')
+  return { ...progress, confirmedSections: SETUP_REVIEW_SECTIONS.filter(section => confirmed.has(section)) }
+}
+
+function normalizeGame<T extends OperatorGame>(game: T): T {
+  return game.setupReview ? { ...game, setupReview: normalizeReview(game.setupReview) } : game
+}
 export type OperatorGame = {
   gameId: string
   gameName: string
@@ -29,8 +41,9 @@ export type OperatorGame = {
   createdAt?: string
   playerCount?: number
   isActive?: boolean
-  stackPrizeState?: 'open' | 'closing' | 'closed'
+  rewardState?: 'open' | 'closing' | 'closed'
   lifecycleState?: 'active' | 'closing' | 'inactive'
+  operationId?: string
   archivedAt?: string
   deletionStartedAt?: string
   /** Absent on legacy events, which are exempt from initial review. */
@@ -46,7 +59,7 @@ function isOperatorGame(value: unknown): value is OperatorGame {
     && (!('createdAt' in value) || (typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))))
     && (!('playerCount' in value) || (typeof value.playerCount === 'number' && Number.isSafeInteger(value.playerCount) && value.playerCount >= 0))
     && (!('isActive' in value) || typeof value.isActive === 'boolean')
-    && (!('stackPrizeState' in value) || ['open', 'closing', 'closed'].includes(String(value.stackPrizeState)))
+    && (!('rewardState' in value) || ['open', 'closing', 'closed'].includes(String(value.rewardState)))
     && (!('lifecycleState' in value) || ['active', 'closing', 'inactive'].includes(String(value.lifecycleState)))
     && (!('archivedAt' in value) || (typeof value.archivedAt === 'string' && Number.isFinite(Date.parse(value.archivedAt))))
     && (!('deletionStartedAt' in value) || (typeof value.deletionStartedAt === 'string' && Number.isFinite(Date.parse(value.deletionStartedAt))))
@@ -60,8 +73,8 @@ type SetupReviewUpdate =
   | { finish: true; expectedRevision: string }
 
 async function saveSetupReview(gameId: string, update: SetupReviewUpdate): Promise<SetupReviewProgress> {
-  const data = await api.put<{ ok?: boolean; gameId?: string; setupReview?: unknown }>('/v1/game', {
-    gameId, setupReview: update,
+  const data = await api.put<{ ok?: boolean; gameId?: string; setupReview?: unknown }>(`/v2/events/${encodeURIComponent(gameId)}/setup-review`, {
+    gameId, setupReview: { ...update, version: 2 },
   })
   if (data?.ok !== true || data.gameId !== gameId || !isSetupReviewProgress(data.setupReview)
     || data.setupReview.revision === update.expectedRevision
@@ -70,7 +83,7 @@ async function saveSetupReview(gameId: string, update: SetupReviewUpdate): Promi
         || (!update.confirmed && data.setupReview.completed))) {
     throw new Error('Setup review update not confirmed')
   }
-  return data.setupReview
+  return normalizeReview(data.setupReview)
 }
 
 export async function updateSetupReview(
@@ -84,27 +97,27 @@ export async function finishSetupReview(gameId: string, expectedRevision: string
 }
 
 export async function listOperatorGames(archived = false): Promise<OperatorGame[]> {
-  const data = await api.get<{ ok: boolean; games: unknown }>(archived ? '/v1/game?archived=true' : '/v1/game')
-  if (data?.ok !== true || !Array.isArray(data.games) || !data.games.every(isOperatorGame)
-    || data.games.some(game => !!game.archivedAt !== archived)
-    || new Set(data.games.map(game => game.gameId)).size !== data.games.length) {
+  const items = await listEvents<OperatorGame>({ archived })
+  if (!items.every(isOperatorGame) || items.some(game => !!game.archivedAt !== archived)
+    || new Set(items.map(game => game.gameId)).size !== items.length) {
     throw new Error('Invalid operator games response')
   }
-  return data.games
+  return items.map(normalizeGame)
 }
 
 export async function getOperatorGame(gameId: string): Promise<OperatorGame> {
   const data = await api.get<{ ok: boolean; game: unknown }>(
-    `/v1/game?gameId=${encodeURIComponent(gameId)}`,
+    `/v2/events/${encodeURIComponent(gameId)}?reviewVersion=2`,
   )
   if (data?.ok !== true || !isOperatorGame(data.game) || data.game.gameId !== gameId) {
     throw new Error('Invalid operator game response')
   }
-  return data.game
+  return normalizeGame(data.game)
 }
 
 export type OperatorGameConfiguration = {
   ok: true
+  configRevision: number
   game: OperatorGame & { type?: Record<string, unknown>; maxPlayers?: number }
   configuration: Record<string, unknown>
   prizeCatalog?: PrizeCatalog
@@ -113,18 +126,19 @@ export type OperatorGameConfiguration = {
 }
 
 export async function getOperatorGameConfiguration(gameId: string): Promise<OperatorGameConfiguration> {
-  const data = await api.get<OperatorGameConfiguration>(`/v1/game?gameId=${encodeURIComponent(gameId)}&configuration=true`)
+  const data = await api.get<OperatorGameConfiguration>(`/v2/events/${encodeURIComponent(gameId)}/configuration?reviewVersion=2`)
   if (data?.ok !== true || !isOperatorGame(data.game) || data.game.gameId !== gameId
+    || !Number.isSafeInteger(data.configRevision) || data.configRevision < 0
     || !data.game.lifecycleState || typeof data.game.isActive !== 'boolean'
     || typeof data.configuration !== 'object' || data.configuration === null || Array.isArray(data.configuration)
     || typeof data.rewardConditionsRevision !== 'string') {
     throw new Error('Invalid event configuration response')
   }
-  return data
+  return { ...data, game: normalizeGame(data.game) }
 }
 
 export async function saveRankingCondition(gameId: string, rankingTopX: number, expectedRevision: string): Promise<string> {
-  const data = await api.put<{ ok?: boolean; gameId?: string; message?: string; rewardConditionsRevision?: string }>('/v1/game', {
+  const data = await api.put<{ ok?: boolean; gameId?: string; message?: string; rewardConditionsRevision?: string }>(`/v2/events/${encodeURIComponent(gameId)}/reward-conditions`, {
     gameId, rewardConditions: { rankingTopX, expectedRevision },
   })
   if (data?.ok !== true || data.gameId !== gameId || data.message !== 'Reward conditions updated successfully'
@@ -137,27 +151,48 @@ export function operatorGameHomeUrl(gameId: string): string {
   return `/home?gameId=${encodeURIComponent(gameId)}`
 }
 
-export async function setOperatorGameActive(gameId: string, isActive: boolean): Promise<Pick<OperatorGame, 'isActive' | 'lifecycleState'>> {
-  const data = await api.put<{ game?: { gameId?: string; isActive?: boolean; lifecycleState?: OperatorGame['lifecycleState'] } }>(
-    '/v1/game', { gameId, isActive },
-  )
-  if (data?.game?.gameId !== gameId || data.game.isActive !== isActive
-    || !data.game.lifecycleState || !['active', 'closing', 'inactive'].includes(data.game.lifecycleState)
-    || (isActive ? data.game.lifecycleState !== 'active' : data.game.lifecycleState === 'active')) {
+type Activity = Pick<OperatorGame, 'isActive' | 'lifecycleState' | 'operationId'>
+type ActivityResponse = {
+  ok?: boolean
+  status?: 'pending' | 'completed' | 'failed'
+  operationId?: string
+  game?: Activity & { gameId: string }
+}
+
+function confirmedActivity(gameId: string, isActive: boolean, data: ActivityResponse): Activity {
+  if (data?.status === 'failed') throw Object.assign(new Error('Event closure failed'), { code: 'CloseFailed' })
+  const pending = data?.status === 'pending'
+  if (data?.ok === false || data?.game?.gameId !== gameId || data.game.isActive !== isActive
+    || (data.status != null && !pending && data.status !== 'completed')
+    || (pending && (isActive || !data.operationId))
+    || data.game.lifecycleState !== (isActive ? 'active' : pending ? 'closing' : 'inactive')) {
     throw new Error('Game activity update not confirmed')
   }
-  return { isActive: data.game.isActive, lifecycleState: data.game.lifecycleState }
+  return { isActive, lifecycleState: data.game.lifecycleState, operationId: pending ? data.operationId : undefined }
+}
+
+export async function setOperatorGameActive(gameId: string, isActive: boolean): Promise<Activity> {
+  const data = await api.post<ActivityResponse>(`/v2/events/${encodeURIComponent(gameId)}/${isActive ? 'reopen' : 'close'}`, { gameId })
+  return confirmedActivity(gameId, isActive, data)
+}
+
+export async function getCloseOperation(gameId: string, operationId: string): Promise<Activity> {
+  const data = await api.get<ActivityResponse>(
+    `/v2/events/${encodeURIComponent(gameId)}/operations/${encodeURIComponent(operationId)}`,
+  )
+  if (data?.operationId !== operationId || !data.status) throw new Error('Invalid close operation response')
+  return confirmedActivity(gameId, false, data)
 }
 
 export async function archiveOperatorGame(gameId: string): Promise<void> {
-  const data = await api.delete<{ gameId?: string; message?: string }>('/v1/game', { gameId })
+  const data = await api.post<{ gameId?: string; message?: string }>(`/v2/events/${encodeURIComponent(gameId)}/archive`, { gameId })
   if (data?.gameId !== gameId || data.message !== 'Game archived successfully') {
     throw new Error('Game archival not confirmed')
   }
 }
 
 export async function unarchiveOperatorGame(gameId: string): Promise<void> {
-  const data = await api.put<{ message?: string; game?: unknown }>('/v1/game', { gameId, archived: false })
+  const data = await api.post<{ message?: string; game?: unknown }>(`/v2/events/${encodeURIComponent(gameId)}/unarchive`, { gameId })
   if (data?.message !== 'Game unarchived successfully' || !isOperatorGame(data.game)
     || data.game.gameId !== gameId || data.game.isActive !== false
     || data.game.lifecycleState !== 'inactive' || data.game.archivedAt || data.game.deletionStartedAt) {
@@ -167,7 +202,7 @@ export async function unarchiveOperatorGame(gameId: string): Promise<void> {
 
 export async function deleteOperatorGamePermanently(gameId: string, confirmation: string): Promise<void> {
   const data = await api.delete<{ gameId?: string; message?: string }>(
-    '/v1/game', { gameId, permanent: true, confirmation },
+    `/v2/events/${encodeURIComponent(gameId)}`, { permanent: true, confirmation },
   )
   if (data?.gameId !== gameId || data.message !== 'Game permanently deleted successfully') {
     throw new Error('Permanent game deletion not confirmed')

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 96" role="img" aria-label="CROSS">
+  <rect width="330" height="96" rx="20" fill="#16111f"/>
+  <g transform="translate(25 15) skewX(-10)">
+    <path fill="#fbbf24" d="M0 0h43v12H13v23h30v12H0zm52 0h44v30h-9l11 17H82L71 30h-6v17H52zm13 11v8h18v-8zm41-11h44v47h-44zm13 12v23h18V12z" fill-rule="evenodd"/>
+    <path fill="#fb7185" d="M159 0h44v11h-31v7h31v29h-44V36h31v-7h-31zm53 0h44v11h-31v7h31v29h-44V36h31v-7h-31z"/>
+    <path stroke="#fff" stroke-width="10" stroke-dasharray="21 11" d="M0 61h256"/>
+    <path fill="#22d3ee" d="m268 0 26 23-26 24V33l10-10-10-9z"/>
+  </g>
+</svg>

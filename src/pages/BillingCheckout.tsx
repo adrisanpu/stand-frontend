@@ -26,7 +26,7 @@ export default function BillingCheckout() {
     async function startCheckout() {
       setStatus('redirecting')
       try {
-        const data = await api.post<CheckoutResponse>('/v1/billing/checkout', {})
+        const data = await api.post<CheckoutResponse>('/v2/billing/checkout', {})
         if (cancelled) return
         if (data.alreadyActive) {
           setStatus('done')
