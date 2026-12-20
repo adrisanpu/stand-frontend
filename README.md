@@ -30,8 +30,6 @@ estados de premio.
 
 Requiere **Node.js 20** y npm. Desde la raíz de este repositorio:
 
-Use Node.js 20 (the CI version) and npm. From this repository's root:
-
 ```bash
 npm ci
 # Copia .env.example a .env.development.local y configura los valores de dev.
@@ -95,6 +93,7 @@ intentos ni premios reales.
 - [Arquitectura de juegos](docs/GAME_MODULE_ARCHITECTURE.md) — contrato y pautas visuales.
 - [Playbook de integración](docs/new-game-playbook.md) — comprobaciones
   adicionales; algunos ejemplos son de flujos anteriores.
+- [Interfaz del operador](docs/operator-game-ui.md) — Home y diseño.
 
 Para un juego nuevo, revisa el contrato y el ejemplo T1MER, separa el escenario
 de los datos y tokens, y conecta adaptador, backend y vistas previas. Mantén
