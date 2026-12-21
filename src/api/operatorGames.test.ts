@@ -1,10 +1,30 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { api } from './api'
-import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, getOperatorGame, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame } from './operatorGames'
+import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, getOperatorGame, listOperatorGames, operatorGameHomeUrl, publishThumbnail, setOperatorGameActive, unarchiveOperatorGame } from './operatorGames'
+import { uploadPresignedFile } from './presignedUpload'
 
-vi.mock('./api', () => ({ api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
+vi.mock('./api', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
+vi.mock('./presignedUpload', () => ({ uploadPresignedFile: vi.fn() }))
 const game = { gameId: 'NEW', gameName: 'NEW_EVENT', gameType: 'STACK' }
 beforeEach(() => { vi.clearAllMocks() })
+
+it('publishes only a successfully uploaded PNG for the same event revision', async () => {
+  const revision = 'a'.repeat(64)
+  const upload = { ok: true, url: 'https://media.example', fields: { key: 'staged' }, uploadId: 'b'.repeat(32) }
+  const thumbnail = { revision, url: 'https://media.example/signed' }
+  const png = new Blob(['snapshot'], { type: 'image/png' })
+  vi.mocked(api.post).mockResolvedValue(upload)
+  vi.mocked(uploadPresignedFile).mockRejectedValueOnce(new Error('Upload failed'))
+  await expect(publishThumbnail('NEW', revision, png)).rejects.toThrow('Upload failed')
+  expect(api.put).not.toHaveBeenCalled()
+  vi.mocked(api.put).mockResolvedValueOnce({ ok: true, thumbnail: { ...thumbnail, revision: 'c'.repeat(64) } })
+    .mockResolvedValueOnce({ ok: true, thumbnail })
+  await expect(publishThumbnail('NEW', revision, png)).rejects.toThrow('not confirmed')
+  await expect(publishThumbnail('NEW', revision, png)).resolves.toEqual(thumbnail)
+  expect(api.post).toHaveBeenCalledWith('/v2/events/NEW/thumbnail', { revision })
+  expect(uploadPresignedFile).toHaveBeenCalledWith(upload.url, upload.fields, expect.any(File))
+  expect(api.put).toHaveBeenCalledWith('/v2/events/NEW/thumbnail', { revision, uploadId: upload.uploadId })
+})
 
 it('lists owned games using the authenticated API without a type filter', async () => {
   vi.mocked(api.get).mockResolvedValue({ ok: true, items: [game] })

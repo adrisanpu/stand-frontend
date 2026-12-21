@@ -116,7 +116,8 @@ export function createStackScene(canvas: HTMLCanvasElement, options: StackSceneO
   const heightScale = session.heightScale
   const visualConfig = (config: StackConfig): StackConfig => ({ ...config, layerHeight: config.layerHeight * heightScale })
   const engine = session.engine
-  const context = canvas.getContext('webgl2', { alpha: true, antialias: false })
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: false,
+    preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]') })
   if (!context) throw new Error('Este dispositivo no permite crear una escena WebGL 2.')
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: false })
   renderer.toneMapping = ACESFilmicToneMapping

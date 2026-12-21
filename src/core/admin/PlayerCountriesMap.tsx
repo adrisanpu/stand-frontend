@@ -15,19 +15,44 @@ const COUNTRY_CENTERS: Record<string, [longitude: number, latitude: number]> = {
 }
 
 const CONTINENTS = [
-  [[-168, 70], [-145, 72], [-130, 55], [-124, 48], [-117, 32], [-105, 25], [-97, 18],
-    [-82, 9], [-78, 25], [-70, 45], [-58, 48], [-52, 56], [-65, 66], [-85, 74], [-115, 75]],
-  [[-81, 12], [-70, 10], [-61, 4], [-50, -2], [-35, -10], [-42, -23], [-52, -34],
-    [-65, -55], [-73, -42], [-77, -20]],
-  [[-52, 60], [-43, 61], [-36, 70], [-44, 82], [-56, 83], [-62, 75]],
-  [[-10, 36], [0, 45], [5, 55], [15, 60], [30, 70], [55, 68], [70, 75], [110, 70],
-    [140, 60], [160, 55], [170, 45], [150, 35], [130, 32], [120, 20], [110, 5],
-    [100, 0], [95, 10], [80, 8], [75, 20], [60, 25], [50, 40], [40, 42], [35, 35],
-    [25, 35], [20, 38], [15, 38], [10, 36]],
-  [[-17, 37], [10, 37], [32, 30], [40, 12], [50, 10], [44, -12], [35, -25],
-    [20, -35], [10, -34], [0, -20], [-8, -5], [-15, 10]],
-  [[112, -11], [130, -12], [153, -25], [145, -39], [130, -44], [115, -34]],
-  [[-73, 60], [-58, 58], [-52, 65], [-60, 68]],
+  [[-168, 65], [-162, 67], [-155, 64], [-150, 59], [-143, 60], [-139, 57], [-134, 58],
+    [-130, 55], [-127, 50], [-124, 45], [-123, 40], [-117, 33], [-112, 31], [-109, 27],
+    [-105, 23], [-100, 19], [-96, 16], [-91, 16], [-88, 18], [-86, 22], [-83, 25],
+    [-81, 29], [-80, 33], [-77, 35], [-75, 39], [-72, 41], [-70, 44], [-66, 45],
+    [-63, 48], [-58, 51], [-55, 55], [-59, 59], [-65, 61], [-70, 59], [-75, 58],
+    [-80, 57], [-84, 60], [-88, 64], [-94, 68], [-101, 72], [-110, 74], [-119, 72],
+    [-127, 70], [-136, 69], [-145, 71], [-153, 72], [-160, 69]],
+  [[-81, 12], [-77, 8], [-76, 2], [-78, -5], [-75, -12], [-72, -18], [-70, -23],
+    [-72, -29], [-71, -35], [-74, -42], [-72, -49], [-68, -55], [-63, -54], [-58, -48],
+    [-54, -39], [-50, -31], [-47, -24], [-43, -18], [-39, -12], [-35, -7], [-39, -2],
+    [-46, 1], [-52, 4], [-59, 7], [-66, 10], [-73, 11]],
+  [[-52, 60], [-47, 59], [-43, 61], [-40, 65], [-37, 69], [-39, 73], [-43, 77],
+    [-48, 81], [-54, 83], [-59, 80], [-61, 75], [-58, 70], [-62, 66], [-58, 62]],
+  [[-10, 36], [-9, 40], [-10, 44], [-7, 48], [-5, 50], [-2, 51], [2, 51], [5, 54],
+    [8, 55], [10, 58], [15, 59], [19, 62], [22, 66], [27, 71], [32, 71], [35, 68],
+    [40, 67], [45, 69], [52, 68], [58, 70], [65, 69], [70, 73], [78, 74], [86, 73],
+    [93, 76], [103, 75], [112, 72], [121, 71], [130, 67], [137, 64], [145, 62],
+    [153, 59], [160, 56], [167, 53], [174, 50], [178, 45], [171, 42], [164, 40],
+    [157, 43], [150, 45], [145, 43], [141, 39], [137, 36], [132, 34], [128, 30],
+    [123, 25], [120, 20], [116, 18], [112, 21], [108, 21], [105, 17], [103, 12],
+    [100, 8], [103, 4], [108, 1], [110, -4], [106, -7], [101, -5], [98, 1], [95, 7],
+    [91, 10], [86, 8], [82, 7], [79, 10], [77, 16], [73, 20], [69, 23], [65, 25],
+    [60, 25], [56, 27], [52, 27], [49, 30], [45, 32], [42, 37], [37, 40], [33, 42],
+    [29, 42], [26, 40], [23, 38], [19, 39], [16, 37], [13, 36], [10, 37], [6, 36],
+    [2, 37], [-2, 36], [-6, 36]],
+  [[-17, 37], [-9, 36], [-2, 36], [5, 37], [10, 36], [14, 33], [19, 32], [24, 32],
+    [29, 31], [33, 28], [35, 23], [39, 17], [42, 12], [48, 11], [51, 11], [50, 5],
+    [49, 1], [44, -3], [43, -9], [40, -15], [37, -20], [35, -25], [32, -29], [29, -34],
+    [24, -35], [20, -34], [17, -29], [13, -23], [12, -17], [9, -10], [7, -4], [4, 2],
+    [1, 5], [-4, 5], [-8, 8], [-12, 12], [-15, 17], [-17, 22], [-15, 28], [-12, 33]],
+  [[112, -11], [115, -14], [120, -17], [124, -16], [129, -14], [134, -13], [139, -14],
+    [145, -17], [151, -22], [153, -27], [150, -32], [146, -37], [140, -39], [135, -36],
+    [130, -34], [126, -32], [122, -27], [117, -23], [114, -18]],
+  [[-73, 60], [-67, 59], [-62, 58], [-57, 59], [-53, 62], [-55, 65], [-60, 67],
+    [-64, 65], [-68, 64]],
+  [[-11, 51], [-10, 54], [-7, 56], [-5, 58], [-3, 57], [-2, 54], [-5, 51], [-8, 50]],
+  [[129, 31], [132, 33], [136, 35], [140, 40], [143, 44], [145, 43], [143, 38], [139, 34], [134, 32]],
+  [[46, -13], [49, -15], [50, -20], [48, -25], [45, -24], [43, -18]],
 ] as const
 
 const MAP_WIDTH = 720
@@ -47,6 +72,13 @@ function continentPath(points: readonly (readonly [number, number])[]) {
   }).join(' ') + ' Z'
 }
 
+function graticulePath(points: readonly (readonly [number, number])[]) {
+  return points.map((point, index) => {
+    const { x, y } = project(point)
+    return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`
+  }).join(' ')
+}
+
 export default function PlayerCountriesMap({ countries, countryName, percentageFormat, playerCount, t }: {
   countries: PlayerCountry[]
   countryName: (code: string) => string
@@ -63,17 +95,27 @@ export default function PlayerCountriesMap({ countries, countryName, percentageF
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <svg role="img" aria-label={t('Mapa de países de los jugadores', 'Player country map')}
-        viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} className="h-40 w-full shrink-0 text-textSub sm:h-44">
-        <rect width={MAP_WIDTH} height={MAP_HEIGHT} rx="12" fill="currentColor" opacity=".04" />
+        viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} className="h-44 w-full shrink-0 text-textSub sm:h-48">
+        <rect width={MAP_WIDTH} height={MAP_HEIGHT} rx="12" fill="currentColor" opacity=".035" />
+        {[-60, -30, 0, 30, 60].map(latitude => <path key={`lat-${latitude}`}
+          d={graticulePath(Array.from({ length: 37 }, (_, index) => [-180 + index * 10, latitude] as const))}
+          fill="none" stroke="currentColor" strokeOpacity=".09" strokeWidth="1" />)}
+        {[-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150].map(longitude => <path key={`lon-${longitude}`}
+          d={graticulePath(Array.from({ length: 17 }, (_, index) => [longitude, -80 + index * 10] as const))}
+          fill="none" stroke="currentColor" strokeOpacity=".09" strokeWidth="1" />)}
         {CONTINENTS.map((points, index) => <path key={index} d={continentPath(points)}
-          fill="currentColor" opacity=".12" stroke="currentColor" strokeOpacity=".22" strokeWidth="1" />)}
+          fill="currentColor" opacity=".24" stroke="var(--color-background, #FAF8F4)" strokeOpacity=".38" strokeWidth="1.1" />)}
         {mappedCountries.map(({ code, count, center, name }) => {
           const { x, y } = project(center)
           const percentage = playerCount ? count / playerCount * 100 : 0
-          return <circle key={code} cx={x} cy={y} r={Math.min(4 + Math.sqrt(count), 9)}
-            fill="var(--color-primary, #FF931F)" stroke="var(--color-background, #FAF8F4)" strokeWidth="2">
-            <title>{`${name}: ${count} (${percentageFormat.format(percentage)}%)`}</title>
-          </circle>
+          const radius = Math.min(4 + Math.sqrt(count), 9)
+          return <g key={code}>
+            <circle cx={x} cy={y} r={radius + 4} fill="var(--color-primary, #FF931F)" opacity=".18" />
+            <circle cx={x} cy={y} r={radius}
+              fill="var(--color-primary, #FF931F)" stroke="var(--color-background, #FAF8F4)" strokeWidth="2">
+              <title>{`${name}: ${count} (${percentageFormat.format(percentage)}%)`}</title>
+            </circle>
+          </g>
         })}
       </svg>
       <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 text-sm">

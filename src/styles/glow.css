@@ -396,7 +396,7 @@ html.dark-mode .admin-topbar {
   background: rgba(24,23,21,0.95);
 }
 
-html.light-mode .admin-shell .card:not(.participant-preview *) {
+:is(html.light-mode .admin-shell, html .admin-workspace) .card:not(.participant-preview *) {
   border-color: #DEDBD5;
   background: var(--stand-surface);
   border-radius: 16px;
@@ -413,24 +413,19 @@ html.light-mode .admin-shell .text-gray-600:not(.participant-preview *) {
   color: #57534E;
 }
 
-html.light-mode .admin-shell .text-red-300:not(.participant-preview *),
-html.light-mode .admin-shell .text-red-400:not(.participant-preview *),
-html.light-mode .admin-shell .text-red-500:not(.participant-preview *) {
+:is(html.light-mode .admin-shell, html .admin-workspace) :is(.text-red-300, .text-red-400, .text-red-500):not(.participant-preview *) {
   color: #A83228;
 }
 
-html.light-mode .admin-shell .text-green-300:not(.participant-preview *),
-html.light-mode .admin-shell .text-green-400:not(.participant-preview *) {
+:is(html.light-mode .admin-shell, html .admin-workspace) :is(.text-green-300, .text-green-400):not(.participant-preview *) {
   color: var(--stand-score);
 }
 
-html.light-mode .admin-shell .text-amber-300:not(.participant-preview *),
-html.light-mode .admin-shell .text-amber-400:not(.participant-preview *),
-html.light-mode .admin-shell .text-yellow-300:not(.participant-preview *) {
+:is(html.light-mode .admin-shell, html .admin-workspace) :is(.text-amber-300, .text-amber-400, .text-yellow-300):not(.participant-preview *) {
   color: #765307;
 }
 
-html.light-mode .admin-shell :is(
+:is(html.light-mode .admin-shell, html .admin-workspace) :is(
   input:not([type]), input[type="text"], input[type="number"], input[type="email"],
   input[type="password"], input[type="search"], input[type="tel"], input[type="url"],
   textarea, select
@@ -440,8 +435,7 @@ html.light-mode .admin-shell :is(
   color: var(--stand-ink);
 }
 
-html.light-mode .admin-shell input:not(.participant-preview *)::placeholder,
-html.light-mode .admin-shell textarea:not(.participant-preview *)::placeholder {
+:is(html.light-mode .admin-shell, html .admin-workspace) :is(input, textarea):not(.participant-preview *)::placeholder {
   color: #57534E;
   opacity: 1;
 }
@@ -451,21 +445,21 @@ html.light-mode .admin-shell :is(input, textarea, select):focus-visible:not(.par
   outline-color: var(--stand-signal);
 }
 
-html.light-mode .admin-shell :is(button, [role="button"]):not(.participant-preview *) {
+:is(html.light-mode .admin-shell, html .admin-workspace) :is(button, [role="button"]):not(.participant-preview *) {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-html.light-mode .admin-shell :is(button, [role="button"]):hover:not(:disabled):not(.participant-preview *) {
+:is(html.light-mode .admin-shell, html .admin-workspace) :is(button, [role="button"]):hover:not(:disabled):not(.participant-preview *) {
   border-color: var(--stand-signal);
 }
 
-html.light-mode .admin-shell button[class~="bg-primary/20"]:not(.participant-preview *) {
+:is(html.light-mode .admin-shell, html .admin-workspace) button[class~="bg-primary/20"]:not(.participant-preview *) {
   border-color: var(--stand-signal);
   background-color: var(--stand-signal);
   color: var(--stand-ink);
 }
 
-html.light-mode .admin-shell button[class~="bg-primary/20"]:hover:not(:disabled):not(.participant-preview *) {
+:is(html.light-mode .admin-shell, html .admin-workspace) button[class~="bg-primary/20"]:hover:not(:disabled):not(.participant-preview *) {
   border-color: #E67E0F;
   background-color: #E67E0F;
   color: var(--stand-ink);
@@ -635,20 +629,20 @@ html.dark-mode .admin-table tbody tr.bg-primary\/5 {
   color: var(--color-text-main);
 }
 
-html.dark-mode .admin-shell .admin-table thead {
+html.dark-mode .admin-shell:not(.admin-workspace) .admin-table thead {
   background: #24221F;
   color: #FAF8F4;
 }
 
-html.dark-mode .admin-shell .admin-table tbody tr {
+html.dark-mode .admin-shell:not(.admin-workspace) .admin-table tbody tr {
   border-color: #393631;
 }
 
-html.dark-mode .admin-shell .admin-table tbody tr:hover {
+html.dark-mode .admin-shell:not(.admin-workspace) .admin-table tbody tr:hover {
   background: #24221F;
 }
 
-html.dark-mode .admin-shell .admin-table tbody tr.bg-primary\/5 {
+html.dark-mode .admin-shell:not(.admin-workspace) .admin-table tbody tr.bg-primary\/5 {
   background: rgba(255,147,31,0.14);
   color: #FAF8F4;
 }
@@ -800,6 +794,232 @@ html.dark-mode .game-configuration .game-gate [data-tone="danger"] {
 
 .admin-shell :is(h1, h2, h3, h4) {
   font-family: "Space Grotesk", sans-serif;
+}
+
+html .admin-shell:is(.games-hub, .admin-workspace), .admin-shell .admin-sidebar {
+  --color-background: var(--stand-surface);
+  --color-surface: var(--stand-surface);
+  --color-text-main: var(--stand-ink);
+  --color-text-sub: #625d56;
+  --color-accent: var(--stand-score);
+  color-scheme: light;
+  background: var(--stand-surface);
+  color: var(--stand-ink);
+}
+.admin-shell .admin-sidebar {
+  background: var(--stand-canvas);
+  border: 0;
+  padding: 16px 10px;
+}
+.admin-shell .admin-sidebar nav .admin-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 4px;
+  color: #514c45;
+  border: none;
+  border-radius: 14px;
+}
+.admin-shell .admin-sidebar nav .admin-nav-link:is(:hover, :focus-visible) {
+  background: #fff;
+  color: var(--stand-ink);
+}
+.admin-shell .admin-sidebar nav .admin-nav-link[aria-current] {
+  color: var(--stand-ink);
+  background: #ffe4c4;
+}
+.admin-shell .admin-profile > div:last-child {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+}
+.admin-shell .admin-profile > div:last-child a { color: var(--stand-ink); }
+@media (min-width: 768px) {
+  .admin-shell .admin-sidebar nav .admin-nav-link, .admin-shell .admin-profile {
+    flex-direction: column;
+    font-size: 14px;
+  }
+  .admin-shell .admin-profile > div:nth-child(2) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+.library-header {
+  margin: 6px 6px 0;
+  padding: 16px clamp(18px, 3vw, 52px) 28px;
+  border-radius: 24px 24px 0 0;
+  text-align: center;
+  background: radial-gradient(ellipse at 12% 0%, #ffce96, transparent 64%),
+    linear-gradient(#fff2df, white);
+}
+.library-header h1 {
+  font-size: clamp(2rem, 3.6vw, 3.5rem);
+  font-weight: 650;
+  letter-spacing: -.05em;
+  line-height: 1.12;
+  margin: 18px 0 10px;
+}
+.library-header p, .library-events { color: var(--color-text-sub); }
+html .admin-shell.admin-workspace {
+  --color-accent-rgb: 40,105,94;
+}
+.admin-workspace .library-header p {
+  max-width: 48rem;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+.admin-workspace .admin-content h2 {
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+  font-weight: 600;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: var(--stand-canvas);
+}
+.admin-workspace .admin-toolbar :is(input[type="search"], select) {
+  min-height: 2.75rem;
+  max-width: 100%;
+  border-radius: .75rem;
+  padding: .625rem .75rem;
+}
+.admin-workspace .admin-table thead { background: var(--stand-canvas); }
+.admin-workspace .admin-table tbody tr[aria-expanded="true"] { background: #ffe4c4; }
+.admin-workspace .admin-table input[type="radio"] { accent-color: var(--stand-score); }
+.admin-workspace .admin-table button[aria-expanded] {
+  min-height: 2rem;
+  overflow-wrap: anywhere;
+}
+.admin-workspace .admin-table button[aria-expanded]:hover { color: var(--stand-score); }
+.admin-workspace .admin-detail {
+  width: 0;
+  min-width: 100%;
+  overflow-x: auto;
+}
+.admin-workspace .admin-content :is([role="alert"], button[class*="border-red-"]) { color: #a83228; }
+.admin-workspace .admin-content a.text-primary { color: var(--stand-score); }
+.admin-workspace .admin-content :where([class~="border-white/10"], [class~="border-white/20"]) {
+  border-color: #dedbd5;
+}
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+@media (min-width: 1280px) {
+  .admin-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 479px) {
+  .admin-metrics { grid-template-columns: minmax(0, 1fr); }
+}
+.admin-metrics article {
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 18px;
+  background: var(--stand-canvas);
+  overflow-wrap: anywhere;
+}
+.admin-metrics article:first-child { background: #fff1df; }
+.admin-connections > .card { min-width: 0; overflow-wrap: anywhere; }
+.admin-connections details { border: 0; }
+.admin-connections summary {
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--stand-canvas);
+}
+.admin-connections summary:is(:hover, :focus-visible) { background: #ffe4c4; }
+.admin-connections summary > span {
+  width: calc(100% - 2rem);
+  flex-wrap: wrap;
+}
+.admin-connections summary [role="status"] {
+  padding: .25rem .6rem;
+  border-radius: 1rem;
+  background: white;
+  font-weight: 600;
+}
+.admin-connections summary .text-green-300 { background: #e2f4eb; }
+.admin-connections summary .text-amber-300 { background: #fff1df; }
+.admin-connections details[open] summary { margin-bottom: .75rem; }
+.admin-connections details input, .admin-connections details select { margin-top: .375rem; }
+html .admin-shell.admin-workspace :is(button, a, summary, input, textarea, select):focus-visible {
+  outline: 2px solid var(--stand-score);
+  outline-offset: 2px;
+}
+.library-games {
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto;
+  gap: clamp(4px, 1.2vw, 24px);
+  padding: 8px 4px 22px;
+  scroll-snap-type: x proximity;
+}
+.library-games button {
+  flex: 0 0 clamp(96px, 8vw, 132px);
+  display: grid;
+  gap: 10px;
+  padding: 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 16px;
+  scroll-snap-align: start;
+}
+.library-games span {
+  display: grid;
+  place-items: center;
+  height: 72px;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--stand-canvas);
+}
+.library-games img { width: 100%; height: 60px; object-fit: contain; }
+.library-games button:is(:hover, :focus-visible) span { background: #ffe4c4; }
+.library-events {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 32px 22px;
+  font-size: 14px;
+}
+.library-events article { min-width: 0; position: relative; }
+.library-events article:hover .library-thumbnail { background: #ffe4c4; }
+.library-card-link { position: absolute; inset: 0; border-radius: 18px; }
+.library-events h3 { color: var(--stand-ink); overflow-wrap: anywhere; }
+.library-thumbnail {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.22;
+  border-radius: 18px;
+  background: var(--stand-canvas);
+  overflow: hidden;
+  padding: 12px;
+  text-align: center;
+  grid-template-rows: minmax(0, 1fr);
+}
+.library-thumbnail img {
+  height: 100%;
+  width: auto;
+  border-radius: 10px;
+  box-shadow: 0 3px 12px #10101126;
+}
+[data-mobile-snapshot] .overlay-game-host--contained {
+  --play-viewport-height: 720px;
+  height: 720px;
+  min-height: 720px;
+}
+[data-mobile-snapshot] [data-simulation-controls] { display: none; }
+.games-hub :is(button, a, select):focus-visible, .admin-sidebar :is(button, a):focus-visible { outline: 2px solid var(--stand-score); outline-offset: 2px; }
+@media (max-width: 599px) {
+  .library-events { grid-template-columns: 1fr; }
+  .admin-shell .admin-sidebar { padding: 8px 16px; }
 }
 
 .auth-shell {

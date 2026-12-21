@@ -878,6 +878,7 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
   try {
     renderer = new WebGLRenderer({
       canvas,
+      preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]'),
       alpha: true,
       antialias: true,
       powerPreference: 'high-performance',
@@ -1173,17 +1174,21 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
       return
     }
     const img = new Image()
+    const snapshot = canvas.closest?.('[data-mobile-snapshot]')
+    if (snapshot) canvas.dataset.logoStatus = 'loading'
     img.crossOrigin = 'anonymous'
     img.decoding = 'async'
     img.onload = () => {
       if (disposed || logoUrlLoaded !== url) return
       logoImage = img
       refreshVisuals(true)
+      if (snapshot) canvas.dataset.logoStatus = 'ready'
     }
     img.onerror = () => {
       if (disposed || logoUrlLoaded !== url) return
       logoImage = null
       refreshVisuals(true)
+      if (snapshot) canvas.dataset.logoStatus = 'error'
     }
     img.src = url
   }

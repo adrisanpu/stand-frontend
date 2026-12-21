@@ -124,6 +124,7 @@ export function createT1merBombScene(
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
+      preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]'),
       antialias: true,
       alpha: true,
       powerPreference: 'high-performance',
@@ -223,6 +224,7 @@ export function createT1merBombScene(
         }
       })
       pivot.add(modelRoot)
+      if (canvas.closest?.('[data-mobile-snapshot]')) canvas.dataset.modelLoaded = 'true'
       options.onLoaded?.()
     },
     undefined,

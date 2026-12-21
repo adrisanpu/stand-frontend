@@ -32,14 +32,48 @@ configuración se revisa después de crear. Los errores se asocian al campo y lo
 juegos en desarrollo explican por qué no pueden crearse. El flujo compartido de
 crear/unirse conserva su presentación y comportamiento.
 
+## Inicio y biblioteca de partidas
+
+`/admin/games` es el inicio del operador. Todas las pantallas de administración
+usan la misma barra lateral clara de 176 px con iconos y etiquetas.
+La biblioteca, Premios, Clientes, Analíticas, Integraciones y Configurar cuenta
+comparten el lienzo claro de STAND y la cabecera con selector de idioma.
+El selector de tema se mantiene en el editor de partidas; navegar por estas
+pantallas no modifica la preferencia guardada. En Premios y Clientes, pulsar
+el nombre abre o cierra el detalle de la fila. En Cuenta, el formulario del
+perfil y la información del plan se presentan por separado.
+
+La fila de logos abre la explicación del juego elegido y el
+botón + abre la creación. `?game=...` selecciona el juego para crear, no filtra
+el historial. Los filtros Juego y Estado se combinan sin nuevas consultas.
+Las tarjetas mezclan todos los juegos, ordenadas por creación descendente
+(desempate por ID, sin fecha al final), con columnas de al menos 320 px.
+Las tarjetas no tienen acciones visibles: pulsarlas abre la configuración,
+desde donde se entra al Home, se pausa, reanuda o archiva.
+Las archivadas se consultan aparte y abren una vista para restaurar o borrar
+con las confirmaciones existentes.
+
+Cada tarjeta muestra una imagen estática del juego móvil, no el Home ni el
+registro. Con el backend de miniaturas instalado, el navegador procesa las
+capturas pendientes de una en una y las renueva tras guardar. Usa la
+configuración confirmada, no borradores, y escenas locales con datos de
+ejemplo; no crea sesiones, puntuaciones ni premios. Solo estas escenas
+conservan el búfer de WebGL para generar el PNG de 390 × 720.
+
+La API del operador devuelve `thumbnail.revision` y, cuando existe una
+imagen vigente, `thumbnail.url` temporal. Sin este contrato se muestra
+«Sin miniatura». Si la captura o la subida falla, usar «Reintentar miniatura»;
+el evento sigue disponible. Las archivadas muestran la última imagen guardada
+o «Sin miniatura», sin cargar la configuración editable. Desplegar primero el backend.
+
 ## Configurar juego
 
 ### Initial setup after creating an event
 
-Both the + action and the coverflow guide open configuration in the Games page,
+Both the + action and the game logos open configuration in the Games page,
 replacing the catalog and event list. The administration sidebar remains visible
-but unavailable until the operator returns using **Back**. Search and catalog
-selection are preserved when returning. Configuration opened from an unfinished
+but unavailable until the operator returns using **Back**. Game and status
+filters are preserved when returning. Configuration opened from an unfinished
 event's Home continues to use the modal presentation.
 All configuration sections and the creation view follow the operator's light or
 dark mode; participant and Home previews retain the event's own appearance.

@@ -21,7 +21,7 @@ function readChannels(response: { ok?: boolean; game?: { prizeNotification?: Pri
 
 const sameChannels = (a: PrizeNotification, b: PrizeNotification) => a.play === b.play && a.email === b.email
 
-export default function PrizeConditionsPanel({ data, readOnly, headerAside, frame, frameStatus, language, onBusyChange, onDirtyChange, onReadyChange }: {
+export default function PrizeConditionsPanel({ data, readOnly, headerAside, frame, frameStatus, language, onBusyChange, onDirtyChange, onReadyChange, onSaved }: {
   data: OperatorGameConfiguration
   readOnly: boolean
   headerAside: ReactNode
@@ -31,6 +31,7 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
   onBusyChange: (busy: boolean) => void
   onDirtyChange: (dirty: boolean) => void
   onReadyChange: (ready: boolean) => void
+  onSaved?: () => void
 }) {
   const { t } = useOperatorLanguage()
   const [confirmed, setConfirmed] = useState<PrizeNotification | null>(null)
@@ -146,6 +147,7 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
         }
       }
       setMessage({ error: false, text: t('Premios guardados.', 'Prizes saved.') })
+      onSaved?.()
     } catch {
       setConditionUncertain(true)
       setMessage({ error: true, text: t('No se pudo confirmar el estado de las condiciones. Recárgalas antes de volver a guardar.',

@@ -289,6 +289,7 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
   try {
     renderer = new WebGLRenderer({
       canvas,
+      preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]'),
       alpha: true,
       antialias: true,
       powerPreference: 'high-performance',

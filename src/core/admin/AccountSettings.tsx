@@ -56,16 +56,17 @@ export default function AccountSettings({ user, onSaved }: Props) {
   }
 
   return (
-    <div className="mt-6 max-w-3xl space-y-8">
-    <form onSubmit={submit} className="space-y-6">
-      <fieldset disabled={saving} className="min-w-0 space-y-6">
+    <div className="mx-auto grid max-w-5xl items-start gap-5 lg:grid-cols-2">
+    <form onSubmit={submit} className="card min-w-0 space-y-5 p-4 sm:p-6" aria-labelledby="profile-title">
+      <h2 id="profile-title">{t('Perfil', 'Profile')}</h2>
+      <fieldset disabled={saving} className="min-w-0 space-y-5">
         <legend className="sr-only">{t('Perfil de cuenta', 'Account profile')}</legend>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#faf8f4] p-4">
           <ProfileAvatar size="lg" username={name || user.email} profilePicUrl={preview ?? (removePhoto ? null : user.profilePicUrl)} />
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 flex-[1_1_11rem] space-y-2">
             <label htmlFor="account-photo" className="block text-sm font-medium">{t('Foto de perfil', 'Profile photo')}</label>
             <input ref={fileInput} id="account-photo" type="file" accept={PROFILE_PHOTO_TYPES.join(',')}
-              aria-describedby="account-photo-help" className="block w-full text-sm"
+              aria-describedby="account-photo-help" className="block w-full text-sm file:mr-2 file:cursor-pointer file:rounded-xl file:border-0 file:bg-white file:px-3 file:py-2 file:font-medium hover:file:bg-[#ffe4c4]"
               onChange={event => {
                 const next = event.target.files?.[0]
                 if (!next) return
@@ -94,25 +95,28 @@ export default function AccountSettings({ user, onSaved }: Props) {
         <label className="block space-y-2">
           <span className="text-sm font-medium">{t('Nombre', 'Name')}</span>
           <input required maxLength={100} value={name} onChange={event => { setName(event.target.value); setSaved(false) }}
-            className="w-full rounded-xl border border-white/10 bg-white/5 p-3" autoComplete="name" />
+            className="w-full" autoComplete="name" />
         </label>
         <label className="block space-y-2">
-          <span className="text-sm font-medium">Email</span>
+          <span className="text-sm font-medium">Email <span className="font-normal text-textSub">({t('solo lectura', 'read only')})</span></span>
           <input readOnly value={user.email ?? ''} autoComplete="email"
-            className="w-full rounded-xl border border-white/10 bg-white/5 p-3" />
+            aria-label="Email" className="w-full !bg-[#faf8f4]" />
         </label>
       </fieldset>
       {error && <p role="alert" className="text-red-400">{error === 'photo'
         ? t('Elige una imagen JPG, PNG o WebP de hasta 5 MB.', 'Choose a JPG, PNG or WebP image up to 5 MB.')
         : t('No se pudo guardar el perfil. Tus cambios siguen aquí; vuelve a intentarlo.', 'Could not save your profile. Your changes are still here; try again.')}</p>}
       {saved && <p role="status">{t('Cuenta actualizada.', 'Account updated.')}</p>}
-      <AccountInformation user={user} showEmail={false} />
       <div className="flex justify-end">
-        <SaveButton iconOnly type="submit" disabled={saving || !name.trim()}>
+        <SaveButton type="submit" disabled={saving || !name.trim()}>
           {saving ? t('Guardando…', 'Saving…') : t('Guardar cambios', 'Save changes')}
         </SaveButton>
       </div>
     </form>
+    <div className="card min-w-0 space-y-5 p-4 sm:p-6">
+      <h2>{t('Cuenta y plan', 'Account and plan')}</h2>
+      <AccountInformation user={user} showEmail={false} />
+    </div>
     </div>
   )
 }

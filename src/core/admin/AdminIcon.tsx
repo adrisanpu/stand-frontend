@@ -1,6 +1,11 @@
 import type { ButtonHTMLAttributes } from 'react'
 
 export const adminIconPaths = {
+  games: 'M7 6h10c3 0 4 5 5 11 0 3-3 3-5 0l-2-2H9l-2 2c-2 3-5 3-5 0C3 11 4 6 7 6ZM6 10h4M8 8v4M15 11h.1M18 9h.1',
+  prizes: 'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C2 8 6-3 12 8ZM12 8c10 0 6-11 0 0Z',
+  clients: 'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 20a7 6 0 0 1 14 0M16 5a3.5 3.5 0 0 1 0 7M18 15q4 1 4 5',
+  analytics: 'M3 3v18h18M8 16v-5M13 16V5M18 16V8',
+  integrations: 'M9 15l6-6M7 10l-3 3a5 5 0 0 0 7 7l3-3M10 7l3-3a5 5 0 0 1 7 7l-3 3',
   create: 'M12 5v14M5 12h14',
   open: 'M14 3h7v7M21 3 10 14M10 3H3v18h18v-7',
   activate: 'm8 5 11 7-11 7Z',

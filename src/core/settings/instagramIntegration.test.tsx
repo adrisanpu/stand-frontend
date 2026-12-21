@@ -59,6 +59,16 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Instagram integration frontend', () => {
+  it('allows retrying a failed status check without opening the admin card', async () => {
+    vi.mocked(instagramApi.getConnection).mockRejectedValueOnce(new Error('Offline'))
+    render(<IntegrationsSettings embedded onBack={vi.fn()} onClose={vi.fn()} />)
+    const retry = await screen.findByRole('button', { name: 'Comprobar conexión de Instagram' })
+    expect(screen.getByAltText('Instagram').closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(retry)
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(instagramApi.getConnection).toHaveBeenCalledTimes(2)
+  })
+
   it('completes OAuth callback query params, supports account selection, and disconnects with confirmation', async () => {
     window.history.replaceState({}, '', '/admin/integrations?code=auth-code-1&state=state-xyz')
     vi.mocked(instagramApi.completeConnect).mockResolvedValue({

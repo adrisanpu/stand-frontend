@@ -5,7 +5,7 @@ import { useLocalStackPreviewController } from '../../games/stack/useStackContro
 import { isRuletaConfig, type RuletaResult, type RuletaSettings } from '../../games/ruleta/ruletaLogic'
 import { RuletaStage } from '../../games/ruleta/RuletaStage'
 import { createLocalRuletaPreviewAdapter } from '../../games/ruleta/ruletaAdapter'
-import { GAME_MODULE_CONTRACT_VERSION, type PrizeOutcome } from '../gameRuntime/contract'
+import { GAME_MODULE_CONTRACT_VERSION, type GameStageTheme, type PrizeOutcome } from '../gameRuntime/contract'
 import T1merBombStage from '../../games/t1mer/T1merBombStage'
 import { timerDifference } from '../../games/t1mer/timerLogic'
 import type { T1merAttemptResult } from '../../games/t1mer/t1merEngine'
@@ -223,7 +223,7 @@ function StackPreview({ config }: { config: StackConfig }) {
   )
 }
 
-function RoulettePreview({ config }: { config: RuletaSettings }) {
+function RoulettePreview({ config, theme }: { config: RuletaSettings; theme?: GameStageTheme }) {
   const { language, t } = useOperatorLanguage()
   const configKey = useMemo(() => JSON.stringify(config), [config])
   const adapter = useMemo(
@@ -270,7 +270,7 @@ function RoulettePreview({ config }: { config: RuletaSettings }) {
           phase={phase}
           paused={false}
           reducedMotion={false}
-          theme={{
+          theme={theme ?? {
             primary: '#FACC15',
             accent: '#FBBF24',
             background: '#0B2218',
@@ -294,7 +294,7 @@ function RoulettePreview({ config }: { config: RuletaSettings }) {
           }}
         />
       </div>
-      <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
+      <div data-simulation-controls className="relative z-10 space-y-2 border-t border-white/10 bg-[#080b10]/90 px-4 py-3 text-center text-white backdrop-blur-md">
         <p className="text-xs text-white/75">
           {config.panels.map((panel) => `${panel.label} (${panel.count})`).join(' · ')}
         </p>
@@ -363,7 +363,7 @@ function RoulettePreview({ config }: { config: RuletaSettings }) {
   )
 }
 
-function LetrasPreview({ settings }: { settings: PreviewSettings }) {
+function LetrasPreview({ settings, theme }: { settings: PreviewSettings; theme?: GameStageTheme }) {
   const { language, t } = useOperatorLanguage()
   const objectiveWord = typeof settings.objectiveWord === 'string' && /^[A-Z]{1,40}$/.test(settings.objectiveWord)
     ? settings.objectiveWord
@@ -425,7 +425,7 @@ function LetrasPreview({ settings }: { settings: PreviewSettings }) {
           phase={validated ? 'finished' : 'playing'}
           paused={false}
           reducedMotion={false}
-          theme={{
+          theme={theme ?? {
             primary: primaryColor,
             accent: accentColor,
             background: '#1E140E',
@@ -456,7 +456,7 @@ function LetrasPreview({ settings }: { settings: PreviewSettings }) {
           onComplete={() => {}}
         />
       </div>
-      <div className="relative z-10 space-y-2 border-t border-white/10 bg-[#140e0a]/92 px-3 py-2.5 text-center text-white backdrop-blur-md">
+      <div data-simulation-controls className="relative z-10 space-y-2 border-t border-white/10 bg-[#140e0a]/92 px-3 py-2.5 text-center text-white backdrop-blur-md">
         <details open>
           <summary className="cursor-pointer text-[11px] font-semibold text-white/85">
             {t('Jugadores simulados (pulsa para pegar cromo)', 'Simulated players (tap to stick sticker)')}
@@ -520,7 +520,7 @@ function LetrasPreview({ settings }: { settings: PreviewSettings }) {
   )
 }
 
-function Empareja2Preview({ settings }: { settings: PreviewSettings }) {
+function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; theme?: GameStageTheme }) {
   const { language, t } = useOperatorLanguage()
   const count = Math.max(1, Number(settings.numPairs) || 1)
   const samplePairs = useMemo<readonly Empareja2CatalogPair[]>(() => {
@@ -576,7 +576,7 @@ function Empareja2Preview({ settings }: { settings: PreviewSettings }) {
           phase={validated ? 'finished' : viewMode === 'pre_assign' ? 'overlay_locked' : 'playing'}
           paused={false}
           reducedMotion={false}
-          theme={{
+          theme={theme ?? {
             primary: '#1f1b16',
             accent: '#8a7e6d',
             background: '#f6f1e7',
@@ -602,7 +602,7 @@ function Empareja2Preview({ settings }: { settings: PreviewSettings }) {
         />
       </div>
 
-      <div className="relative z-10 space-y-2 border-t border-[#e2d9c8] bg-[#faf7f0]/95 px-3 py-2.5 text-center text-[#1f1b16]">
+      <div data-simulation-controls className="relative z-10 space-y-2 border-t border-[#e2d9c8] bg-[#faf7f0]/95 px-3 py-2.5 text-center text-[#1f1b16]">
         <p className="text-[11px] text-[#6b5f4f]">
           {count} {t('parejas simuladas. Pareja local: código', 'simulated pairs. Local partner: code')} {adapter.expectedPartnerCode}.{' '}
           {t('Los personajes de esta prueba son de ejemplo.', 'This preview uses sample characters.')}
@@ -669,7 +669,7 @@ function Empareja2Preview({ settings }: { settings: PreviewSettings }) {
   )
 }
 
-function ImpostorPreview({ settings }: { settings: PreviewSettings }) {
+function ImpostorPreview({ settings, theme }: { settings: PreviewSettings; theme?: GameStageTheme }) {
   const { t } = useOperatorLanguage()
   const [validated, setValidated] = useState(true)
   const [inRound, setInRound] = useState(true)
@@ -713,7 +713,7 @@ function ImpostorPreview({ settings }: { settings: PreviewSettings }) {
           phase={phase === 'result' ? 'finished' : 'playing'}
           paused={false}
           reducedMotion={false}
-          theme={{
+          theme={theme ?? {
             primary: '#E6DCCB',
             accent: '#C9A66B',
             background: '#12151A',
@@ -731,7 +731,7 @@ function ImpostorPreview({ settings }: { settings: PreviewSettings }) {
         />
       </div>
 
-      <div className="relative z-10 max-h-[58%] overflow-y-auto space-y-2.5 border-t border-white/10 bg-[#0c0f14]/95 px-4 py-3 text-center text-xs text-white backdrop-blur-md">
+      <div data-simulation-controls className="relative z-10 max-h-[58%] overflow-y-auto space-y-2.5 border-t border-white/10 bg-[#0c0f14]/95 px-4 py-3 text-center text-xs text-white backdrop-blur-md">
         <p className="text-white/75">
           {count} {t('jugadores locales; el resto se simula. No hay moderación ni votación real.', 'local players; the others are simulated. No real moderation or voting.')}
         </p>
@@ -1006,16 +1006,16 @@ function DrivePreview() {
   )
 }
 
-export default function PlayableGamePreview({ gameType, settings }: {
-  gameType: string; settings: PreviewSettings; gameId?: string
+export default function PlayableGamePreview({ gameType, settings, theme }: {
+  gameType: string; settings: PreviewSettings; gameId?: string; theme?: GameStageTheme
 }) {
   switch (gameType) {
     case 'T1MER': return <TimerPreview />
     case 'STACK': return <StackPreview config={settings as StackConfig} />
-    case 'RULETA': return <RoulettePreview config={settings as RuletaSettings} />
-    case 'LETRAS': return <LetrasPreview settings={settings} />
-    case 'EMPAREJA2': return <Empareja2Preview settings={settings} />
-    case 'IMPOSTOR': return <ImpostorPreview settings={settings} />
+    case 'RULETA': return <RoulettePreview config={settings as RuletaSettings} theme={theme} />
+    case 'LETRAS': return <LetrasPreview settings={settings} theme={theme} />
+    case 'EMPAREJA2': return <Empareja2Preview settings={settings} theme={theme} />
+    case 'IMPOSTOR': return <ImpostorPreview settings={settings} theme={theme} />
     case 'BASKET': return <BasketPreview />
     case 'DRIVE': return <DrivePreview />
     case 'CROSS': return isCrossConfig(settings) ? <CrossPreview config={settings} /> : null

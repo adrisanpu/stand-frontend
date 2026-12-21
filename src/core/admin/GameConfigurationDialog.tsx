@@ -1,9 +1,9 @@
 import IconButton from '../ui/IconButton'
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
-  getOperatorGameConfiguration, updateSetupReview, finishSetupReview, SETUP_REVIEW_SECTIONS,
+  getOperatorGameConfiguration, savedGameSettings, updateSetupReview, finishSetupReview, SETUP_REVIEW_SECTIONS,
   getOperatorGame, setOperatorGameActive, archiveOperatorGame, deleteOperatorGamePermanently, operatorGameHomeUrl,
   type OperatorGameConfiguration, type SetupReviewProgress, type SetupReviewSection,
 } from '../../api/operatorGames'
@@ -19,19 +19,22 @@ import GameGate from '../shell/GameGate'
 import GameFormSettings from './GameFormSettings'
 import { inputManager } from '../input/inputManager'
 import GamePlayPreview from './GamePlayPreview'
+import EventThumbnailJob from './EventThumbnailJob'
 import type { ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
 import QRCode from '../widgets/QRCode'
 import { getRedeemUrl } from '../lib/joinUrl'
 import { ConfigurationActionsContext } from '../ui/ConfigurationActions'
 import { AdminIcon } from './AdminIcon'
 
-export default function GameConfigurationDialog({ gameId: existingId, gameType, onClose, onCreated, requireSetup = false, initialSection = 'appearance', embedded = false, returnFocusRef }: {
+export default function GameConfigurationDialog({ gameId: existingId, gameType, onClose, onCreated, requireSetup = false, initialSection = 'appearance', embedded = false, returnFocusRef, eventActions, activityVersion = 0 }: {
   gameId?: string; gameType?: string; onClose: (created?: boolean) => void
   onCreated?: (gameId: string) => void
   requireSetup?: boolean
   initialSection?: 'configuration' | 'appearance' | 'form' | 'questionnaire'
   embedded?: boolean
   returnFocusRef?: RefObject<HTMLElement>
+  eventActions?: ReactNode
+  activityVersion?: number
 }) {
   const [createdId, setCreatedId] = useState<string | null>(null)
   const [progress, setProgress] = useState<SetupReviewProgress | undefined>()
@@ -57,6 +60,12 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   const [mechanicsDraft, setMechanicsDraft] = useState<Record<string, unknown> | null>(null)
   const [phoneFrame, setPhoneFrame] = useState<ParticipantPhoneFrame>({})
   const [phoneFrameStatus, setPhoneFrameStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [capture, setCapture] = useState(0)
+  const [captureFailed, setCaptureFailed] = useState(false)
+  const refreshThumbnail = () => {
+    setCaptureFailed(false)
+    setCapture(value => value + 1)
+  }
   const [conditionsDirty, setConditionsDirty] = useState(false)
   const [formDirty, setFormDirty] = useState(false)
   const [section, setSection] = useState<SetupReviewSection>(initialSection)
@@ -202,6 +211,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
     void getOperatorGameConfiguration(gameId).then(result => {
       if (!cancelled) {
         setData(result)
+        if (result.thumbnail && !result.thumbnail.url) refreshThumbnail()
         setProgress(result.game.setupReview)
         if (result.game.setupReview && !result.game.setupReview.completed) {
           const first = SETUP_REVIEW_SECTIONS.find(id => !result.game.setupReview!.confirmedSections.includes(id)) ?? 'prizes'
@@ -212,7 +222,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
       }
     }).catch(() => { if (!cancelled) setLoadError(true) })
     return () => { cancelled = true }
-  }, [gameId, reload])
+  }, [gameId, reload, activityVersion])
   const close = () => {
     if (busyRef.current) return
     if (deleteConfirm && !deleteUncertain) {
@@ -238,16 +248,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   // T1MER's old component only edits registration, not game mechanics.
   const Component = definition?.id === 'T1MER' ? undefined : definition?.GameConfigComponent
   const readOnly = data?.game.isActive !== true || data.game.lifecycleState !== 'active'
-  const settings = useMemo(() => {
-    if (!data) return {}
-    const typed = data.game.type?.[data.game.gameType]
-    if (data.game.gameType === 'CROSS' && typed && typeof typed === 'object') return { ...typed }
-    return {
-      ...data.configuration, ...(typeof typed === 'object' && typed !== null && !Array.isArray(typed) ? typed : {}),
-      ...(data.game.gameType === 'IMPOSTOR' && data.game.maxPlayers != null ? { maxPlayers: data.game.maxPlayers } : {}),
-      ...(data.game.gameType === 'EMPAREJA2' ? { catalogPairCount: data.empareja2CatalogPairCount } : {}),
-    }
-  }, [data])
+  const settings = useMemo(() => data ? savedGameSettings(data) : {}, [data])
   const save = async () => {
     if (!gameId || !rules.current || busyRef.current || readOnly) return
     const invalid = rules.current.validate?.()
@@ -271,6 +272,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
       sectionsNeedingSave.current.delete('configuration')
       setSaveError(false)
       setMessage(t('Configuración guardada.', 'Settings saved.'))
+      if (confirmed.thumbnail) refreshThumbnail()
     } catch {
       setSaveUncertain(true)
       setSaveError(true)
@@ -404,6 +406,10 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
           ? `${t('Crear partida', 'Create event')}${gameType ? ` · ${getGameById(gameType)?.name ?? gameType}` : ''}`
           : data ? data.game.gameName : t('Cargando configuración…', 'Loading settings…')}</h2>
         <div className="flex shrink-0 items-center gap-2">
+          {eventActions && <div {...(!data || busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? { inert: '' } : {})}
+            className={!data || busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? 'opacity-50' : ''}>
+            {eventActions}
+          </div>}
           {(reviewRequired || missingSetup || awaitingSetup) && <button type="button"
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-[#101011] disabled:opacity-50"
             disabled={reviewActionDisabled}
@@ -432,6 +438,12 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
               onClick={close} />}
         </div>
       </header>
+      {gameId && capture > 0 && <EventThumbnailJob key={`${gameId}:${capture}`} gameId={gameId}
+        onComplete={image => { setCapture(0); setCaptureFailed(!image) }} />}
+      {captureFailed && <div role="status" className="flex flex-wrap items-center gap-3 px-5 py-2 text-sm">
+        {t('No se pudo generar la miniatura. Puedes seguir configurando la partida.', 'Thumbnail failed. You can continue editing.')}
+        <button type="button" className="underline" onClick={refreshThumbnail}>{t('Reintentar miniatura', 'Retry thumbnail')}</button>
+      </div>}
       {deleteConfirm && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         onClick={event => event.stopPropagation()}>
         <div ref={deleteDialog} role="alertdialog" aria-modal="true" aria-labelledby="delete-setup-title" aria-describedby="delete-setup-description"
@@ -570,7 +582,10 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
               <GameFormSettings gameId={gameId} gameName={data.game.gameName} readOnly={readOnly} section={formSection} prizeCatalog={data.prizeCatalog} onFrameChange={setPhoneFrame} onFrameStatusChange={setPhoneFrameStatus}
                 stageSettings={mechanicsDraft ?? settings}
                 onBusyChange={formBusy} onDirtyChange={setFormDirty} onReadyChange={formReady} onSectionDirtyChange={formSectionDirty}
-                onSaved={id => { sectionsNeedingSave.current.delete(id === 'registration' ? 'form' : id) }} />
+                onSaved={id => {
+                  sectionsNeedingSave.current.delete(id === 'registration' ? 'form' : id)
+                  if (data.thumbnail && id !== 'appearance') refreshThumbnail()
+                }} />
             </fieldset>
             </ConfigurationActionsContext.Provider>
           </section>
@@ -586,7 +601,8 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
                     {t('Abrir validador de premios', 'Open prize validator')}
                   </a>
                 </div>}
-                onBusyChange={conditionsBusy} onDirtyChange={markConditionsDirty} onReadyChange={conditionsReady} />
+                onBusyChange={conditionsBusy} onDirtyChange={markConditionsDirty} onReadyChange={conditionsReady}
+                onSaved={data.thumbnail ? refreshThumbnail : undefined} />
             </fieldset>
             </ConfigurationActionsContext.Provider>
           </section>

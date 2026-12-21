@@ -295,6 +295,19 @@ it('saves only mechanics, verifies persistence and leaves conditions and registr
   } } }, { 'If-Match': '4' })
 })
 
+it('does not undo a confirmed save or block the editor when capture configuration is unavailable', async () => {
+  snapshot.thumbnail = { revision: 'a'.repeat(64), url: 'https://media.example/original' }
+  mount(true)
+  await ready()
+  snapshot.thumbnail = { revision: 'b'.repeat(64) }
+  fireEvent.change(screen.getByLabelText('Velocidad inicial'), { target: { value: '3' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }))
+  expect(await screen.findByText('Configuración guardada.')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Reintentar miniatura' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Atrás' })).toBeEnabled()
+  expect(api.patch).toHaveBeenCalledOnce()
+})
+
 it('previews assigned prizes and unsaved delivery channels without awarding or saving', async () => {
   prizes.program.catalog.push(
     { id: 'cake', source: 'stand', name: 'Tarta', modelId: 'camiseta', stockTotal: 5 },

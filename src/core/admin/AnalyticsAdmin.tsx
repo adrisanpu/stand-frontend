@@ -112,8 +112,8 @@ function RegistrationChart({ points, prizeEvents, language, t }: {
   const redeemed = buildTimeline((prizeEvents ?? []).filter(event => event.kind === 'redeemed').map(event => event.timestamp))
   const series = [
     { label: t('Registros acumulados', 'Cumulative registrations'), points, color: 'var(--color-primary, #FF931F)', dash: undefined },
-    { label: t('Premios repartidos', 'Prizes awarded'), points: awarded.points, color: '#3B82F6', dash: '8 4' },
-    { label: t('Premios canjeados', 'Prizes redeemed'), points: redeemed.points, color: '#0D9488', dash: '2 4' },
+    { label: t('Premios repartidos', 'Prizes awarded'), points: awarded.points, color: '#A8753C', dash: '8 4' },
+    { label: t('Premios canjeados', 'Prizes redeemed'), points: redeemed.points, color: '#75685C', dash: '2 4' },
   ].filter((_, index) => index === 0 || prizeEvents !== undefined)
   const allPoints = series.flatMap(item => item.points)
   const undated = awarded.undated + redeemed.undated
@@ -379,24 +379,24 @@ export default function AnalyticsAdmin() {
   const selectedGame = games.find(game => game.gameId === selectedId)
 
   return (
-    <section aria-label={t('Analíticas', 'Analytics')} className="mt-6 space-y-6">
-      <div className="card flex flex-wrap items-end gap-4 p-4">
-        <label className="min-w-[14rem] flex-1 space-y-1 text-sm font-medium">
+    <section aria-label={t('Analíticas', 'Analytics')} className="space-y-6">
+      <div className="admin-toolbar">
+        <label className="flex min-w-0 flex-[1_1_18rem] flex-wrap items-center gap-3 text-sm font-semibold">
           <span>{t('Partida', 'Event')}</span>
           <select aria-label={t('Seleccionar partida', 'Select event')} value={selectedId}
             disabled={gameStatus !== 'ready' || games.length === 0}
             onChange={event => setSelectedId(event.target.value)}
-            className="block w-full rounded-lg border border-current/20 bg-transparent px-3 py-2 text-textMain">
+            className="min-w-0 flex-[1_1_12rem] border font-medium">
             {games.map(game => <option key={game.gameId} value={game.gameId}>{game.gameName}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-2 pb-2 text-sm text-textSub">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-textSub">
           <input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)}
             className="h-4 w-4 accent-primary" />
           {t('Incluir partidas archivadas', 'Include archived events')}
         </label>
         {selectedGame && !selectedGame.archivedAt && <Link to={`/admin/games?form=${encodeURIComponent(selectedGame.gameId)}`}
-          className="rounded-lg border border-current/20 px-3 py-2 text-sm font-medium hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 py-2 text-sm font-medium hover:bg-[#ffe4c4]">
           {t('Configurar formulario', 'Configure form')}
         </Link>}
         {selectedGame?.archivedAt && <p className="max-w-xs text-sm text-textSub">
@@ -422,20 +422,20 @@ export default function AnalyticsAdmin() {
         <>
           <section aria-label={t('Métricas de jugadores', 'Player metrics')} className="space-y-4">
             <h2 className="text-lg font-semibold">{t('Métricas de jugadores', 'Player metrics')}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <article className="card p-4">
+            <div className="admin-metrics">
+              <article>
                 <p className="text-sm text-textSub">{t('Jugadores registrados', 'Registered players')}</p>
                 <p className="mt-1 text-3xl font-semibold tabular-nums">{playerAnalytics.playerCount}</p>
               </article>
-              <article className="card p-4">
+              <article>
                 <p className="text-sm text-textSub">{t('Con respuestas', 'With answers')}</p>
                 <p className="mt-1 text-3xl font-semibold tabular-nums">{playerAnalytics.answeredCount}</p>
               </article>
-              <article className="card p-4">
+              <article>
                 <p className="text-sm text-textSub">{t('Cuestionarios completados', 'Completed questionnaires')}</p>
                 <p className="mt-1 text-3xl font-semibold tabular-nums">{playerAnalytics.completedCount}</p>
               </article>
-              <article className="card p-4">
+              <article>
                 <p className="text-sm text-textSub">{t('Tasa de finalización', 'Completion rate')}</p>
                 <p className="mt-1 text-3xl font-semibold tabular-nums">
                   {percentageFormat.format(playerAnalytics.playerCount
@@ -459,8 +459,8 @@ export default function AnalyticsAdmin() {
                   )}
                 </p>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <article className="card p-4">
+              <div className="admin-metrics">
+                <article>
                   <p className="text-sm text-textSub">{t('Seguidores iniciales de la cuenta', 'Initial account followers')}</p>
                   <p className="mt-1 text-3xl font-semibold tabular-nums">
                     {igAnalytics.accountFollowers.initial !== null
@@ -468,7 +468,7 @@ export default function AnalyticsAdmin() {
                       : t('No disponible', 'Unavailable')}
                   </p>
                 </article>
-                <article className="card p-4">
+                <article>
                   <p className="text-sm text-textSub">
                     {igAnalytics.isClosed
                       ? t('Seguidores al cierre de la cuenta', 'Final account followers')
@@ -480,7 +480,7 @@ export default function AnalyticsAdmin() {
                       : t('No disponible', 'Unavailable')}
                   </p>
                 </article>
-                <article className="card p-4">
+                <article>
                   <p className="text-sm text-textSub">{t('Variación neta de la cuenta', 'Net account follower change')}</p>
                   <p className="mt-1 text-3xl font-semibold tabular-nums">
                     {igAnalytics.accountFollowers.netChange !== null
@@ -488,7 +488,7 @@ export default function AnalyticsAdmin() {
                       : t('No disponible', 'Unavailable')}
                   </p>
                 </article>
-                <article className="card p-4">
+                <article>
                   <p className="text-sm text-textSub">{t('Participantes seguidores verificados', 'Verified-following participants')}</p>
                   <p className="mt-1 text-3xl font-semibold tabular-nums">{igAnalytics.participants.verifiedFollowers}</p>
                   <p className="mt-1 text-xs text-textSub">
@@ -499,7 +499,7 @@ export default function AnalyticsAdmin() {
               </div>
             </section>
           )}
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2">
             <section aria-label={t('Registros acumulados', 'Cumulative registrations')} className="card flex h-[28rem] min-h-0 flex-col gap-4 overflow-hidden p-4 sm:p-6">
               <h2 className="text-lg font-semibold">{t('Evolución de registros', 'Registration timeline')}</h2>
               <RegistrationChart points={playerAnalytics.registrations} prizeEvents={responses.prizeEvents} language={language} t={t} />
@@ -519,15 +519,13 @@ export default function AnalyticsAdmin() {
                 percentageFormat={percentageFormat} playerCount={playerAnalytics.playerCount} t={t} />
             </section>
           </div>
-          <section aria-label={t('Respuestas del cuestionario', 'Questionnaire responses')} className="card space-y-4 p-4 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-semibold">{t('Respuestas del cuestionario', 'Questionnaire responses')}</h2>
-              </div>
+          <section aria-label={t('Respuestas del cuestionario', 'Questionnaire responses')} className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <h2>{t('Respuestas del cuestionario', 'Questionnaire responses')}</h2>
               <button type="button" disabled={!canExportResults}
                 onClick={() => downloadCsv(responses.gameId, responses.players, responses.questions, t, language)}
                 title={!canExportResults ? t('Disponible en el plan Event', 'Available on the Event plan') : undefined}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40">
+                className="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-black hover:bg-[#e67e0f] disabled:opacity-40">
                 {t('Exportar CSV', 'Export CSV')}
               </button>
             </div>
@@ -538,15 +536,14 @@ export default function AnalyticsAdmin() {
               {t('Los porcentajes se calculan sobre las respuestas de cada pregunta, incluidos los formularios incompletos.',
                 'Percentages are based on answers to each question, including incomplete forms.')}
             </p>
-          </section>
-          {summary.questions.length === 0 && <p className="text-sm text-textSub">
-            {t('Esta partida no tiene preguntas de cuestionario.', 'This event has no questionnaire questions.')}
-          </p>}
-          {summary.questions.map(({ question, answerCount, options, textAnswers, unrecognizedCount }, index) => (
+            {summary.questions.length === 0 && <p className="text-sm text-textSub">
+              {t('Esta partida no tiene preguntas de cuestionario.', 'This event has no questionnaire questions.')}
+            </p>}
+            {summary.questions.map(({ question, answerCount, options, textAnswers, unrecognizedCount }, index) => (
             <section key={question.id} className="card space-y-4 p-4 sm:p-6"
               aria-label={t(`Distribución: ${question.text}`, `Distribution: ${question.text}`)}>
               <div>
-                <h2 className="break-words text-lg font-semibold">{index + 1}. {question.text}</h2>
+                <h3 className="break-words text-lg font-semibold">{index + 1}. {question.text}</h3>
                 <p className="mt-1 text-sm tabular-nums text-textSub">{t('Respuestas', 'Answers')}: {answerCount}</p>
               </div>
               {answerCount === 0 && <p className="text-sm text-textSub">
@@ -571,7 +568,8 @@ export default function AnalyticsAdmin() {
                   className="whitespace-pre-wrap break-words rounded-lg bg-surface px-3 py-2 text-sm">{answer}</li>)}
               </ul>}
             </section>
-          ))}
+            ))}
+          </section>
         </>
       )}
     </section>

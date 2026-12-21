@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import AdminShell from './AdminShell'
 
@@ -17,6 +17,22 @@ vi.mock('./ClientsAdmin', () => ({ default: () => <p>Clients</p> }))
 vi.mock('./PrizeAdministration', () => ({ default: () => <p>Prizes</p> }))
 vi.mock('../settings/IntegrationsSettings', () => ({ default: () => <p>Integrations</p> }))
 
+afterEach(cleanup)
+
+it.each([
+  ['prizes', 'Premios'], ['clients', 'Clientes'], ['analytics', 'Analíticas'],
+  ['integrations', 'Integraciones'], ['account', 'Configurar cuenta'],
+])('uses the light admin header without the editor theme switch on %s', (route, title) => {
+  render(<MemoryRouter initialEntries={[`/admin/${route}/`]}>
+    <Routes><Route path="/admin/*" element={<AdminShell />} /></Routes>
+  </MemoryRouter>)
+  const header = screen.getByRole('heading', { level: 1, name: title }).closest('header')
+  expect(header).toHaveClass('library-header')
+  expect(header?.closest('.admin-workspace')).toBeInTheDocument()
+  expect(header).toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
+  expect(screen.queryByRole('switch', { name: 'Modo oscuro' })).not.toBeInTheDocument()
+})
+
 it('adds the global analytics navigation route', () => {
   render(<MemoryRouter initialEntries={['/admin/analytics']}>
     <Routes><Route path="/admin/*" element={<AdminShell />} /></Routes>
@@ -31,6 +47,6 @@ it('does not retain the old responses route', () => {
     <Routes><Route path="/admin/*" element={<AdminShell />} /></Routes>
   </MemoryRouter>)
   expect(screen.queryByRole('link', { name: 'Analíticas' })).toBeInTheDocument()
-  expect(screen.getByRole('heading', { level: 1, name: 'Juegos' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: '¿A qué jugamos hoy?' })).toBeInTheDocument()
   expect(screen.queryByText('Response analytics mounted')).not.toBeInTheDocument()
 })

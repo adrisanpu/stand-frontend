@@ -406,6 +406,7 @@ export function createImpostorScene(options: ImpostorSceneOptions): ImpostorScen
   try {
     renderer = new WebGLRenderer({
       canvas,
+      preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]'),
       alpha: true,
       antialias: true,
       powerPreference: 'default',

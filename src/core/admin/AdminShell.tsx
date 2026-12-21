@@ -5,6 +5,7 @@ import IntegrationsSettings from '../settings/IntegrationsSettings'
 import { OperatorLanguageProvider, OperatorLanguageSelector, useOperatorLanguage } from '../shell/operatorLanguage'
 import { ThemeProvider, useAppThemeIsDark } from '../theme'
 import AdminGames from './AdminGames'
+import { AdminIcon } from './AdminIcon'
 import ClientsAdmin from './ClientsAdmin'
 import PrizeAdministration from './PrizeAdministration'
 import { useCurrentUser } from '../../auth/useCurrentUser'
@@ -30,11 +31,19 @@ function AdminContent() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [configuringGame, setConfiguringGame] = useState(false)
   const { user, loading, error, updateProfile } = useCurrentUser()
-  const integrations = location.pathname === '/admin/integrations'
-  const prizes = location.pathname === '/admin/prizes'
-  const clients = location.pathname === '/admin/clients'
-  const account = location.pathname === '/admin/account'
-  const analytics = location.pathname === '/admin/analytics'
+  const path = location.pathname.replace(/\/+$/, '').toLowerCase()
+  const integrations = path === '/admin/integrations'
+  const prizes = path === '/admin/prizes'
+  const clients = path === '/admin/clients'
+  const account = path === '/admin/account'
+  const analytics = path === '/admin/analytics'
+  const library = path === '/admin/games' && !configuringGame
+  const workspace = integrations || prizes || clients || account || analytics
+  const sections = [
+    ['games', t('Juegos', 'Games')], ['prizes', t('Premios', 'Prizes')],
+    ['clients', t('Clientes', 'Clients')], ['analytics', t('Analíticas', 'Analytics')],
+    ['integrations', t('Integraciones', 'Integrations')],
+  ] as const
   const pageTitle = account ? t('Configurar cuenta', 'Account settings')
     : integrations ? t('Integraciones', 'Integrations')
       : prizes ? t('Premios', 'Prizes')
@@ -51,7 +60,7 @@ function AdminContent() {
     `block rounded-xl px-4 py-3 font-medium ${isActive ? 'bg-primary/20 text-textMain' : 'text-textSub hover:bg-surface hover:text-textMain'}`
 
   return (
-    <div lang={language} className={`admin-shell md:grid md:grid-cols-[220px_minmax(0,1fr)] ${configuringGame ? 'flex h-dvh flex-col overflow-hidden' : ''}`}>
+    <div lang={language} className={`admin-shell md:grid md:grid-cols-[176px_minmax(0,1fr)] ${library ? 'games-hub' : workspace ? 'admin-workspace' : ''} ${configuringGame ? 'flex h-dvh flex-col overflow-hidden' : ''}`}>
       <a href="#admin-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3">
         {t('Ir al contenido', 'Skip to content')}
       </a>
@@ -59,7 +68,7 @@ function AdminContent() {
         className={`admin-sidebar border-b border-current/10 p-4 md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:border-b-0 md:border-r ${configuringGame ? 'opacity-50' : ''}`}>
         <div className="flex items-center justify-between gap-3">
           <Link to="/admin/games" aria-label={t('STAND — Administración', 'STAND — Administration')}>
-            <img src="/images/stand-logo-light.png" alt="STAND" className="h-10 w-32 object-contain" />
+            <img src="/images/stand-logo-dark.png" alt="STAND" className="h-10 w-32 object-contain" />
           </Link>
           <button type="button" className="rounded-lg border border-current/20 px-3 py-2 md:hidden"
             aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={() => setMenuOpen(!menuOpen)}>
@@ -68,14 +77,13 @@ function AdminContent() {
         </div>
         <nav id="admin-navigation" aria-label={t('Administración', 'Administration')}
           className={`${menuOpen ? 'block' : 'hidden'} mt-6 space-y-2 md:block`} onClick={() => setMenuOpen(false)}>
-          <NavLink to="/admin/games" className={({ isActive }) => `admin-nav-link ${linkClass({ isActive })}`}>{t('Juegos', 'Games')}</NavLink>
-          <NavLink to="/admin/prizes" className={({ isActive }) => `admin-nav-link ${linkClass({ isActive })}`}>{t('Premios', 'Prizes')}</NavLink>
-          <NavLink to="/admin/clients" className={({ isActive }) => `admin-nav-link ${linkClass({ isActive })}`}>{t('Clientes', 'Clients')}</NavLink>
-          <NavLink to="/admin/analytics" className={({ isActive }) => `admin-nav-link ${linkClass({ isActive })}`}>{t('Analíticas', 'Analytics')}</NavLink>
-          <NavLink to="/admin/integrations" className={({ isActive }) => `admin-nav-link ${linkClass({ isActive })}`}>{t('Integraciones', 'Integrations')}</NavLink>
+          {sections.map(([id, label]) => <NavLink key={id} to={`/admin/${id}`}
+            className={state => `admin-nav-link ${linkClass(state)}`}>
+            <AdminIcon name={id} />{label}
+          </NavLink>)}
         </nav>
         <div className={`${menuOpen ? 'block' : 'hidden'} mt-6 border-t border-current/10 pt-4 md:mt-auto md:block`}>
-          <div className="group relative flex min-w-0 items-center gap-3 rounded-xl p-2 hover:bg-surface focus-within:bg-surface">
+          <div className="admin-profile group relative flex min-w-0 items-center gap-3 rounded-xl p-2 hover:bg-surface focus-within:bg-surface">
             <ProfileAvatar size="md" profilePicUrl={user?.profilePicUrl} username={user?.name || user?.email} />
             <div className="min-w-0 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:pr-16">
               <p className="truncate text-sm font-medium">{user?.name || user?.email || t('Mi cuenta', 'My account')}</p>
@@ -102,7 +110,11 @@ function AdminContent() {
         </div>
       </aside>
       <div className={`flex min-w-0 flex-col ${configuringGame ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-dvh'}`}>
-        <header className="admin-topbar flex flex-col items-start justify-between gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:px-8">
+        {library || workspace ? <header className="library-header">
+          <div className="flex justify-end"><OperatorLanguageSelector /></div>
+          <h1>{library ? t('¿A qué jugamos hoy?', 'What shall we play today?') : pageTitle}</h1>
+          <p>{library ? t('Elige un juego para crear una partida.', 'Choose a game to create an event.') : pageDescription}</p>
+        </header> : <header className="admin-topbar flex flex-col items-start justify-between gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:px-8">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold">{pageTitle}</h1>
             <p className="mt-1 text-sm text-textSub">{pageDescription}</p>
@@ -131,10 +143,10 @@ function AdminContent() {
                   </svg>}
             </button>
           </div>
-        </header>
+        </header>}
         <main id="admin-content" tabIndex={-1} className={configuringGame
           ? 'admin-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
-          : 'admin-content mx-auto w-full max-w-7xl p-4 sm:p-8'}>
+          : library ? 'admin-content min-w-0 px-4 pb-10 sm:px-8' : 'admin-content mx-auto w-full min-w-0 max-w-7xl px-4 pb-10 pt-4 sm:px-8'}>
           <Routes>
             <Route path="account" element={loading
               ? <p role="status" className="mt-6">{t('Cargando cuenta…', 'Loading account…')}</p>
@@ -146,7 +158,7 @@ function AdminContent() {
             <Route path="clients" element={<ClientsAdmin />} />
             <Route path="analytics" element={<AnalyticsAdmin />} />
             <Route path="integrations" element={
-              <div className="mt-6"><IntegrationsSettings embedded onBack={() => navigate('/admin/games')} onClose={() => navigate('/admin/games')} /></div>
+              <IntegrationsSettings embedded onBack={() => navigate('/admin/games')} onClose={() => navigate('/admin/games')} />
             } />
             <Route path="*" element={<Navigate to="/admin/games" replace />} />
           </Routes>

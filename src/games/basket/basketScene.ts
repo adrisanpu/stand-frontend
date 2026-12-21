@@ -283,7 +283,8 @@ export class BasketSceneController {
   constructor(private readonly canvas: HTMLCanvasElement, private readonly options: BasketSceneOptions = {}) {
     this.reducedMotionOverride = options.reducedMotion
     this.paused = Boolean(options.paused)
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power',
+      preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]') })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
     this.renderer.setClearColor(0x0c0913, 1)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace

@@ -3,6 +3,8 @@ import { listEvents } from './eventList'
 import { normalizeGameType } from '../core/gameTypeMap'
 import { getGameById } from '../games'
 import type { PrizeCatalog } from '../core/prizes'
+import type { GameFormConfig } from '../core/formConfig'
+import { uploadPresignedFile } from './presignedUpload'
 
 export const SETUP_REVIEW_SECTIONS = ['appearance', 'client', 'form', 'configuration', 'questionnaire', 'conditions', 'prizes'] as const
 export type SetupReviewSection = typeof SETUP_REVIEW_SECTIONS[number]
@@ -34,6 +36,31 @@ function normalizeReview(progress: SetupReviewProgress): SetupReviewProgress {
 function normalizeGame<T extends OperatorGame>(game: T): T {
   return game.setupReview ? { ...game, setupReview: normalizeReview(game.setupReview) } : game
 }
+export type EventThumbnail = { revision: string; url?: string; unavailable?: boolean }
+
+function isThumbnail(value: unknown): value is EventThumbnail {
+  return !!value && typeof value === 'object' && 'revision' in value && typeof value.revision === 'string'
+    && /^[0-9a-f]{64}$/.test(value.revision)
+    && (!('unavailable' in value) || typeof value.unavailable === 'boolean')
+    && (!('url' in value) || (typeof value.url === 'string' && value.url.startsWith('https://')))
+}
+
+export async function publishThumbnail(gameId: string, revision: string, png: Blob): Promise<EventThumbnail> {
+  if (png.type !== 'image/png' || !png.size || png.size > 5 * 1024 * 1024) throw new Error('Invalid thumbnail')
+  const path = `/v2/events/${encodeURIComponent(gameId)}/thumbnail`
+  const upload = await api.post<{ ok: boolean; uploadId: string; url: string; fields: Record<string, string> }>(path, { revision })
+  if (upload?.ok !== true || !/^[0-9a-f]{32}$/.test(upload.uploadId) || !upload.url?.startsWith('https://')
+    || !upload.fields || !Object.values(upload.fields).every(field => typeof field === 'string')) {
+    throw new Error('Invalid thumbnail upload authorization')
+  }
+  await uploadPresignedFile(upload.url, upload.fields, new File([png], 'thumbnail.png', { type: 'image/png' }))
+  const result = await api.put<{ ok: boolean; thumbnail: unknown }>(path, { revision, uploadId: upload.uploadId })
+  if (result?.ok !== true || !isThumbnail(result.thumbnail) || !result.thumbnail.url || result.thumbnail.revision !== revision) {
+    throw new Error('Thumbnail not confirmed')
+  }
+  return result.thumbnail
+}
+
 export type OperatorGame = {
   gameId: string
   gameName: string
@@ -46,6 +73,7 @@ export type OperatorGame = {
   operationId?: string
   archivedAt?: string
   deletionStartedAt?: string
+  thumbnail?: EventThumbnail
   /** Absent on legacy events, which are exempt from initial review. */
   setupReview?: SetupReviewProgress
 }
@@ -65,6 +93,7 @@ function isOperatorGame(value: unknown): value is OperatorGame {
     && (!('deletionStartedAt' in value) || (typeof value.deletionStartedAt === 'string' && Number.isFinite(Date.parse(value.deletionStartedAt))))
     && (!('archivedAt' in value) || ('isActive' in value && value.isActive === false))
     && (!('deletionStartedAt' in value) || 'archivedAt' in value)
+    && (!('thumbnail' in value) || isThumbnail(value.thumbnail))
     && (!('setupReview' in value) || isSetupReviewProgress(value.setupReview))
 }
 
@@ -123,11 +152,26 @@ export type OperatorGameConfiguration = {
   prizeCatalog?: PrizeCatalog
   rewardConditionsRevision: string
   empareja2CatalogPairCount?: number
+  thumbnail?: EventThumbnail
+  formConfig?: GameFormConfig
+  formLogoUrl?: string | null
+  formBannerUrl?: string | null
+}
+
+export function savedGameSettings(data: OperatorGameConfiguration): Record<string, unknown> {
+  const typed = data.game.type?.[data.game.gameType]
+  if (data.game.gameType === 'CROSS' && typed && typeof typed === 'object') return { ...typed }
+  return {
+    ...data.configuration, ...(typeof typed === 'object' && typed !== null && !Array.isArray(typed) ? typed : {}),
+    ...(data.game.gameType === 'IMPOSTOR' && data.game.maxPlayers != null ? { maxPlayers: data.game.maxPlayers } : {}),
+    ...(data.game.gameType === 'EMPAREJA2' ? { catalogPairCount: data.empareja2CatalogPairCount } : {}),
+  }
 }
 
 export async function getOperatorGameConfiguration(gameId: string): Promise<OperatorGameConfiguration> {
   const data = await api.get<OperatorGameConfiguration>(`/v2/events/${encodeURIComponent(gameId)}/configuration?reviewVersion=2`)
   if (data?.ok !== true || !isOperatorGame(data.game) || data.game.gameId !== gameId
+    || (data.thumbnail !== undefined && !isThumbnail(data.thumbnail))
     || !Number.isSafeInteger(data.configRevision) || data.configRevision < 0
     || !data.game.lifecycleState || typeof data.game.isActive !== 'boolean'
     || typeof data.configuration !== 'object' || data.configuration === null || Array.isArray(data.configuration)

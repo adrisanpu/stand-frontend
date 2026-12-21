@@ -74,19 +74,18 @@ it('requires a manual inventory refresh before retrying an uncertain deletion', 
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar inventario' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Eliminar de STAND y Kivly' })).toBeEnabled())
 })
-it('shows read-only stock, a distribution bar and linked event counts', async () => {
+it('shows stock and total distributed in the summary row', async () => {
   mount()
   const gift = await row('Gift')
   expect(screen.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual([
-    'Selección', 'Modelo', 'Nombre', 'Origen', 'Stock', 'Distribución', 'Partidas',
+    'Selección', 'Modelo', 'Nombre', 'Origen', 'Stock', 'Repartidos totales',
   ])
   expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^10$/)
-  expect(gift.getByRole('img', { name: 'Disponible: 0 (0%) · Repartido: 7 (70%) · Canjeado: 3 (30%)' })).toBeInTheDocument()
-  expect(gift.getAllByRole('cell')[5]).toHaveTextContent(/^1$/)
+  expect(gift.getAllByRole('cell')[4]).toHaveTextContent(/^10$/)
+  expect(gift.queryByRole('img')).not.toBeInTheDocument()
   const coffee = await row('Coffee')
   expect(coffee.getAllByRole('cell')[3]).toHaveTextContent(/^0$/)
   expect(coffee.getAllByRole('cell')[4]).toHaveTextContent('0')
-  expect(coffee.getAllByRole('cell')[5]).toHaveTextContent('Ninguna')
   expect(screen.queryByText(/Modo anterior: cada partida conserva/)).not.toBeInTheDocument()
   await selectPrize('Gift')
   expect(gift.queryByRole('textbox')).not.toBeInTheDocument()
@@ -307,7 +306,7 @@ it('hides successful migration details and initialization instructions', async (
   expect(screen.queryByText(/inicializa todos los premios/)).not.toBeInTheDocument()
 })
 
-it('shows stock as summed exclusive reservations even without manual initialization', async () => {
+it('shows total distributed in the summary and per-event distributions in the detail', async () => {
   data.catalog[0].inventory.initialized = false
   data.catalog[0].games = [
     { gameId: 'event', name: 'Event One', active: true, limit: 10, assigned: 3, redeemed: 1, remaining: 7 },
@@ -317,7 +316,7 @@ it('shows stock as summed exclusive reservations even without manual initializat
   mount()
   const gift = await row('Gift')
   expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^30$/)
-  expect(gift.getByRole('img', { name: 'Disponible: 25 (83%) · Repartido: 3 (10%) · Canjeado: 2 (7%)' })).toBeInTheDocument()
+  expect(gift.getAllByRole('cell')[4]).toHaveTextContent(/^10$/)
   await selectPrize('Gift')
   const detail = screen.getByRole('region', { name: 'Detalle: Gift' })
   expect(within(detail).getByRole('img', { name: 'Disponible: 7 (70%) · Repartido: 2 (20%) · Canjeado: 1 (10%)' })).toBeInTheDocument()

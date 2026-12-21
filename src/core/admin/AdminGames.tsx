@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
-import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame, type OperatorGame } from '../../api/operatorGames'
-import { games as catalog, getGameById } from '../../games'
+import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame, type EventThumbnail, type OperatorGame } from '../../api/operatorGames'
+import { games as catalog } from '../../games'
+import { normalizeGameType } from '../gameTypeMap'
+import EventThumbnailJob from './EventThumbnailJob'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import GameConfigurationDialog from './GameConfigurationDialog'
 import GameShowcase from './GameShowcase'
@@ -12,10 +14,10 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
   const { language, t } = useOperatorLanguage()
   const [params, setParams] = useSearchParams()
   const archived = params.get('archived') === '1'
-  const [search, setSearch] = useState('')
-  const [sort, setSort] = useState<{ column: 'name' | 'status' | 'created' | 'players'; direction: 'ascending' | 'descending' }>({
-    column: 'created', direction: 'descending',
-  })
+  const [gameFilter, setGameFilter] = useState('')
+  const [stateFilter, setStateFilter] = useState('')
+  const [failedImages, setFailedImages] = useState<Set<string>>(new Set())
+  const [captured, setCaptured] = useState<Map<string, EventThumbnail>>(new Map())
   const [games, setGames] = useState<OperatorGame[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [version, setVersion] = useState(0)
@@ -26,9 +28,9 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
   const busy = useRef(false)
   const [actionError, setActionError] = useState('')
   const [configureId, setConfigureId] = useState<string | null>(null)
-  const [chosenId, setChosenId] = useState('')
+  const [activityVersion, setActivityVersion] = useState(0)
   const actionDialog = useRef<HTMLDivElement>(null)
-  const searchInput = useRef<HTMLInputElement>(null)
+  const createButton = useRef<HTMLButtonElement>(null)
   const configuring = params.get('create') === '1' || !!params.get('setup') || !!params.get('form') || !!configureId
 
   useEffect(() => {
@@ -47,10 +49,12 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
         else if (action === 'restore') await unarchiveOperatorGame(game.gameId)
         else await deleteOperatorGamePermanently(game.gameId, confirmationName)
         setGames(current => current.filter(item => item.gameId !== game.gameId))
+        setConfigureId(null)
       } else {
         const nextActive = !game.isActive
         const activity = await setOperatorGameActive(game.gameId, nextActive)
         setGames(current => current.map(item => item.gameId === game.gameId ? { ...item, ...activity } : item))
+        setActivityVersion(value => value + 1)
       }
       setConfirm(null)
     } catch (error) {
@@ -80,6 +84,8 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
     void listOperatorGames(archived).then(result => {
       if (cancelled) return
       setGames(result)
+      setFailedImages(new Set())
+      setCaptured(new Map())
       setLoadedArchive(archived)
       setStatus('ready')
     }).catch(() => {
@@ -90,7 +96,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
 
   const closing = games.some(game => game.lifecycleState === 'closing' || game.rewardState === 'closing')
   useEffect(() => {
-    if (!closing || busyId !== null || actionError || configureId) return
+    if (!closing || busyId !== null || actionError) return
     let cancelled = false
     const timer = window.setTimeout(() => {
       const operations = games.filter(game => game.lifecycleState === 'closing' && game.operationId)
@@ -99,7 +105,13 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
           ? { ...game, ...await getCloseOperation(game.gameId, game.operationId!) } : game))
         : listOperatorGames(archived)
       void refresh.then(result => {
-        if (!cancelled) setGames(result)
+        if (!cancelled) {
+          setGames(result)
+          if (configureId && result.some(game => game.gameId === configureId
+            && games.some(previous => previous.gameId === game.gameId && previous.lifecycleState !== game.lifecycleState))) {
+            setActivityVersion(value => value + 1)
+          }
+        }
       }).catch(error => {
         if (!cancelled) setActionError(error?.code === 'CloseFailed'
           ? t('El cierre ha fallado. Recarga las partidas para comprobar su estado.', 'Closing failed. Reload events to check their status.')
@@ -118,63 +130,42 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
   const dateLabel = (game: OperatorGame) => game.createdAt
     ? new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'es-ES', { dateStyle: 'medium' }).format(new Date(game.createdAt))
     : t('No disponible', 'Unavailable')
-  const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim()
-  const terms = normalize(search).split(/\s+/).filter(Boolean)
-  const typeOf = (game: OperatorGame) => getGameById(game.gameType)?.id ?? game.gameType.toUpperCase()
-  const counts = games.reduce<Record<string, number>>((result, game) => {
-    const type = typeOf(game)
-    result[type] = (result[type] ?? 0) + 1
-    return result
-  }, {})
   const requestedType = params.get('game')?.toUpperCase() ?? ''
-  const selectedType = catalog.some(game => game.id === requestedType)
-    ? requestedType
-    : (catalog.find(game => counts[game.id]) ?? catalog[0])?.id ?? ''
-  const selectGameType = (id: string) => {
+  const selectedType = catalog.find(game => game.id === requestedType)?.id
+  const stateLabels = {
+    archived: t('Archivada', 'Archived'), closing: t('Cerrando', 'Closing'), active: t('Activa', 'Active'),
+    paused: t('Pausada', 'Paused'), unknown: t('No disponible', 'Unavailable'),
+  }
+  const stateOf = (game: OperatorGame) => {
+    if (archived) return 'archived'
+    if (game.lifecycleState === 'closing' || (!game.lifecycleState && game.rewardState === 'closing')) return 'closing'
+    return game.isActive === true ? 'active' : game.isActive === false ? 'paused' : 'unknown'
+  }
+  const filtered = games.filter(game => (!gameFilter || normalizeGameType(game.gameType) === gameFilter)
+    && (archived || !stateFilter || stateOf(game) === stateFilter))
+    .map(game => {
+      // Completing a thumbnail must not restart the closing-operation polling timer.
+      const thumbnail = captured.get(game.gameId)
+      return thumbnail && game.thumbnail?.revision === thumbnail.revision && !game.thumbnail.url
+        ? { ...game, thumbnail } : game
+    })
+    .sort((left, right) => {
+      const a = left.createdAt ? Date.parse(left.createdAt) : -Infinity
+      const b = right.createdAt ? Date.parse(right.createdAt) : -Infinity
+      return b - a || left.gameId.localeCompare(right.gameId)
+    })
+  const openCatalog = (id?: string) => {
     const next = new URLSearchParams(params)
-    next.set('game', id)
-    setParams(next, { replace: true })
-  }
-  const typeGames = games.filter(game => typeOf(game) === selectedType)
-  const statusLabel = (game: OperatorGame) => {
-    if (archived) return t('Archivada', 'Archived')
-    if (game.lifecycleState === 'closing' || (!game.lifecycleState && game.rewardState === 'closing')) return t('Cerrando', 'Closing')
-    if (game.isActive === true) return t('Activa', 'Active')
-    if (game.isActive === false) return t('Pausada', 'Paused')
-    return t('No disponible', 'Unavailable')
-  }
-  const sortValue = (game: OperatorGame) => {
-    switch (sort.column) {
-      case 'name': return game.gameName
-      case 'status': return archived || game.isActive !== undefined || game.lifecycleState === 'closing' || game.rewardState === 'closing'
-        ? statusLabel(game) : undefined
-      case 'created': return game.createdAt ? Date.parse(game.createdAt) : undefined
-      case 'players': return game.playerCount
-    }
-  }
-  const filtered = typeGames.filter(game => terms.every(term => normalize(game.gameName).includes(term))).sort((left, right) => {
-    const a = sortValue(left)
-    const b = sortValue(right)
-    if (a === undefined) return b === undefined ? 0 : 1
-    if (b === undefined) return -1
-    const comparison = typeof a === 'number' && typeof b === 'number'
-      ? a - b : String(a).localeCompare(String(b), language, { sensitivity: 'base' })
-    return sort.direction === 'ascending' ? comparison : -comparison
-  })
-  const columns = [
-    { id: 'name', label: t('Nombre', 'Name') },
-    { id: 'status', label: t('Estado', 'Status') },
-    { id: 'created', label: t('Creada', 'Created') },
-    { id: 'players', label: t('Jugadores', 'Players') },
-  ] as const
-  const setCatalogOpen = (open: boolean) => {
-    const next = new URLSearchParams(params)
-    if (open) next.set('create', '1')
-    else next.delete('create')
+    next.set('create', '1')
+    if (id) next.set('game', id)
     setParams(next, { replace: true })
   }
   const ready = status === 'ready' && loadedArchive === archived
+  const pending = ready && !archived && !configuring && filtered.find(game =>
+    game.thumbnail && !game.thumbnail.url && !game.thumbnail.unavailable && !failedImages.has(game.gameId))
+  const failImage = (id: string) => setFailedImages(current => new Set(current).add(id))
   const confirmingGame = confirm ? games.find(game => game.gameId === confirm.gameId) : undefined
+  const configuredGame = games.find(game => game.gameId === configureId)
 
   useEffect(() => {
     if (!confirm) return
@@ -185,58 +176,46 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
     }
   }, [confirm])
 
-  const hasGameParam = params.has('game')
-  useEffect(() => {
-    if (!ready || hasGameParam || !selectedType) return
-    const next = new URLSearchParams(params)
-    next.set('game', selectedType)
-    setParams(next, { replace: true })
-  }, [ready, hasGameParam, selectedType, params, setParams])
-  useEffect(() => { setChosenId('') }, [selectedType, archived])
-  const chosenGame = filtered.find(game => game.gameId === chosenId) ?? filtered[0]
-
-  const renderActions = (game: OperatorGame | undefined) => {
-    const stack = ['STACK', 'DRIVE', 'CROSS'].includes(game?.gameType.toUpperCase() ?? '')
-    const isClosing = !!game && (game.lifecycleState === 'closing' || (!game.lifecycleState && game.rewardState === 'closing'))
-    const canEnter = !!game && (game.isActive === true || !!game.lifecycleState || (stack && (game.rewardState === 'closing' || game.rewardState === 'closed')))
-    const blocked = !game || busyId !== null || !!actionError
-    const activityLabel = isClosing ? t('Cerrando…', 'Closing…') : game?.isActive ? t('Pausar', 'Pause') : t('Reanudar', 'Resume')
+  const renderActions = (game: OperatorGame) => {
+    const stack = ['STACK', 'DRIVE', 'CROSS'].includes(normalizeGameType(game.gameType))
+    const isClosing = stateOf(game) === 'closing'
+    const canEnter = game.isActive === true || !!game.lifecycleState || (stack && (game.rewardState === 'closing' || game.rewardState === 'closed'))
+    const blocked = busyId !== null || !!actionError
+    const activityLabel = isClosing ? t('Cerrando…', 'Closing…') : game.isActive ? t('Pausar', 'Pause') : t('Reanudar', 'Resume')
     return <>
       <div className="flex flex-wrap gap-2">
         {archived ? <>
-          <button type="button" disabled={blocked || !!game?.deletionStartedAt}
+          <button type="button" disabled={blocked || !!game.deletionStartedAt}
             aria-label={t('Desarchivar', 'Restore')} title={t('Desarchivar', 'Restore')}
             className="rounded-xl border border-current/20 p-3 disabled:opacity-50"
-            onClick={() => game && void runAction(game, 'restore')}><ActionIcon name="restore" /></button>
+            onClick={() => void runAction(game, 'restore')}><ActionIcon name="restore" /></button>
           <button type="button" disabled={blocked} className="rounded-xl border border-red-400/40 p-3 disabled:opacity-50"
             aria-label={t('Borrar definitivamente', 'Delete permanently')} title={t('Borrar definitivamente', 'Delete permanently')}
-            onClick={() => { if (game) { setConfirmationName(''); setConfirm({ gameId: game.gameId, action: 'delete' }) } }}>
+            onClick={() => { setConfirmationName(''); setConfirm({ gameId: game.gameId, action: 'delete' }) }}>
             <ActionIcon name="delete" />
           </button>
         </> : <>
-          {game && canEnter ? <Link to={operatorGameHomeUrl(game.gameId)} className="rounded-xl border border-current/20 bg-primary/20 p-3"
+          {canEnter ? <Link to={operatorGameHomeUrl(game.gameId)} className="rounded-xl border border-current/20 bg-primary/20 p-3"
             title={t('Entrar', 'Open')}
             aria-label={t(`Entrar en la partida ${game.gameName}`, `Open event ${game.gameName}`)}>
             <ActionIcon name="open" />
           </Link> : <button type="button" disabled className="rounded-xl border border-current/20 p-3 opacity-50"
             aria-label={t('Entrar', 'Open')} title={t('Entrar', 'Open')}><ActionIcon name="open" /></button>}
-          <button type="button" disabled={blocked} className="rounded-xl border border-current/20 p-3 disabled:opacity-50"
-            aria-label={game ? t(`Configurar partida ${game.gameName}`, `Configure event ${game.gameName}`) : t('Configurar partida', 'Event settings')}
-            title={t('Configurar partida', 'Event settings')} onClick={() => game && setConfigureId(game.gameId)}>
-            <ActionIcon name="configure" />
-          </button>
-          <button type="button" disabled={blocked || isClosing || game?.isActive === undefined}
+          <button type="button" disabled={blocked || isClosing || game.isActive === undefined}
             aria-label={activityLabel} title={activityLabel}
             className="rounded-xl border border-current/20 p-3 disabled:opacity-50"
-            onClick={() => { if (game) { if (game.isActive) setConfirm({ gameId: game.gameId, action: 'deactivate' }); else void runAction(game, 'toggle') } }}>
-            <ActionIcon name={isClosing ? 'closing' : game?.isActive ? 'deactivate' : 'activate'} />
+            onClick={() => {
+              if (game.isActive) setConfirm({ gameId: game.gameId, action: 'deactivate' })
+              else void runAction(game, 'toggle')
+            }}>
+            <ActionIcon name={isClosing ? 'closing' : game.isActive ? 'deactivate' : 'activate'} />
           </button>
-          {game?.isActive === false && <button type="button" disabled={blocked} className="rounded-xl border border-red-400/40 p-3 disabled:opacity-50"
+          {game.isActive === false && <button type="button" disabled={blocked} className="rounded-xl border border-red-400/40 p-3 disabled:opacity-50"
             aria-label={t('Archivar', 'Archive')} title={t('Archivar', 'Archive')}
             onClick={() => setConfirm({ gameId: game.gameId, action: 'archive' })}><ActionIcon name="archive" /></button>}
         </>}
       </div>
-      {game?.deletionStartedAt && <p role="status" className="text-xs text-textSub">{t(
+      {game.deletionStartedAt && <p role="status" className="text-xs text-textSub">{t(
         'Borrado iniciado. No se puede desarchivar; reintenta el borrado para completarlo.',
         'Deletion started. Restoration is unavailable; retry deletion to finish.',
       )}</p>}
@@ -244,14 +223,57 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
         'Cerrando; puedes archivar para detenerlo ahora.',
         'Closing; archive now to stop it.',
       )}</p>}
-      {game && game.isActive === undefined && <p className="text-xs text-textSub">{t('Estado no disponible. Recarga tras actualizar el backend.', 'Status unavailable. Reload after updating the backend.')}</p>}
-      {game?.isActive === false && !archived && !canEnter && <p className="text-xs text-textSub">{t('Activa la partida para entrar.', 'Activate the event to open it.')}</p>}
-      {game && busyId === game.gameId && <p role="status" className="text-sm">{t('Guardando…', 'Saving…')}</p>}
+      {game.isActive === undefined && <p className="text-xs text-textSub">{t('Estado no disponible. Recarga tras actualizar el backend.', 'Status unavailable. Reload after updating the backend.')}</p>}
+      {game.isActive === false && !archived && !canEnter && <p className="text-xs text-textSub">{t('Activa la partida para entrar.', 'Activate the event to open it.')}</p>}
+      {busyId === game.gameId && <p role="status" className="text-sm">{t('Guardando…', 'Saving…')}</p>}
     </>
   }
   return (
-    <div className={configuring ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'mt-6 space-y-5'}>
+    <div className={configuring ? 'flex min-h-0 min-w-0 flex-1 flex-col' : ''}>
       <div hidden={configuring} className="space-y-5">
+      <GameShowcase onCreate={openCatalog} disabled={busyId !== null} />
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-2xl font-semibold tracking-tight">
+          {archived ? t('Partidas archivadas', 'Archived events') : t('Mis partidas', 'My events')}
+        </h2>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label className="flex items-center gap-2">{t('Juego', 'Game')}
+            <select className="min-h-11 rounded-xl border border-current/20 bg-white px-2" value={gameFilter}
+              onChange={event => setGameFilter(event.target.value)}>
+              <option value="">{t('Todos', 'All')}</option>
+              {catalog.map(game => <option key={game.id} value={game.id}>{game.name}</option>)}
+            </select>
+          </label>
+          {!archived && <label className="flex items-center gap-2">{t('Estado', 'Status')}
+            <select className="min-h-11 rounded-xl border border-current/20 bg-white px-2" value={stateFilter}
+              onChange={event => setStateFilter(event.target.value)}>
+              <option value="">{t('Todos', 'All')}</option>
+              <option value="active">{t('Activas', 'Active')}</option>
+              <option value="paused">{t('Pausadas', 'Paused')}</option>
+              <option value="closing">{stateLabels.closing}</option>
+            </select>
+          </label>}
+        </div>
+        <div role="group" aria-label={t('Acciones de partidas', 'Event list actions')} className="flex items-center gap-2">
+          <button type="button" disabled={busyId !== null} aria-pressed={archived}
+            aria-label={archived ? t('Volver a partidas', 'Back to events') : t('Ver partidas archivadas', 'View archived events')}
+            onClick={() => {
+              const next = new URLSearchParams(params)
+              if (archived) next.delete('archived')
+              else next.set('archived', '1')
+              setParams(next)
+            }} className="flex min-h-11 items-center gap-2 rounded-xl border border-current/20 px-3 text-sm">
+            <ActionIcon name={archived ? 'restore' : 'archive'} className="h-5 w-5" />
+            {archived ? t('Volver', 'Back') : t('Archivadas', 'Archived')}
+          </button>
+          <button ref={createButton} type="button" disabled={busyId !== null} onClick={() => openCatalog()}
+            aria-label={t('Crear partida', 'Create event')} title={t('Crear partida', 'Create event')}
+            className="rounded-full bg-primary p-2.5 text-black disabled:opacity-50">
+            <ActionIcon name="create" />
+          </button>
+        </div>
+      </div>
+      </div>
       {actionError && <div role="alert" className="card space-y-2 p-4">
         <p>{actionError}</p>
         <button type="button" disabled={busyId !== null} className="rounded-xl border border-current/20 p-3 disabled:opacity-50"
@@ -261,7 +283,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
           setVersion(version + 1)
         }}><ActionIcon name="reload" /></button>
       </div>}
-      {archived && <h2 className="text-xl font-semibold">{t('Partidas archivadas', 'Archived events')}</h2>}
+      <div hidden={configuring}>
       {(status === 'loading' || (status === 'ready' && !ready)) && <p role="status">{t('Cargando partidas…', 'Loading events…')}</p>}
       {status === 'error' && <div className="card space-y-3 p-6">
         <p role="alert">{t('No se pudieron cargar tus partidas. Comprueba tu conexión y tu sesión.', 'Could not load your events. Check your connection and session.')}</p>
@@ -270,90 +292,58 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
           <ActionIcon name="reload" />
         </button>
       </div>}
-      {ready && <GameShowcase games={catalog} counts={counts} selectedId={selectedType} onSelect={selectGameType}
-        onOpen={archived ? undefined : () => setCatalogOpen(true)} />}
-      <div className="card space-y-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1 sm:max-w-xl">
-            <label htmlFor="event-search" className="sr-only">{t('Buscar partidas', 'Search events')}</label>
-            <input ref={searchInput} id="event-search" type="search" value={search} onChange={event => setSearch(event.target.value)}
-              placeholder={t('Buscar por nombre de partida…', 'Search by event name…')}
-              className="w-full rounded-xl border border-current/20 bg-surface px-4 py-3 text-base text-textMain" />
-          </div>
-          <div role="group" aria-label={t('Acciones de partidas', 'Event list actions')} className="ml-auto flex shrink-0 items-center gap-2">
-            <button type="button" disabled={busyId !== null} aria-pressed={archived}
-              aria-label={archived ? t('Volver a partidas', 'Back to events') : t('Ver partidas archivadas', 'View archived events')}
-              title={archived ? t('Volver a partidas', 'Back to events') : t('Ver partidas archivadas', 'View archived events')}
-              onClick={() => {
-                const next = new URLSearchParams(params)
-                if (archived) next.delete('archived')
-                else next.set('archived', '1')
-                setParams(next)
-              }}
-              className="rounded-xl border border-current/20 p-3 disabled:opacity-50">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-6 w-6">
-                {archived ? <path d="m14 6-6 6 6 6M8 12h13" /> : <><path d="M4 8h16v13H4zM3 3h18v5H3zM9 12h6" /></>}
-              </svg>
-            </button>
-            <button type="button" disabled={busyId !== null} onClick={() => setCatalogOpen(true)}
-              aria-label={t('Crear partida', 'Create event')} title={t('Crear partida', 'Create event')}
-              className="shrink-0 rounded-xl border border-current/20 bg-primary/20 p-3 disabled:opacity-50">
-              <ActionIcon name="create" />
-            </button>
-          </div>
-      </div>
-      {ready && filtered.length > 0 && <div className="overflow-x-auto">
-          <table className="admin-table w-full text-left text-sm" aria-label={archived ? t('Partidas archivadas', 'Archived events') : t('Mis partidas', 'My events')}>
-            <caption className="sr-only">{archived ? t('Partidas archivadas', 'Archived events') : t('Mis partidas', 'My events')}</caption>
-            <thead><tr>
-              <th scope="col" className="p-2"><span className="sr-only">{t('Selección', 'Selection')}</span></th>
-              {columns.map(column => <th key={column.id} scope="col" className="p-2 whitespace-nowrap"
-                aria-sort={sort.column === column.id ? sort.direction : undefined}>
-                <button type="button" className="inline-flex items-center gap-2 rounded px-1 py-2"
-                  onClick={() => setSort(current => ({
-                    column: column.id,
-                    direction: current.column === column.id && current.direction === 'ascending' ? 'descending' : 'ascending',
-                  }))}>
-                  {column.label}
-                  {sort.column === column.id && <span aria-hidden="true">{sort.direction === 'ascending' ? '↑' : '↓'}</span>}
-                </button>
-              </th>)}
-              <th scope="col" className="p-2">{t('Acciones', 'Actions')}</th>
-            </tr></thead>
-            <tbody>{filtered.map(game => {
-              const selected = chosenGame?.gameId === game.gameId
-              return <tr key={game.gameId} onClick={() => { if (busyId === null) setChosenId(game.gameId) }}
-                className={`cursor-pointer border-t border-current/10 ${selected ? 'bg-primary/5' : ''}`}>
-                <td className="w-10 p-2">
-                  <input type="radio" name="event-selection" checked={selected} disabled={busyId !== null}
-                    aria-label={`${t('Seleccionar', 'Select')} ${game.gameName}`} className="h-4 w-4 accent-primary"
-                    onChange={() => setChosenId(game.gameId)} />
-                </td>
-                <th scope="row" className="break-words p-2 font-medium">{game.gameName}</th>
-                <td className="p-2 whitespace-nowrap">{statusLabel(game)}</td>
-                <td className="p-2 whitespace-nowrap">{game.createdAt ? <time dateTime={game.createdAt}>{dateLabel(game)}</time> : dateLabel(game)}</td>
-                <td className="p-2 tabular-nums">{game.playerCount ?? t('No disponible', 'Unavailable')}</td>
-                <td className="w-64 p-2 align-middle" onClick={event => event.stopPropagation()}>
-                  {selected && <div role="group" aria-label={t('Acciones de la partida seleccionada', 'Selected event actions')}
-                    className="space-y-2">{renderActions(game)}</div>}
-                </td>
-              </tr>
-            })}</tbody>
-          </table>
+      {pending && <EventThumbnailJob key={`${pending.gameId}:${pending.thumbnail?.revision}`} gameId={pending.gameId} onComplete={thumbnail => {
+        if (!thumbnail) failImage(pending.gameId)
+        else if (thumbnail.revision !== pending.thumbnail?.revision) setVersion(value => value + 1)
+        else setCaptured(current => new Map(current).set(pending.gameId, thumbnail))
+      }} />}
+      {ready && filtered.length > 0 && <div className="library-events">
+        {filtered.map(game => {
+          const state = stateOf(game)
+          const failed = game.thumbnail?.unavailable || failedImages.has(game.gameId)
+          return <article key={game.gameId} aria-label={game.gameName} className="space-y-2">
+            <button type="button" className="library-card-link"
+              aria-label={t(`Configurar partida ${game.gameName}`, `Configure event ${game.gameName}`)}
+              onClick={() => setConfigureId(game.gameId)} />
+            <div className="library-thumbnail">
+              {failed ? <div>
+                <p>{t('No se pudo cargar la miniatura.', 'Could not load the thumbnail.')}</p>
+                <p>{t('Abre la configuración para reintentarlo.', 'Open settings to retry.')}</p>
+              </div> : game.thumbnail?.url
+                ? <img src={game.thumbnail.url} loading="lazy" onError={() => failImage(game.gameId)}
+                    alt={t(`Vista móvil de ${game.gameName}`, `Mobile preview of ${game.gameName}`)} />
+                : <span>{archived || !game.thumbnail ? t('Sin miniatura', 'No thumbnail')
+                  : t('Preparando miniatura…', 'Preparing thumbnail…')}</span>}
+            </div>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="min-w-0 text-base font-semibold">{game.gameName}</h3>
+              <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${state === 'active'
+                ? 'bg-[#e2f4eb] text-[#205e50]' : state === 'closing' ? 'bg-amber-100 text-amber-900' : 'bg-stone-100'}`}>
+                {stateLabels[state]}
+              </span>
+            </div>
+            <p className="flex flex-wrap items-center gap-x-2">
+              <span>{normalizeGameType(game.gameType)}</span> ·
+              {game.createdAt ? <time dateTime={game.createdAt}>{dateLabel(game)}</time> : <span>{dateLabel(game)}</span>}
+              <span className="inline-flex items-center gap-1">
+                <ActionIcon name="clients" className="h-4 w-4" />
+                <span className="sr-only">{t('Jugadores', 'Players')}: </span>
+                <span>{game.playerCount ?? t('No disponible', 'Unavailable')}</span>
+              </span>
+            </p>
+          </article>
+        })}
       </div>}
-      </div>
       {ready && games.length === 0 && <div className="card space-y-3 p-6">
         <h2 className="text-xl font-semibold">{archived ? t('No tienes partidas archivadas', 'No archived events') : t('Todavía no tienes partidas', 'No events yet')}</h2>
         <p className="text-textSub">{archived
           ? t('Aquí aparecerán las partidas que archives. Desarchivarlas no las activa.', 'Archived events appear here. Restoring them does not activate them.')
           : t('Pulsa Crear partida para elegir un juego del catálogo.', 'Select Create event to choose a game from the catalog.')}</p>
       </div>}
-      {ready && games.length > 0 && typeGames.length === 0 && <p role="status" className="text-center text-textSub">
-        {archived ? t('Este juego no tiene partidas archivadas.', 'This game has no archived events.') : t('Este juego no tiene partidas.', 'This game has no events.')}
+      {ready && games.length > 0 && filtered.length === 0 && <p role="status">
+        {t('No hay partidas que coincidan con los filtros.', 'No events match the filters.')}
       </p>}
-      {ready && typeGames.length > 0 && filtered.length === 0 && <p role="status">
-        {t('No hay partidas que coincidan con tu búsqueda.', 'No events match your search.')}
-      </p>}
+      </div>
       {confirm && confirmingGame && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-6"
           onClick={event => { if (event.target === event.currentTarget) setConfirm(null) }}>
@@ -408,10 +398,24 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
         </div>,
         document.body,
       )}
-      </div>
-      {configuring && <GameConfigurationDialog
+      {configuring && archived && configuredGame ? <section aria-label={configuredGame.gameName} className="admin-dialog game-configuration flex-1 space-y-4 p-5">
+        <header className="flex items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">{configuredGame.gameName}</h2>
+          <button type="button" className="rounded-xl border border-current/20 px-4 py-2" onClick={() => setConfigureId(null)}>
+            {t('Atrás', 'Back')}
+          </button>
+        </header>
+        <p>{t('Esta partida está archivada. Desarchívala para acceder a su configuración.', 'This event is archived. Restore it to access its settings.')}</p>
+        <div role="group" aria-label={t(`Acciones de ${configuredGame.gameName}`, `Actions for ${configuredGame.gameName}`)}>
+          {renderActions(configuredGame)}
+        </div>
+      </section> : configuring && <GameConfigurationDialog
         embedded
-        returnFocusRef={searchInput}
+        activityVersion={activityVersion}
+        eventActions={configuredGame && <div role="group" aria-label={t(`Acciones de ${configuredGame.gameName}`, `Actions for ${configuredGame.gameName}`)}>
+          {renderActions(configuredGame)}
+        </div>}
+        returnFocusRef={createButton}
         key={params.get('create') === '1' || params.get('setup') ? 'setup' : params.get('form') || configureId!}
         gameType={params.get('create') === '1' ? selectedType : undefined}
         gameId={params.get('setup') || params.get('form') || configureId || undefined}

@@ -97,7 +97,8 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
   const { segments, reducedMotion } = options
   const count = segments.length
   if (count < 1) throw new Error('La ruleta necesita al menos un panel.')
-  const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true,
+    preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]') })
   if (!context) throw new Error('Este dispositivo no permite crear una escena WebGL 2.')
 
   const geometries: BufferGeometry[] = []

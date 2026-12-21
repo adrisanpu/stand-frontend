@@ -7,6 +7,7 @@ import { getGameById } from '../../games'
 import { prizeModelPreviewUrl, resolvePrizeModelId } from '../prizeModels'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { buildClientWorkbook, loadClientExport } from './clientExport'
+import { AdminIcon } from './AdminIcon'
 
 function dateLabel(value: string | null, language: string) {
   if (!value || !Number.isFinite(Date.parse(value))) return null
@@ -192,7 +193,9 @@ export default function ClientsAdmin() {
   }
 
   const historyPanel = selectedId && (
-    <section id={`client-history-${selectedId}`} aria-label={t('Historial del cliente', 'Client history')} className="py-2">
+    <section id={`client-history-${selectedId}`} aria-label={t('Historial del cliente', 'Client history')}
+      className="admin-detail space-y-3 rounded-xl bg-white p-3">
+      <h3 className="text-base font-semibold">{t('Historial del cliente', 'Client history')}</h3>
       {historyStatus === 'loading' && <p role="status">{t('Cargando historial…', 'Loading history…')}</p>}
       {historyStatus === 'error' && <p role="alert">{t('No se pudo cargar el historial.', 'Could not load history.')}</p>}
       {removeError && <p role="alert" className="text-sm text-red-400">{removeError}</p>}
@@ -275,17 +278,17 @@ export default function ClientsAdmin() {
   )
 
   return (
-    <section aria-label={t('Clientes', 'Clients')} className="mt-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-label={t('Clientes', 'Clients')} className="space-y-4">
+      <div className="admin-toolbar text-sm">
         <input type="search" value={search} maxLength={200} disabled={exporting}
           aria-label={t('Filtrar clientes', 'Filter clients')}
           placeholder={t('Buscar por nombre, email o teléfono', 'Search by name, email or phone')}
           onChange={event => setSearch(event.target.value)}
-          className="min-w-0 flex-1 rounded-lg border border-current/20 bg-transparent px-3 py-2 sm:max-w-md" />
+          className="min-w-0 flex-[2_1_16rem] border" />
         <select aria-label={t('Filtrar por partida', 'Filter by event')} value={gameId}
           disabled={gameStatus !== 'ready' || exporting}
           onChange={event => { setGameId(event.target.value); setPage(1) }}
-          className="rounded-lg border border-current/20 bg-transparent px-3 py-2">
+          className="min-w-0 flex-[1_1_12rem] border">
           <option value="">{t('Todas las partidas', 'All events')}</option>
           {games.map(game => <option key={game.gameId} value={game.gameId}>
             {game.gameName} ({game.gameId}){game.archivedAt ? ` — ${t('Archivada', 'Archived')}` : ''}
@@ -294,9 +297,12 @@ export default function ClientsAdmin() {
         <button type="button" onClick={() => void exportClients()}
           disabled={!canExport || exporting || removing || listStatus !== 'ready' || !total || search.trim() !== query}
           title={!canExport ? t('Disponible en el plan Event', 'Available on the Event plan') : undefined}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-40">
+          className="min-h-11 rounded-xl bg-primary px-4 py-2 font-semibold text-black hover:bg-[#e67e0f] disabled:opacity-40">
           {exporting ? t('Exportando…', 'Exporting…') : t('Exportar Excel', 'Export Excel')}
         </button>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2>{t('Listado de clientes', 'Client list')}</h2>
         <nav aria-label={t('Paginación de clientes', 'Client pagination')} className="flex items-center gap-2">
           <span aria-live="polite" className="text-sm tabular-nums text-textSub">
             {total ? (page - 1) * 25 + 1 : 0}-{Math.min(page * 25, total)} {t('de', 'of')} {total}
@@ -334,7 +340,7 @@ export default function ClientsAdmin() {
           : t('Todavía no hay clientes con email verificado.', 'There are no clients with a verified email yet.')}</p>
       )}
       {listStatus === 'ready' && clients.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-current/10">
+        <div className="card overflow-x-auto">
           <table className="admin-table w-full text-left text-sm" aria-label={t('Listado de clientes', 'Client list')}>
             <caption className="sr-only">{t('Listado de clientes', 'Client list')}</caption>
             <thead>
@@ -347,9 +353,10 @@ export default function ClientsAdmin() {
             <tbody>
               {clients.map(client => {
                 const isSelected = selectedId === client.id
+                const toggleHistory = () => setSelectedId(current => current === client.id ? null : client.id)
                 return (
                   <Fragment key={client.id}>
-                    <tr onClick={() => setSelectedId(current => current === client.id ? null : client.id)}
+                    <tr onClick={toggleHistory} aria-expanded={isSelected}
                       className={`cursor-pointer border-t border-current/10 ${isSelected ? 'bg-primary/5' : ''}`}>
                       <td className="w-10">
                         <input type="radio" name="client-selection" checked={isSelected}
@@ -357,9 +364,16 @@ export default function ClientsAdmin() {
                           aria-controls={isSelected ? `client-history-${client.id}` : undefined}
                           className="h-4 w-4 accent-primary"
                           onClick={event => event.stopPropagation()}
-                          onChange={() => setSelectedId(current => current === client.id ? null : client.id)} />
+                          onChange={toggleHistory} />
                       </td>
-                      <th scope="row" className="break-words font-medium">{clientLabel(client)}</th>
+                      <th scope="row" className="break-words font-medium">
+                        <button type="button" aria-expanded={isSelected}
+                          aria-controls={isSelected ? `client-history-${client.id}` : undefined}
+                          className="inline-flex items-center gap-2 rounded-lg text-left"
+                          onClick={event => { event.stopPropagation(); toggleHistory() }}>
+                          {clientLabel(client)}<AdminIcon name="more" className={`h-4 w-4 shrink-0 ${isSelected ? 'rotate-180' : ''}`} />
+                        </button>
+                      </th>
                       <td className="whitespace-nowrap">{client.email}</td>
                       <td className="whitespace-nowrap">{client.phone || <span className="text-textSub">—</span>}</td>
                       <td className="tabular-nums">{client.participationCount}</td>

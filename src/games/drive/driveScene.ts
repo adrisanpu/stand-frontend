@@ -715,6 +715,7 @@ export function createDriveScene(
   const height = Math.max(1, container.clientHeight || 640)
 
   const renderer = new THREE.WebGLRenderer({
+    preserveDrawingBuffer: !!container.closest?.('[data-mobile-snapshot]'),
     antialias: true,
     alpha: true,
     powerPreference: 'high-performance',

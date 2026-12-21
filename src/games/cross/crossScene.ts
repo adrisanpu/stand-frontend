@@ -58,7 +58,8 @@ export function createCrossScene(canvas: HTMLCanvasElement, background: HTMLCanv
   const avatar = combineModel(characterModels[character]())
   avatar.material.color.multiplyScalar(night ? 1.45 : 1.9)
   scene.add(avatar)
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: night, alpha: false })
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: night, alpha: false,
+    preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]') })
   renderer.setSize(cameraSpec.renderWidth, cameraSpec.renderHeight, false)
   let slowFrames = 0
   let reducedQuality = false

@@ -87,24 +87,24 @@ Normal sign-in and the authenticated root now open `/admin/games`.
 The protected administration has **Juegos / Games** and **Integraciones /
 Integrations**, with desktop navigation and a compact mobile menu.
 
-Games lists the authenticated owner's events from `GET /v2/events` in a table
-showing name, status, creation date and player count beneath the game showcase.
+Games lists the authenticated owner's events from `GET /v2/events` as cards
+showing a saved mobile game preview, name, game, status, creation date and player count.
 It follows `nextCursor` until exhausted, preserving filters across pages, then
 orders all `items` by creation date. Pages default to 50 (limit 1–100); a
 live traversal is not a snapshot.
-The search at the left above the table matches event names only, ignoring
-case and accents, without additional API calls. Archived events and creation
-buttons sit at the upper right. Name, Status, Created and Players headers
-toggle ascending/descending sorting; the default is newest creation date first.
-Missing metadata sorts last in either direction and is displayed as unavailable,
-not a fictional date or zero. Sorting preserves explicit event selection.
-Only the selected row shows actions in its last column: Open, Configure and
-Pause/Resume, plus Archive when paused or closing. Archived rows instead show
-Restore and Delete permanently, retaining deletion safeguards.
-**Crear partida / Create event** opens the existing catalog and creation flow
-in a scrollable modal above the list, retaining the current search. It supports
-Escape, focus containment and return focus; the old `/admin/games/catalog`
-URL opens this overlay rather than a separate catalog screen.
+Game and status filters default to all non-archived events, newest first.
+Missing dates sort last. Missing metadata is displayed as unavailable.
+Cards have no visible action buttons: clicking one opens its configuration,
+which provides Open and Pause/Resume, plus Archive when paused or closing.
+Archived cards open a read-only action view with Restore and Delete permanently,
+retaining deletion safeguards. All admin routes share the same light 176 px
+sidebar with icons and labels. Games, Prizes, Clients, Analytics, Integrations
+and Account settings share a light canvas and header. The event editor retains
+the saved theme preference and its theme switch.
+**Crear partida / Create event** and the game logos open the embedded creation
+flow in place of the library, retaining filters. The old `/admin/games/catalog`
+URL opens this same flow. See [operator game UI](docs/operator-game-ui.md) for
+the thumbnail lifecycle and the scoped light theme.
 **Entrar en la partida / Open event** opens
 `/home?gameId=...`, outside the administration layout. The selected ID is
 verified through the owner API before mounting the home; a failed lookup never
@@ -112,7 +112,7 @@ opens an old cached event. Returning to administration does not terminate or
 restart the event. Direct legacy `/home` links still work.
 
 Actions are displayed as icons with localized accessible labels and hover titles.
-Cards provide **Entrar**, **Configurar partida**, **Activar/Desactivar** and **Archivar**. Deactivation
+The configuration view provides **Entrar**, **Activar/Desactivar** and **Archivar**. Deactivation
 requires confirmation and preserves players/results; it is not a reset.
 All games use the common active/closing/inactive lifecycle. Deactivation
 blocks new participation and allocates pending prizes: STACK waits for started
@@ -123,7 +123,7 @@ Reactivation retains scores, consumed attempts, rewards and consumed stock.
 queued deliveries and prize claims remain available. Native prize claims use
 individual award QRs in the existing supported public participant flows.
 The accessible archive icon next to **Crear partida** switches the same
-searchable list to archived events (`?archived=1`). Archived cards offer
+filtered list to archived events (`?archived=1`). Opening an archived card offers
 **Desarchivar** (returns inactive, without resetting or activating) and
 **Borrar definitivamente**. Permanent deletion requires typing the event name,
 warns about irreversible local data loss, and is blocked server-side while

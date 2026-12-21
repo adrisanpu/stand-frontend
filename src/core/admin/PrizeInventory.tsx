@@ -6,7 +6,7 @@ import {
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { prizeModelPreviewUrl, resolvePrizeModelId } from '../prizeModels'
 import type { SharedPrize } from '../../api/sharedPrizeCatalog'
-import { AdminIconButton } from './AdminIcon'
+import { AdminIcon, AdminIconButton } from './AdminIcon'
 
 const field = 'h-9 rounded-md border border-current/20 bg-surface px-2 text-sm min-w-0'
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
@@ -61,22 +61,6 @@ function DistributionBar({ parts }: { parts: BarPart[] }) {
       </span>)}
     </div>
   </div>
-}
-
-function StockBar({ prize }: { prize: InventoryPrize }) {
-  const { t } = useOperatorLanguage()
-  if (prize.reservation) {
-    if (prize.reservation.error || prize.reservation.available === null) return <span className="text-textSub">{t(
-      prize.reservation.error === 'ReservationBelowAssigned' ? 'Revisar reservas' : 'Define los substocks',
-      prize.reservation.error === 'ReservationBelowAssigned' ? 'Review reservations' : 'Set sub-stocks',
-    )}</span>
-    return <DistributionBar parts={[
-      { key: 'available', label: t('Disponible', 'Available'), value: prize.reservation.available },
-      { key: 'assigned', label: t('Repartido', 'Assigned'), value: Math.max(prize.reservation.assigned - (prize.reservation.redeemed ?? 0), 0) },
-      ...(prize.reservation.redeemed === null ? [] : [{ key: 'redeemed' as const, label: t('Canjeado', 'Redeemed'), value: prize.reservation.redeemed }]),
-    ]} />
-  }
-  return <span className="text-textSub">{t('Reserva pendiente de cargar', 'Reservation not loaded')}</span>
 }
 
 function Movements({ prizeId }: { prizeId: string }) {
@@ -287,24 +271,16 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
     else open(id)
   }
   const movementsOpen = !!chosenId && selected === chosenId && view === 'movements'
-  return <div className="space-y-4 pt-3">
+  return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}
-    {!data && !error && <p>{t('Cargando inventario…', 'Loading inventory…')}</p>}
-    <div className="card space-y-3 p-4">
+    {!data && !error && <p role="status">{t('Cargando inventario…', 'Loading inventory…')}</p>}
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
+        <h2>{t('Catálogo e inventario', 'Catalog and inventory')}</h2>
         {catalogAdd}
-        <div aria-hidden="true" title={t(
-          'Stock = suma de las reservas exclusivas de todas las partidas. Kivly no confirma canjes externos.',
-          'Stock = sum of exclusive reservations across all events. Kivly does not confirm external redemptions.',
-        )} className="flex flex-wrap items-center gap-3 text-xs text-textSub">
-          {([['available', t('Disponible', 'Available')], ['assigned', t('Repartido', 'Assigned')], ['redeemed', t('Canjeado', 'Redeemed')]] as const)
-            .map(([key, label]) => <span key={key} className="inline-flex items-center gap-1">
-              <span className={`h-2.5 w-2.5 rounded-full ${barColors[key]}`} />{label}
-            </span>)}
-        </div>
         <div role="group" aria-label={t('Acciones del premio seleccionado', 'Selected prize actions')}
-          className="ml-auto flex flex-wrap items-center gap-2">
-          <fieldset className="flex flex-wrap items-center gap-2">
+          className="ml-auto flex flex-wrap items-center gap-2 rounded-2xl bg-[#faf8f4] p-1">
+          <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
             {chosenPrize?.source !== 'kivly' && catalogActions?.(chosenId)}
             {chosenPrize?.source === 'kivly' && <AdminIconButton icon="delete" tone="danger"
               label={t('Eliminar de STAND y Kivly', 'Delete from STAND and Kivly')}
@@ -314,10 +290,10 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
               disabled={!chosenPrize || catalogBusy} aria-pressed={movementsOpen}
               onClick={() => { if (movementsOpen) setView('stock'); else { setSelected(chosenId); setView('movements') } }} />
           </fieldset>
-          <AdminIconButton icon="reload" label={t('Actualizar inventario', 'Refresh inventory')}
-            disabled={deleting}
-            onClick={() => void refreshHistory().then(() => setDeleteUncertain(false)).catch(cause => setError(message(cause)))} />
         </div>
+        <AdminIconButton icon="reload" label={t('Actualizar inventario', 'Refresh inventory')}
+          disabled={deleting}
+          onClick={() => void refreshHistory().then(() => setDeleteUncertain(false)).catch(cause => setError(message(cause)))} />
         {deleteConfirmation && <div role="alertdialog" aria-label={t('Eliminar premio Kivly', 'Delete Kivly prize')}
           className="space-y-2 rounded-lg border border-red-500/30 p-3 text-sm">
           <p>{t('Se eliminará este premio de STAND y del catálogo de Kivly. Esta acción no se puede deshacer.',
@@ -350,13 +326,13 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
           </div>
         </div>}
       </div>
-      <div className="overflow-x-auto">
+      <div className="card overflow-x-auto">
         <table className="admin-table w-full text-left text-sm">
           <caption className="sr-only">{t('Catálogo e inventario de premios', 'Prize catalog and inventory')}</caption>
           <thead><tr>
             <th scope="col" className="p-2"><span className="sr-only">{t('Selección', 'Selection')}</span></th>
             {[t('Modelo', 'Model'), t('Nombre', 'Name'), t('Origen', 'Origin'),
-            t('Stock', 'Stock'), t('Distribución', 'Distribution'), t('Partidas', 'Events')]
+            t('Stock', 'Stock'), t('Repartidos totales', 'Total distributed')]
             .map(label => <th key={label} scope="col" className="p-2 whitespace-nowrap">{label}</th>)}</tr></thead>
           <tbody>{ids.map(id => {
             const item = entries.get(id)
@@ -380,22 +356,27 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
                 <td className="w-12 p-2">{modelId
                   ? <img src={prizeModelPreviewUrl(modelId)} alt="" className="h-9 w-9 object-contain" />
                   : <span aria-hidden="true" className="block h-9 w-9 rounded-md bg-current/5" />}</td>
-                <th scope="row" className="p-2 font-medium">{name}</th>
+                <th scope="row" className="p-2 font-medium">
+                  <button type="button" aria-expanded={expanded} aria-controls={expanded ? `prize-detail-${id}` : undefined}
+                    disabled={catalogBusy || deleting || deleteConfirmation}
+                    className="inline-flex items-center gap-2 rounded-lg text-left"
+                    onClick={event => { event.stopPropagation(); toggle(id) }}>
+                    {name}<AdminIcon name="more" className={`h-4 w-4 shrink-0 ${expanded ? 'rotate-180' : ''}`} />
+                  </button>
+                </th>
                 <td className="p-2">{item?.source === 'kivly' ? 'Kivly' : 'STAND'}</td>
-                {!item ? <td colSpan={3} className="p-2 text-textSub">{t('Saldo pendiente de cargar. Actualiza el inventario.', 'Balance not loaded. Refresh inventory.')}</td>
+                {!item ? <td colSpan={2} className="p-2 text-textSub">{t('Saldo pendiente de cargar. Actualiza el inventario.', 'Balance not loaded. Refresh inventory.')}</td>
                   : <>
                     <td className="p-2 tabular-nums" title={t('Suma de substocks reservados', 'Sum of reserved sub-stocks')}>
                       {item.reservation ? item.reservation.total ?? t('Define los substocks', 'Set sub-stocks')
                         : t('Reserva pendiente de cargar', 'Reservation not loaded')}
                     </td>
-                    <td className="p-2"><StockBar prize={item} /></td>
-                    <td className="p-2 tabular-nums">{item.games.length
-                      ? item.games.length : <span className="text-textSub">{t('Ninguna', 'None')}</span>}</td>
+                    <td className="p-2 tabular-nums">{assigned}</td>
                   </>}
               </tr>
-              {expanded && <tr className="bg-primary/5"><td colSpan={7} className="px-3 pb-3">
+              {expanded && <tr className="bg-primary/5"><td colSpan={6} className="px-3 pb-3">
                 <section id={`prize-detail-${id}`} aria-label={`${t('Detalle', 'Detail')}: ${name}`}
-                  className="rounded-lg border border-current/10 px-3 py-2">
+                  className="admin-detail rounded-xl bg-white px-3 py-2">
                   {item?.reservation?.error && <p role="alert" className="pt-2 text-sm">{t(
                     item.reservation.error === 'ReservationBelowAssigned'
                       ? 'Hay reservas menores que los premios ya repartidos. Revisa los substocks en Condiciones.'

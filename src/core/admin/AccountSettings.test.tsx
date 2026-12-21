@@ -59,15 +59,15 @@ it('uploads a photo, saves the account and updates the shared identity', async (
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
 })
 
-it('shows account information directly on the page without an outer card', () => {
+it('keeps plan activation outside the editable profile form', () => {
   mount()
   expect(screen.getByRole('region', { name: 'Información de la cuenta' })).toBeInTheDocument()
   expect(screen.getByText('Gratis')).toBeInTheDocument()
   expect(screen.getByText('Cuenta creada')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Activar 24h' })).toBeInTheDocument()
-  const form = screen.getByRole('button', { name: 'Guardar cambios' }).closest('form')!
-  expect(form.className).not.toContain('bg-surface')
-  expect(form.className).not.toContain('border')
+  const form = screen.getByRole('form', { name: 'Perfil' })
+  expect(form).toContainElement(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(form).not.toContainElement(screen.getByRole('button', { name: 'Activar 24h' }))
 })
 
 it('reports checkout failures and allows retry without submitting profile edits', async () => {

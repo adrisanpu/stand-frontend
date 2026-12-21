@@ -267,6 +267,9 @@ export default function IntegrationsSettings({ onBack, onClose, embedded = false
               : connection && <span role="status" className={`text-xs ${connection.connected ? 'text-green-300' : 'text-textSub'}`}>
                 <span aria-hidden="true">{connection.connected ? '● ' : '○ '}</span>{connection.connected ? t('Conectado', 'Connected') : t('Desconectado', 'Not connected')}
               </span>}
+            {embedded && <span className="w-full text-sm text-textSub">
+              {t('Gestiona la conexión y la web de tu club para STACK.', 'Manage your club connection and website for STACK.')}
+            </span>}
           </span>
         </summary>
         <div className="space-y-3 border-t border-white/10 p-3">
@@ -314,6 +317,13 @@ export default function IntegrationsSettings({ onBack, onClose, embedded = false
     </div>
   )
 
+  const instagramError = igError && <div role="alert" className="mt-2 text-sm text-red-300">
+    <p>{igError}</p>
+    <button type="button" disabled={igBusy || igLoading} className="underline" onClick={() => void refreshInstagram()}>
+      {t('Comprobar conexión de Instagram', 'Check Instagram connection')}
+    </button>
+  </div>
+
   const instagramPanel = (
     <div className={embedded ? 'card w-full p-4 flex flex-col' : 'flex flex-col'}>
       <details
@@ -340,6 +350,9 @@ export default function IntegrationsSettings({ onBack, onClose, embedded = false
                     : t('Desconectado', 'Not connected')}
               </span>
             )}
+            {embedded && <span className="w-full text-sm text-textSub">
+              {t('Verifica seguidores para los premios y consulta su evolución.', 'Verify followers for prizes and track follower growth.')}
+            </span>}
           </span>
         </summary>
         {igOpen && <div className="space-y-3 border-t border-white/10 p-3">
@@ -437,22 +450,17 @@ export default function IntegrationsSettings({ onBack, onClose, embedded = false
           )}
           {igBusy && <p role="status" className="text-sm">{t('Procesando Instagram...', 'Processing Instagram...')}</p>}
           {igMessage && <p role="status" className="text-sm">{igMessage}</p>}
-          {igError && (
-            <div role="alert" className="text-sm text-red-300">
-              <p>{igError}</p>
-              <button type="button" disabled={igBusy} className="underline" onClick={() => void refreshInstagram()}>
-                {t('Comprobar conexión de Instagram', 'Check Instagram connection')}
-              </button>
-            </div>
-          )}
+          {!embedded && instagramError}
         </div>}
       </details>
+      {embedded && instagramError}
     </div>
   )
 
   if (embedded) {
     return (
-      <div role="region" aria-label={t('Conexiones disponibles', 'Available connections')} className="grid gap-4 md:grid-cols-2 items-start max-w-4xl">
+      <div role="region" aria-label={t('Conexiones disponibles', 'Available connections')}
+        className="admin-connections mx-auto grid max-w-5xl items-start gap-5 lg:grid-cols-2">
         {kivlyPanel}
         {instagramPanel}
       </div>
