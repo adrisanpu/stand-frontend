@@ -71,9 +71,9 @@ For detailed spacing/grid rules, follow `docs/operator-game-ui.md`.
 ### 3.4.1 Home is a canvas, not a game screen
 
 - `HomeCanvas` renders saved landscape/portrait compositions for every game.
-- Do not register game engines, fixed columns, or injected sidebars on the stand.
+- Keep game demos in the editable `demo` widget. Use local scenes only, never participant controllers or writes.
 - Keep QR, logo, players, ranking, raffle, and text inside editable, non-overlapping boxes.
-- New games start with empty compositions; absent legacy configuration receives a shared initial composition.
+- The server seeds both orientations with a logo, localized scan prompt, QR and demo. Preserve intentionally empty saved compositions.
 - Canvas persistence and revision are independent of questionnaire/form revisions.
 
 ## 3.5 Keep integration lean

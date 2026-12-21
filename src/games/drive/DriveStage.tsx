@@ -346,7 +346,9 @@ export default function DriveStage({
   }
 
   const wheelRotationDeg = Math.round(hud.wheelAngle * 56)
-  const backdropUrl = effectiveConfig.backdropUrl || '/games/drive/drive-backdrop.webp'
+  const backdrop = effectiveConfig.backdropUrl
+    ? `url("${effectiveConfig.backdropUrl}")`
+    : 'var(--game-backdrop, url("/games/drive/drive-backdrop.webp"))'
 
   return (
     <div
@@ -357,7 +359,7 @@ export default function DriveStage({
       data-phase={phase}
       data-webgl={webglStatus}
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(16, 10, 38, 0.25) 0%, rgba(16, 10, 38, 0.65) 100%), url("${backdropUrl}")`,
+        backgroundImage: `linear-gradient(180deg, rgba(16, 10, 38, 0.25) 0%, rgba(16, 10, 38, 0.65) 100%), ${backdrop}`,
       }}
     >
       <div ref={canvasHostRef} className="drive-stage__canvas-host" aria-hidden="true" />

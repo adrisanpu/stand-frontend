@@ -1117,6 +1117,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       {useOverlayHost && overlayModule && currentGameMeta ? (
         <OverlayGameHost
           module={overlayModule}
+          gameStyle={currentGameMeta.gameStyle}
           viewportRef={viewportRef}
           language={language}
           quizActive={quizActive}

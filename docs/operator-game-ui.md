@@ -68,6 +68,19 @@ o «Sin miniatura», sin cargar la configuración editable. Desplegar primero el
 
 ## Configurar juego
 
+### Game styles
+
+The **Game** tab shows thumbnail cards for the scene and the main elements as
+a group. CROSS keeps its six characters and two scenes. STACK lets operators
+mix its three backgrounds and three pieces independently. For older STACK
+events the initial background matches the saved piece. Changing either card
+updates the preview, and saving applies the selection to new attempts.
+
+The other seven games show their only available scene and element set as
+selected cards. Their `gameStyle` IDs are stored automatically, without an
+extra save or a change to the game rules. EMPAREJA2's pair catalog remains
+separate from the card style.
+
 ### Initial setup after creating an event
 
 Both the + action and the game logos open configuration in the Games page,
@@ -77,9 +90,13 @@ filters are preserved when returning. Configuration opened from an unfinished
 event's Home continues to use the modal presentation.
 All configuration sections and the creation view follow the operator's light or
 dark mode; participant and Home previews retain the event's own appearance.
+The embedded editor groups the event name, language, theme and event actions
+in one header. The sticky tab bar keeps the active section's actions and
+unsaved indicator together. Changes in other sections stay in their drafts.
 For a new event it first shows the game explanation, name and Create action.
 After creation, the same view opens Home and requires confirmation of
-all seven panels: **Home, Client, Registration, Game, Questionnaire, Prizes, Raffle**.
+six panels: **Home, Registration, Game, Questionnaire, Prizes, Raffle**.
+Registration covers both the `client` and `form` review keys.
 Valid unchanged panels are confirmed automatically when opened; a changed panel
 must be saved before it can be confirmed. Editing a
 confirmed panel clears its confirmation until it is ready again. Progress and
@@ -90,7 +107,7 @@ event's Home also resumes this review. A plan-locked raffle panel can be reviewe
 without upgrading or launching a raffle.
 
 During initial setup, the header shows progress and a **Play** button
-which remains disabled until all seven panels are confirmed and saved. The
+which remains disabled until all six panels are confirmed and saved. The
 navigation unlocks panels in order. A successful save confirms the current
 panel when it is ready; unchanged valid panels are confirmed automatically without
 changing the selected tab. Editing a
@@ -121,25 +138,28 @@ considered confirmed if Registration was confirmed; completed reviews remain com
 
 ### Event registration and survey
 
-**Juegos > Configurar partida > Client / Registro / Cuestionario** provides
-separate settings and their corresponding live previews. Language, logo and the
-shared event palette belong to Client; registration fields belong to Registration;
+**Juegos > Configurar partida > Registro / Cuestionario** provides
+separate settings and their corresponding live previews. Default language, logo,
+shared overlay mode (where supported) and registration fields belong to Registration;
 questions and timing belong to the Questionnaire tab. **Home**, the first tab,
-contains the Home canvas editor, without a separate preview. Saving the palette
-stores it in the event form configuration and applies it to Home, registration,
-questionnaire and gameplay at `/play`; resetting colors restores the game defaults.
+contains the Home canvas editor, without a separate preview.
 Existing saved logo/banner/theme overrides remain in use for events not yet configured.
 **Game** contains mechanics and an isolated playable preview. It uses loaded,
 unsaved mechanic drafts and local simulated opponents where appropriate, without
 registration, participant sessions, real scores, prize allocation or multiplayer
 can read the saved questionnaire but never submits responses. EMPAREJA2 uses
 labeled sample characters. Switching away from Game stops its simulation.
-Every Game panel uses two columns on desktop: settings, inputs and saving on
-the left, the playable preview on the right. On mobile these stack in that order.
+Registration, Game, Questionnaire and Prizes use two columns on desktop:
+settings on the left, preview on the right. On mobile these stack in that order.
+The same phone frame stays in place across those four tabs while its interactive
+screen fades to the selected preview. It keeps participant colors and game styles,
+scrolls within the device, and respects reduced-motion preferences. Preview
+controls, including the registration link and prize email option, sit below it.
 
 Home uses the same `HomeCanvas` renderer as the live display, with
 sample counters, raffle and (when supported) ranking. Draft canvas content and media
-update locally. When no background media or color is configured, Home displays
+update locally. With a demo widget, the canvas uses event colors behind the
+layout instead of running a second scene. Without a demo, media or color, Home displays
 the game's default scene: the locked, non-interactive stages for T1MER, RULETA,
 BASKET and DRIVE, a local STACK scene, or an original static illustration for
 the other games. No participant session, backend action or prize is created by
@@ -150,7 +170,7 @@ changing saved canvas data. Scenes use default visual settings rather than the
 event's unsaved gameplay configuration. The editor itself shows the design;
 there is no duplicate Home or mobile preview in Home.
 The QR is generated locally. Preview CSS variables are scoped to its
-canvas and never change the operator theme. Client, Registration and Questionnaire
+canvas and never change the operator theme. Registration and Questionnaire
 keep their own previews and drafts across tab changes. Saving one section persists
 only that section, while retaining unsaved changes in the others. Restoring reads
 the latest server version and reports conflicts with other locally edited sections.
@@ -164,8 +184,7 @@ disabled either. Sex is an optional male/female selector stored as `sex`
 Historical job titles remain available in administrative responses and exports.
 Its preview renders the actual Play
 `JoinForm`, with a local email-to-details transition and no verification messages,
-participant creation, uploads or session writes. The event palette is edited in
-Client and shared with the other previews.
+participant creation, uploads or session writes.
 Questionnaire uses a compact editor for single choice, multiple choice and an
 only accepts single choice because its pair game uses these answers. All
 questions are required; technical limits are 50 questions and 50 choices each.
@@ -174,19 +193,19 @@ added questions automatically.
 The phone preview shows the participant flow: one question at a time with back
 navigation. Single choices advance immediately; multiple choices and
 ratings require confirmation. Completing the last question submits automatically.
-Client offers a shared registration/questionnaire logo: upload an image up
+Registration offers a shared registration/questionnaire logo: upload an image up
 to 5 MB, replace it or remove it without displaying the account library.
-Uploading updates both previews immediately; save Client to persist the
+Uploading updates both previews immediately; save Registration to persist the
 event's `logoKey`. Uploading stores an account image but never changes the account's
 selected logo. This customization retains the Event plan restriction. Changing
-the shared logo invalidates Client during initial setup.
+the shared logo invalidates Registration during initial setup.
 Language selectors use labeled ES/EN dropdowns. Registration fields use cards
 with their type and separate switches for inclusion and required status. Name and
 email remain mandatory; the profile photo is always optional.
 Neither the preview nor the public registration form displays a step counter or
 progress bar; the email/details/verification flow itself is unchanged.
-Registration and Questionnaire show their QR and participant link above the
-right-hand preview; the preview scrolls within its viewport-sized panel.
+Registration and Questionnaire show their QR and participant link below the
+phone preview; the preview scrolls within the phone screen.
 On the EMPAREJA2 Play screen, the assigned character name and participant name
 and avatar sit above and outside the character image panel, without overlays.
 Canvas background uploads do not change the account logo. Empty overrides retain the
@@ -339,12 +358,20 @@ landscape (16:9) and portrait (9:16) compositions. The display selects the
 composition matching its screen orientation, respecting explicit orientation
 overrides. It fits the complete design without stretching or cropping.
 
-New events start with both canvases empty. Existing events without canvas data
-receive an editable initial composition. Saving an intentionally empty canvas
-does not restore the initial widgets.
+New events and events without canvas data start with an editable logo, scan
+prompt and QR on the left (top in portrait), and a demo on the other half.
+The prompt follows the display language until edited. An intentionally empty
+saved canvas stays empty.
 
-Add QR, event logo/name, player count, supported leaderboard, enabled raffle,
-or plain text. Each built-in widget can appear once; text can repeat, up to 40
+**Demo** is a movable, resizable, silent loop. T1MER, BASKET, STACK, RULETA,
+CROSS and DRIVE replay local scenes. Collective games animate their artwork
+without showing real player information. Example results rotate available
+event prizes, or show just the result when stock cannot be confirmed. No awards,
+scores, claims or player sessions are created. Reduced motion, graphics failure
+and PNG export use still artwork. The editor pauses playback outside Home.
+
+Add QR, event logo/name, demo, player count, supported leaderboard, enabled raffle,
+prizes or plain text. Each built-in widget can appear once; text can repeat, up to 40
 elements per composition. Drag elements to move them, or use the selected
 element's corner handle to resize. Focus either control and use arrow keys for
 keyboard editing. Position and size fields are grid units. Invalid moves,

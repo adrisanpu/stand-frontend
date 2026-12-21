@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom'
 import { getJoinUrl } from '../lib/joinUrl'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import QRCode from '../widgets/QRCode'
-import { HOME_GRID, HOME_UNIT, type HomeComposition, type HomeItem, type HomeOrientation, type HomeStyle } from './canvasModel'
+import { HOME_GRID, HOME_UNIT, homeText, type HomeComposition, type HomeItem, type HomeOrientation, type HomeStyle } from './canvasModel'
 import HomeDefaultBackground from './HomeDefaultBackground'
+import HomeDemo, { type HomeDemoData } from './HomeDemo'
 import './homeCanvas.css'
 
 export type HomeCanvasProps = {
@@ -13,6 +14,8 @@ export type HomeCanvasProps = {
   gameId: string
   gameName: string
   gameType?: string
+  homeDemo?: HomeDemoData
+  demoActive?: boolean
   logoSrc?: string | null
   backgroundUrl?: string | null
   /** Default game stage backdrop shown when no custom background image/video or solid color is configured. */
@@ -112,7 +115,7 @@ function VideoBackground({ src, preview, controls }: { src: string; preview: boo
 
 export default function HomeCanvas({
   composition, orientation, gameId, gameName, gameType, logoSrc, backgroundUrl, defaultBackgroundUrl, players, ranking, raffle, prizes,
-  preview = false, fit = false, stretch = false, overlay, viewportTransform,
+  preview = false, fit = false, stretch = false, overlay, viewportTransform, homeDemo, demoActive = true,
 }: HomeCanvasProps) {
   const { t } = useOperatorLanguage()
   const container = useRef<HTMLDivElement>(null)
@@ -122,6 +125,7 @@ export default function HomeCanvas({
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [controls, setControls] = useState<HTMLDivElement | null>(null)
   const showControls = composition.background?.type === 'video' && !preview && !overlay
+  const hasDemo = composition.items.some(item => item.type === 'demo')
   // In fit mode the grid stretches to the real viewport, so each axis gets its own unit.
   const unitX = stretch ? size.width / cols : HOME_UNIT
   const unitY = stretch ? size.height / rows : HOME_UNIT
@@ -161,10 +165,11 @@ export default function HomeCanvas({
       case 'ranking': return ranking
       case 'raffle': return raffle
       case 'prizes': return prizes
+      case 'demo': return gameType && <HomeDemo key={gameId} gameType={gameType} data={homeDemo} active={demoActive} />
       case 'text':
         return <div className="home-canvas-text"
           style={{ fontSize: 'calc(48px * var(--home-text-scale))', color: 'var(--color-text-main)', textAlign: item.align ?? 'center' }}>
-          <div className="w-full whitespace-pre-wrap break-words">{item.text}</div>
+          <div className="w-full whitespace-pre-wrap break-words">{homeText(item, t)}</div>
         </div>
     }
   }
@@ -181,6 +186,8 @@ export default function HomeCanvas({
       {composition.background && backgroundUrl ? (composition.background.type === 'video'
         ? <VideoBackground key={composition.background.key} src={backgroundUrl} preview={preview || !!overlay} controls={controls} />
         : <img crossOrigin="anonymous" src={backgroundUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setImageError(true)} />)
+        : !composition.background && !composition.backgroundColor && hasDemo
+        ? <div className="home-demo-wash" aria-hidden="true" />
         : !composition.background && !composition.backgroundColor && gameType
         ? <HomeDefaultBackground key={gameType} gameType={gameType} fallbackUrl={defaultBackgroundUrl} />
         : !composition.background && !composition.backgroundColor && defaultBackgroundUrl

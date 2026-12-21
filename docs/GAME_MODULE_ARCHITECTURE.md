@@ -48,7 +48,7 @@ Si aún no sigue la cuenta, comprueba de nuevo con «Ya sigo» en Instagram.
 Al regresar se actualiza la lista sin volver a verificar desde el navegador.
 Tras la verificación, el QR de Stand también aparece en la web aunque falle
 el DM. El canje físico sigue siendo único. Kivly conserva su flujo web.
-En **Configuración de partida > Client** se puede subir un logo específico para estas
+En **Configuración de partida > Registro** se puede subir un logo específico para estas
 capas; si no existe se muestra el logo del juego, no el logo general de la cuenta.
 Los PNG, JPG y WebP deben tener al menos 960 px en su lado más largo; también se
 admiten SVG escalables. El límite es de 5 MB.
@@ -115,7 +115,7 @@ export interface GameStageProps<TConfig = Record<string, unknown>, TResult = unk
 ### Apariencia de la capa común (paleta fija + modo claro/oscuro)
 
 - Todos los juegos aplican la paleta fija por defecto de Stand CRM (`DEFAULT_STAND_PALETTE`), ignorando colores personalizados históricos guardados en eventos antiguos (sin borrar datos históricos del backend).
-- En **Configuración de partida > Client**, los juegos desacoplados (`hasOverlayGameModule(gameType)`) exponen un selector de **Modo de la capa común** (`Oscuro` por defecto / `Claro`) que cambia la apariencia de `OverlayGameHost` (`data-overlay-theme="dark" | "light"`), manteniendo el logo del cliente y el idioma por defecto del evento. El aspecto del panel de administración permanece independiente.
+- En **Configuración de partida > Registro**, los juegos desacoplados (`hasOverlayGameModule(gameType)`) exponen un selector de **Modo de la capa común** (`Oscuro` por defecto / `Claro`) que cambia la apariencia de `OverlayGameHost` (`data-overlay-theme="dark" | "light"`), manteniendo el logo del cliente y el idioma por defecto del evento. El aspecto del panel de administración permanece independiente.
 
 ---
 

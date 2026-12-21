@@ -3,6 +3,16 @@ import { PublicApiError, publicApi } from './publicApi'
 import { DEFAULT_STACK_CONFIG } from '../games/stack/stackLogic'
 import { DEFAULT_RULETA_CONFIG } from '../games/ruleta/ruletaLogic'
 
+describe('public game styles', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('rejects another game’s style before mounting the stage', async () => {
+    const game = { ok: true, gameType: 'BASKET', gameStyle: { scenario: 'casino', assets: 'wheel' } }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(game))))
+    await expect(publicApi.getGame('ABC123')).rejects.toThrow('Invalid game style: BASKET')
+  })
+})
+
 describe('returning email registration contract', () => {
   afterEach(() => { vi.unstubAllGlobals() })
   it('uses the existing email endpoint without sending profile defaults', async () => {

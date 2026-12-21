@@ -36,6 +36,91 @@
   50% { transform: translateY(-1.5%); }
 }
 .home-canvas-snapshot .home-default-background__scene { display: none; }
+.home-demo-wash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 5% 0%, rgba(var(--color-primary-rgb), .19), transparent 56%),
+    radial-gradient(ellipse at 90% 95%, rgba(var(--color-accent-rgb), .15), transparent 65%);
+}
+.home-widget-demo { overflow: hidden; }
+.home-demo {
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 4% / 4%;
+  pointer-events: none;
+  background: #161526;
+  color: #fff;
+}
+.home-demo-backdrop, .home-demo-scene, .home-demo-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-demo-art {
+  position: absolute;
+  inset: 15%;
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+  filter: drop-shadow(0 2cqh 4cqh #0005);
+}
+.home-demo[data-moving="true"] .home-demo-art { animation: home-demo-float 6s ease-in-out infinite alternate; }
+@keyframes home-demo-float {
+  from { transform: translateY(2%) rotate(-3deg) scale(.92); }
+  to { transform: translateY(-3%) rotate(3deg) scale(1.06); }
+}
+.home-demo:has(.home-demo-scene canvas) .home-demo-art { visibility: hidden; }
+.home-demo-scene[data-game="RULETA"] canvas { width: 88cqmin; height: 88cqmin; margin: auto; }
+.home-demo-scene[data-game="CROSS"] canvas:first-child { filter: blur(16px); transform: scale(1.1); }
+.home-demo-scene[data-game="CROSS"] canvas:last-child { width: min(100%, 56.25cqh); margin: auto; object-fit: contain; }
+.home-demo-label {
+  position: absolute;
+  top: 4cqh;
+  left: 4cqw;
+  padding: .5em 1em;
+  border-radius: 2em;
+  font-size: 3.2cqmin;
+  font-weight: 650;
+  letter-spacing: .035em;
+  background: #0a0b13d9;
+  border: 1px solid #ffffff45;
+}
+.home-demo-result {
+  position: absolute;
+  inset: auto 5% 6%;
+  padding: 4cqmin;
+  text-align: center;
+  border-radius: 3cqmin;
+  border-top: .65cqmin solid var(--color-accent);
+  background: #090918ed;
+  box-shadow: 0 2cqh 4cqh #0004;
+  animation: home-demo-reveal .35s ease-out both;
+}
+.home-demo-result > :first-child { font-size: 3.5cqmin; }
+.home-demo-result > :last-child {
+  font: 700 6cqmin/1.15 "Space Grotesk", sans-serif;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@keyframes home-demo-reveal {
+  from { opacity: 0; transform: translateY(10%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.home-canvas-snapshot .home-demo-scene, .home-canvas-snapshot .home-demo-result { display: none; }
+.home-canvas-snapshot .home-demo .home-demo-art { visibility: visible; animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .home-demo[data-moving="true"] .home-demo-art, .home-demo-result { animation: none; }
+}
 .home-canvas-editing::after {
   content: '';
   position: absolute;

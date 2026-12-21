@@ -224,6 +224,9 @@ it('keeps the library and account light and restores the saved theme in the even
   await openEvent()
   expect(document.querySelector('.admin-workspace')).not.toBeInTheDocument()
   const themeToggle = screen.getByRole('switch', { name: 'Modo oscuro' })
+  expect(screen.getAllByRole('heading', { level: 1 })).toEqual([
+    within(themeToggle.closest('header')!).getByRole('heading', { name: 'NEW_EVENT' }),
+  ])
   expect(themeToggle.closest('header')).toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
   expect(themeToggle).toHaveAttribute('aria-checked', 'true')
   expect(document.documentElement.style.getPropertyValue('--color-background')).toBe('#0B0A12')

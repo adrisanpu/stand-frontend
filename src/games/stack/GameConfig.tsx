@@ -6,7 +6,9 @@ import { saveErrorMessage, useGameConfigSaveRegistration } from '../../core/sett
 import { useOperatorLanguage } from '../../core/shell/operatorLanguage'
 import SaveButton from '../../core/ui/SaveButton'
 import { localizeOperatorMessage } from '../operatorText'
-import { DEFAULT_STACK_CONFIG, isStackConfig, STACK_SKINS, type StackConfig, type StackSkin } from './stackLogic'
+import { DEFAULT_STACK_CONFIG, isStackConfig, STACK_SCENARIOS, STACK_SKINS, type StackConfig, type StackSkin } from './stackLogic'
+import { STACK_BACKDROPS } from './stackVisuals'
+import { StyleChoices, StyleImage } from '../StyleChoices'
 import BlockPreview from './BlockPreview'
 import { useMechanicsDraft } from '../useMechanicsDraft'
 
@@ -23,12 +25,14 @@ const SKIN_LABELS: Record<StackSkin, string> = {
   baklava: 'Baklava de pistacho',
 }
 
-export default function StackGameConfig({ gameId, settings, settingsLoaded, configRevision, access, onChange, onDraftChange, registerSave }: GameConfigProps) {
+export default function StackGameConfig({ gameId, settings, settingsLoaded, configRevision, access, onChange, onDraftChange, registerSave, readOnly }: GameConfigProps) {
   const { loaded: loadRevision, save: saveConfiguration } = useEventConfiguration(gameId, configRevision, registerSave ? access : undefined)
   const { t } = useOperatorLanguage()
   const [config, setConfig] = useState<StackConfig>(settingsLoaded ? settings ?? {} : DEFAULT_STACK_CONFIG)
   const [status, setStatus] = useState<'loading' | 'ready' | 'saving' | 'saved' | 'error'>(settingsLoaded ? 'ready' : 'loading')
   const [message, setMessage] = useState('')
+  const skin = config.skin ?? 'blocks'
+  const scenario = config.scenario ?? skin
   useMechanicsDraft(status === 'loading' || status === 'error' ? null : config, onDraftChange)
 
   useEffect(() => {
@@ -70,7 +74,7 @@ export default function StackGameConfig({ gameId, settings, settingsLoaded, conf
       speedIncrement: config.speedIncrement,
       maxSpeed: config.maxSpeed,
       perfectTolerance: config.perfectTolerance,
-      skin: config.skin ?? 'blocks',
+      skin, scenario,
     }
     await saveConfiguration({ settings: { stack: settings } })
     onChange(settings)
@@ -98,23 +102,20 @@ export default function StackGameConfig({ gameId, settings, settingsLoaded, conf
   return (
     <div className="space-y-4">
       {status === 'loading' && <p role="status">{t('Cargando configuración...', 'Loading configuration...')}</p>}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-      <label className="min-w-0 flex flex-col gap-1">
-        <span className="text-sm">{t('Aspecto de las piezas', 'Piece appearance')}</span>
-        <select
-          value={config.skin ?? 'blocks'}
-          disabled={status === 'loading' || status === 'error' || status === 'saving'}
-          onChange={(event) => {
-            setConfig({ ...config, skin: event.target.value as StackSkin })
-            setMessage('')
-          }}
-          className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-3"
-        >
-          {STACK_SKINS.map((skin) => <option key={skin} value={skin}>{t(SKIN_LABELS[skin], skin === 'blocks' ? 'Color blocks' : skin === 'pizza' ? 'Pizza' : 'Pistachio baklava')}</option>)}
-        </select>
-      </label>
-      <BlockPreview skin={config.skin ?? 'blocks'} />
-      </div>
+      <fieldset className="min-w-0 space-y-4" disabled={readOnly || status === 'loading' || status === 'error' || status === 'saving'}>
+        <StyleChoices legend={t('Escenario', 'Scene')} value={scenario}
+          onChange={id => { setConfig({ ...config, scenario: id }); setMessage('') }}
+          options={STACK_SCENARIOS.map(id => ({
+            id, label: id === 'blocks' ? t('Bloques', 'Blocks') : id === 'pizza' ? 'Pizza' : 'Baklava',
+            preview: <StyleImage src={STACK_BACKDROPS[id]} cover />,
+          }))} />
+        <StyleChoices legend={t('Aspecto de las piezas', 'Piece appearance')} value={skin}
+          onChange={id => { setConfig({ ...config, skin: id, scenario }); setMessage('') }}
+          options={STACK_SKINS.map(id => ({
+            id, label: t(SKIN_LABELS[id], id === 'blocks' ? 'Color blocks' : id === 'pizza' ? 'Pizza' : 'Pistachio baklava'),
+            preview: <BlockPreview skin={id} />,
+          }))} />
+      </fieldset>
       <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/10 p-3">
         {FIELDS.map(({ key, label, min, step }) => (
           <label key={key} className="min-w-0 flex flex-col gap-1">

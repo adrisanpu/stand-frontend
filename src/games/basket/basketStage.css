@@ -9,7 +9,7 @@
   justify-content: space-between;
   overflow: hidden;
   background-color: #121018;
-  background-image: url('/games/basket/basket-backdrop.webp');
+  background-image: var(--game-backdrop, url('/games/basket/basket-backdrop.webp'));
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;

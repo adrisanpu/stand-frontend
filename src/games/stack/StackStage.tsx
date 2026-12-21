@@ -44,7 +44,8 @@ export default function StackStage({
     [config?.stackConfig]
   )
   const skin = stackConfig.skin ?? 'blocks'
-  const backdropUrl = config?.backdropUrl ?? STACK_BACKDROPS[skin]
+  const scenario = stackConfig.scenario ?? skin
+  const backdropUrl = config?.backdropUrl ?? STACK_BACKDROPS[scenario]
   const labels = config?.labels
   const resetNonce = config?.resetNonce ?? 0
   const canStart = config?.canStart ?? true
@@ -245,7 +246,7 @@ export default function StackStage({
 
   const stageClassName = [
     'stack-stage',
-    `stack-stage--${skin}`,
+    `stack-stage--${scenario}`,
     reducedMotion ? 'stack-stage--reduced' : '',
     prizeOutcome === 'won' ? 'stack-stage--won' : '',
     prizeOutcome === 'pending' && phase === 'finished' ? 'stack-stage--pending' : '',
@@ -258,6 +259,7 @@ export default function StackStage({
       className={stageClassName}
       data-testid="stack-stage"
       data-skin={skin}
+      data-scenario={scenario}
       data-phase={phase}
       data-prize-outcome={prizeOutcome}
       style={{ backgroundImage: `url(${backdropUrl})` }}

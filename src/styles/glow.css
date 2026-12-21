@@ -386,16 +386,6 @@ html.dark-mode .admin-shell {
   color: #FFFFFF;
 }
 
-html.light-mode .admin-topbar {
-  border-color: #DEDBD5;
-  background: rgba(250,248,244,0.95);
-}
-
-html.dark-mode .admin-topbar {
-  border-color: #393631;
-  background: rgba(24,23,21,0.95);
-}
-
 :is(html.light-mode .admin-shell, html .admin-workspace) .card:not(.participant-preview *) {
   border-color: #DEDBD5;
   background: var(--stand-surface);
@@ -847,13 +837,15 @@ html .admin-shell:is(.games-hub, .admin-workspace), .admin-shell .admin-sidebar 
     overflow: hidden;
   }
 }
-.library-header {
+.library-header, .configuration-header {
   margin: 6px 6px 0;
-  padding: 16px clamp(18px, 3vw, 52px) 28px;
   border-radius: 24px 24px 0 0;
-  text-align: center;
   background: radial-gradient(ellipse at 12% 0%, #ffce96, transparent 64%),
     linear-gradient(#fff2df, white);
+}
+.library-header {
+  padding: 16px clamp(18px, 3vw, 52px) 28px;
+  text-align: center;
 }
 .library-header h1 {
   font-size: clamp(2rem, 3.6vw, 3.5rem);
@@ -885,6 +877,258 @@ html .admin-shell.admin-workspace {
   padding: 1rem;
   border-radius: 18px;
   background: var(--stand-canvas);
+}
+.game-configuration {
+  font-family: "DM Sans", sans-serif;
+  --configuration-selected: #ffe4c4;
+  --configuration-error: #a83228;
+}
+.configuration-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: .75rem;
+  padding: 1rem clamp(.75rem, 2vw, 1.5rem);
+}
+.configuration-header > :is(h1, h2) {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font: 650 clamp(1.4rem, 2.5vw, 2rem)/1.15 "Space Grotesk", sans-serif;
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+}
+html.dark-mode .game-configuration {
+  --configuration-selected: #56391f;
+  --configuration-error: #fca5a5;
+}
+html.dark-mode .configuration-header {
+  background: radial-gradient(ellipse at 12% 0%, #573a21, transparent 64%),
+    linear-gradient(#312a23, var(--color-surface));
+}
+.configuration-toolbar {
+  gap: .25rem;
+  padding: .25rem .5rem;
+  background: var(--color-background);
+}
+.configuration-toolbar [role="tab"] {
+  color: var(--color-text-sub);
+}
+.configuration-toolbar [role="tab"]:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+.configuration-toolbar [role="tab"][aria-selected="true"] {
+  background: var(--configuration-selected);
+  color: var(--color-text-main);
+  font-weight: 650;
+}
+.configuration-toolbar [role="tab"]:disabled:not([aria-selected="true"]) {
+  opacity: .55;
+}
+.configuration-toolbar [role="status"] {
+  font-size: .75rem;
+  color: var(--color-text-sub);
+}
+.configuration-split {
+  gap: 1rem;
+  min-width: 0;
+  grid-auto-rows: max-content;
+}
+.configuration-panel {
+  min-width: 0;
+  padding: clamp(.75rem, 1.3vw, 1.25rem);
+  border-radius: 18px;
+  background: var(--color-background);
+  overflow-wrap: anywhere;
+}
+.configuration-panel > h3,
+.configuration-panel > fieldset > legend {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.125rem;
+  letter-spacing: -.025em;
+}
+.configuration-content {
+  min-width: 0;
+}
+.configuration-content:not(.configuration-content--phone) > [role="tabpanel"]:not([hidden]) {
+  height: 100%;
+}
+.configuration-content--phone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+}
+.configuration-phone-panel:not([hidden]) {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: .75rem;
+  overflow-y: auto;
+}
+.configuration-phone-space {
+  display: flex;
+  justify-content: center;
+}
+.configuration-phone {
+  position: relative;
+  width: min(100%, 340px, calc((100dvh - 15rem) * 0.46));
+  aspect-ratio: 9 / 19.5;
+  align-self: center;
+  flex: none;
+  padding: 8px;
+  border: 1px solid #494949;
+  border-radius: 2.5rem;
+  background: #171717;
+  box-shadow: 0 12px 30px #0003, inset 0 0 0 1px #ffffff18;
+}
+.configuration-phone-camera {
+  position: absolute;
+  z-index: 20;
+  top: 10px;
+  left: 50%;
+  width: 28%;
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 0 0 12px 12px;
+  background: #171717;
+  pointer-events: none;
+}
+.configuration-phone-screen {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 2rem;
+  background: #f4f1ed;
+  color: #171717;
+}
+.configuration-phone-screen:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.configuration-phone-content {
+  height: 100%;
+  animation: configuration-phone-fade 220ms ease-out both;
+}
+@keyframes configuration-phone-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .configuration-phone-content { animation: none; }
+}
+.configuration-phone-content > :is(article, .configuration-play),
+.configuration-phone-content > [role="tabpanel"] {
+  height: 100%;
+}
+.configuration-phone-content .participant-preview {
+  height: 100%;
+  max-width: none;
+  border-radius: 0;
+}
+.configuration-phone-content .participant-preview .play-shell.bg-club {
+  --play-viewport-height: 100%;
+  height: 100%;
+  overflow-y: auto;
+}
+.configuration-phone-content .overlay-game-host--contained {
+  --play-viewport-height: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.configuration-phone-content .configuration-play > section {
+  height: 100%;
+  min-height: 0;
+}
+.configuration-phone-content .configuration-play .participant-preview {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.configuration-phone-controls:not(:empty) {
+  display: grid;
+  gap: .5rem;
+}
+.configuration-phone-footer {
+  color: var(--color-text-sub);
+}
+.configuration-qr {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  flex-shrink: 0;
+  padding: .5rem;
+  border-radius: .875rem;
+  background: var(--color-surface);
+  color: var(--color-accent);
+}
+.configuration-qr a { overflow-wrap: anywhere; text-underline-offset: .2em; }
+.configuration-body .game-gate {
+  padding: 0;
+  background: transparent;
+}
+.game-configuration .game-gate-feature,
+.game-configuration .game-catalog-mark {
+  background: var(--color-background);
+  border: none;
+  border-radius: 18px;
+}
+.game-configuration .game-catalog-item { color: var(--color-text-main); }
+.game-configuration .game-catalog-item:is(:hover, :focus-visible) .game-catalog-mark {
+  background: var(--configuration-selected);
+  transform: none;
+}
+.game-configuration .game-gate-action { border-radius: .875rem; }
+.game-configuration :is(input:not([type]), input[type="text"], input[type="number"], select, textarea):not(.participant-preview *, .home-canvas-frame *, .configuration-play *) {
+  min-height: 2.75rem;
+  max-width: 100%;
+  border-radius: .75rem;
+}
+.game-configuration :is(button, a, summary, input, textarea, select, [role="tabpanel"]):focus-visible:not(.participant-preview *, .home-canvas-frame *, .configuration-play *) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.game-configuration [role="alert"]:not(.participant-preview *, .home-canvas-frame *, .configuration-play *) {
+  color: var(--configuration-error);
+}
+@media (min-width: 1024px) {
+  .configuration-content--phone {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .configuration-split {
+    height: 100%;
+    min-height: 20rem;
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1024px) and (min-height: 541px) {
+  .configuration-phone-space {
+    flex: 1 1 0;
+    min-height: 0;
+    container-type: size;
+  }
+  .configuration-phone {
+    width: min(100%, calc(100cqh * 9 / 19.5));
+  }
+}
+@media (max-width: 767px) {
+  .configuration-header {
+    gap: .5rem;
+    padding: .625rem;
+  }
+  .configuration-header > :is(h1, h2) { flex-basis: 100%; }
+  .configuration-header > div:last-child { margin-left: auto; }
+  .configuration-toolbar { padding-inline: .25rem; }
+  .configuration-toolbar [role="tab"] { padding-inline: .625rem; }
+}
+@media (max-height: 540px) {
+  .game-configuration:is([role="region"], [role="dialog"]) { overflow-y: auto; }
+  .configuration-body { flex: none; overflow: visible; min-height: 24rem; }
+  .configuration-content > [role="tabpanel"]:not([hidden]) { min-height: 22rem; }
+  .configuration-phone { width: min(100%, 260px); }
 }
 .admin-workspace .admin-toolbar :is(input[type="search"], select) {
   min-height: 2.75rem;

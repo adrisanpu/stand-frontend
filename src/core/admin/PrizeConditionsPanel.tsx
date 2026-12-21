@@ -10,6 +10,7 @@ import PrizeDeliveryPreview from './PrizeDeliveryPreview'
 import PrizeNotificationSettings, { DEFAULT_PRIZE_NOTIFICATION, type PrizeNotification } from './PrizeNotificationSettings'
 import RewardConditions from './RewardConditions'
 import type { ConditionsSaveController, PrizePreviewState } from './prizePreviewTypes'
+import type { ConfigurationPhoneTargets } from './ConfigurationPhonePreview'
 
 function readChannels(response: { ok?: boolean; game?: { prizeNotification?: PrizeNotification } }): PrizeNotification {
   if (response?.ok !== true || !response.game) throw new Error('Invalid game response')
@@ -21,13 +22,14 @@ function readChannels(response: { ok?: boolean; game?: { prizeNotification?: Pri
 
 const sameChannels = (a: PrizeNotification, b: PrizeNotification) => a.play === b.play && a.email === b.email
 
-export default function PrizeConditionsPanel({ data, readOnly, headerAside, frame, frameStatus, language, onBusyChange, onDirtyChange, onReadyChange, onSaved }: {
+export default function PrizeConditionsPanel({ data, readOnly, headerAside, frame, frameStatus, language, onBusyChange, onDirtyChange, onReadyChange, onSaved, phonePreview }: {
   data: OperatorGameConfiguration
   readOnly: boolean
   headerAside: ReactNode
   frame: ParticipantPhoneFrame
   frameStatus: 'loading' | 'ready' | 'error'
   language: 'es' | 'en'
+  phonePreview?: ConfigurationPhoneTargets
   onBusyChange: (busy: boolean) => void
   onDirtyChange: (dirty: boolean) => void
   onReadyChange: (ready: boolean) => void
@@ -159,8 +161,8 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
     }
   }
 
-  return <div className="grid items-stretch gap-6 lg:h-[calc(92dvh-14rem)] lg:min-h-80 lg:grid-cols-2">
-    <div className="min-w-0 space-y-3 lg:overflow-y-auto">
+  return <div className={phonePreview ? 'h-full min-h-0' : 'configuration-split grid lg:grid-cols-2'}>
+    <div className={`configuration-panel space-y-4 lg:overflow-y-auto ${phonePreview ? 'h-full' : ''}`}>
       {loading && <p role="status">{t('Cargando canales de entrega…', 'Loading delivery channels…')}</p>}
       {channelError && <p role="alert">{t('No se pudieron cargar los canales de entrega.', 'Could not load delivery channels.')}</p>}
       {(channelError || uncertain) && <button type="button" className="underline" disabled={saving}
@@ -184,12 +186,14 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
             'Could not restore the conditions. Pending changes have been retained.') })
         }} />
       {message && <p role={message.error ? 'alert' : 'status'}>{message.text}</p>}
-      {!readOnly && <ConfigurationActions><SaveButton iconOnly
+      {!readOnly && <ConfigurationActions>
+        {(conditionDirty || channelDirty) && <span role="status">{t('Sin guardar', 'Unsaved')}</span>}
+        <SaveButton iconOnly
         disabled={saving || loading || channelError || uncertain || conditionUncertain || !draft || !confirmed || !controller
           || (!conditionDirty && !channelDirty) || (conditionDirty ? !controller.canSave : !conditionReady)}
         onClick={() => void save()}>{t('Guardar premios', 'Save prizes')}</SaveButton></ConfigurationActions>}
     </div>
     <PrizeDeliveryPreview state={preview} channels={draft} gameType={data.game.gameType}
-      frame={frame} frameStatus={frameStatus} language={language} />
+      frame={frame} frameStatus={frameStatus} language={language} phonePreview={phonePreview} />
   </div>
 }

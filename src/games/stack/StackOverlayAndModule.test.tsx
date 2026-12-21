@@ -145,7 +145,7 @@ describe('STACK decoupled module, stage, WebGL retry & admin preview', () => {
     'renders the %s skin with its original WebP backdrop and disposes WebGL resources on unmount',
     (skin) => {
       const config: StackStageConfig = {
-        stackConfig: { ...DEFAULT_STACK_CONFIG, skin },
+        stackConfig: { ...DEFAULT_STACK_CONFIG, skin, scenario: undefined },
       }
       const { unmount } = render(
         <StackStage
@@ -411,7 +411,8 @@ describe('STACK decoupled module, stage, WebGL retry & admin preview', () => {
     const apiPost = vi.spyOn(api, 'post')
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
 
-    render(<GamePlayPreview gameType="STACK" settings={{ ...DEFAULT_STACK_CONFIG, skin: 'pizza' }} />)
+    render(<GamePlayPreview gameType="STACK" settings={{ ...DEFAULT_STACK_CONFIG, skin: 'pizza', scenario: 'baklava' }} />)
+    expect(screen.getByTestId('stack-stage').style.backgroundImage).toContain(STACK_BACKDROPS.baklava)
     const phone = screen.getByRole('group', { name: 'Vista en el móvil del participante' })
     expect(phone.querySelector('.overlay-game-host--contained')).not.toBeNull()
     expect(screen.getByTestId('stack-stage')).toHaveAttribute('data-skin', 'pizza')

@@ -5,9 +5,10 @@ import { getGameById } from '../../games'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import type { ParticipantAppearance } from '../theme/appearance'
 import HomeCanvas from './HomeCanvas'
+import type { HomeDemoData } from './HomeDemo'
 import useHomeSamples from './HomeSamples'
 import {
-  HOME_GRID, HOME_UNIT, HOME_ITEM_TYPES, HOME_MIN_SIZE, canPlaceHomeItem, findHomeSpace,
+  HOME_GRID, HOME_UNIT, HOME_ITEM_TYPES, HOME_MIN_SIZE, canPlaceHomeItem, findHomeSpace, homeText,
   type HomeCanvasConfig, type HomeComposition, type HomeItem, type HomeItemType, type HomeOrientation, type HomeStyle,
 } from './canvasModel'
 import { homePreviewTheme } from './previewTheme'
@@ -20,6 +21,8 @@ type Props = {
   gameName: string
   appearance: ParticipantAppearance | null
   logoSrc?: string | null
+  stageSettings?: HomeDemoData['settings']
+  gameStyle?: HomeDemoData['gameStyle']
   readOnly?: boolean
   advanced: boolean
   actionsActive?: boolean
@@ -103,7 +106,7 @@ function StyleControls<T extends HomeStyle>({ value, inherited, onChange, advanc
   </div>
 }
 
-export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc, readOnly = false, advanced, actionsActive = true, onDirtyChange, onBusyChange, onPreviewChange, onReadyChange, onSaved }: Props) {
+export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc, stageSettings, gameStyle, readOnly = false, advanced, actionsActive = true, onDirtyChange, onBusyChange, onPreviewChange, onReadyChange, onSaved }: Props) {
   const { t } = useOperatorLanguage()
   const samples = useHomeSamples()
   const [confirmed, setConfirmed] = useState<HomeCanvasResponse | null>(null)
@@ -213,7 +216,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
   const labels: Record<HomeItemType, string> = {
     qr: 'QR', logo: t('Logo / nombre', 'Logo / name'), players: t('Jugadores', 'Players'),
     ranking: t('Ranking', 'Leaderboard'), raffle: t('Sorteo y ganadores', 'Raffle and winners'),
-    prizes: t('Premios', 'Prizes'), text: t('Texto', 'Text'),
+    prizes: t('Premios', 'Prizes'), text: t('Texto', 'Text'), demo: t('Demostración', 'Demo'),
   }
   const change = (patch: Partial<HomeComposition>) => {
     setDraft(current => current ? { ...current, [orientation]: { ...current[orientation], ...patch } } : current)
@@ -301,7 +304,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
             'Could not embed an image in the PNG. Check your connection and reload the canvas to renew its links.',
           ))
         },
-        filter: node => !(node instanceof Element && node.matches('.home-item-select, .home-item-resize, .home-canvas-empty, .home-default-background__scene')),
+        filter: node => !(node instanceof Element && node.matches('.home-item-select, .home-item-resize, .home-canvas-empty, .home-default-background__scene, .home-demo-scene, .home-demo-result')),
       })
       if (!blob) throw new Error(t('No se pudo generar la imagen.', 'Could not generate the image.'))
       const url = URL.createObjectURL(blob)
@@ -324,22 +327,22 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
   const backgroundUrl = uploadedMedia.find(item => item.key === background?.key)?.url
     ?? (background?.key === confirmed?.homeCanvas[orientation].background?.key ? confirmed?.homeBackgroundUrls[orientation] : null)
   const reloadCanvas = () => { setConfirmReload(false); setNotice(''); setReload(value => value + 1) }
-  return <section className="flex h-full min-h-0 w-full min-w-0 max-w-full flex-col gap-2 overflow-hidden rounded-xl border border-current/20 bg-surface p-2 sm:p-3" aria-label={t('Editor del Home', 'Home editor')}>
-    <div className="grid min-h-0 min-w-0 flex-1 gap-2 overflow-y-auto lg:grid-cols-[10rem_minmax(0,1fr)_16rem] lg:overflow-hidden">
-      <aside aria-label={t('Componentes del lienzo', 'Canvas components')} className="min-w-0 overflow-y-auto rounded-lg border border-current/15 p-2">
+  return <section className="flex h-full min-h-0 w-full min-w-0 flex-col gap-2" aria-label={t('Editor del Home', 'Home editor')}>
+    <div className="grid min-h-0 min-w-0 flex-1 auto-rows-max gap-3 overflow-y-auto lg:auto-rows-fr lg:grid-cols-[11rem_minmax(0,1fr)_16rem] lg:overflow-hidden">
+      <aside aria-label={t('Componentes del lienzo', 'Canvas components')} className="configuration-panel lg:overflow-y-auto">
         <button type="button" disabled={busy} aria-label={t('Cambiar orientación del lienzo', 'Toggle canvas orientation')}
-          className="mb-2 min-h-11 w-full rounded-lg border border-current/20 bg-surface px-3 py-2 text-sm font-medium"
+          className="mb-4 min-h-11 w-full rounded-xl border border-current/20 bg-surface px-3 py-2 text-sm font-medium"
           onClick={() => { drag.current = null; setViewport({ zoom: 1, x: 0, y: 0 }); setOrientation(orientation === 'landscape' ? 'portrait' : 'landscape'); setSelectedId(null); setNotice('') }}>
           {orientation === 'landscape' ? t('Horizontal', 'Landscape') : t('Vertical', 'Portrait')}
         </button>
-        <h4 className="mb-2 text-sm font-semibold">{t('Componentes', 'Components')}</h4>
+        <h3 className="mb-2 font-semibold">{t('Componentes', 'Components')}</h3>
         {composition &&
-          <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-1">
             {HOME_ITEM_TYPES.filter(type => (type !== 'ranking' || definition?.showRanking)
               && (type !== 'raffle' || confirmed?.showRaffleOnHome !== false)).map(type => <button
               key={type} type="button" disabled={disabled || composition.items.length >= 40 || (type !== 'text' && composition.items.some(item => item.type === type))}
               aria-label={t(`Añadir ${labels[type]}`, `Add ${labels[type]}`)}
-              className="flex min-h-10 items-center gap-2 rounded-lg border border-current/15 px-2 py-1.5 text-left text-sm hover:border-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-surface px-2 py-2 text-left text-sm hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
               onClick={() => add(type)}>
               <svg aria-hidden="true" className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d={iconPaths.add} />
@@ -349,8 +352,8 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
           </div>
         }
       </aside>
-      {draft && composition && <div className="flex min-h-0 min-w-0 flex-col rounded-lg border border-current/15 bg-current/5 p-2 sm:p-3">
-        <div className="mb-2 flex items-center justify-between gap-2 text-xs text-textSub">
+      {draft && composition && <div className="configuration-panel flex min-h-0 flex-col">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-textSub">
           <span>{t('Lienzo', 'Canvas')}</span>
           <span>{orientation === 'landscape' ? t('Horizontal', 'Landscape') : t('Vertical', 'Portrait')}</span>
           <button type="button" className="underline" onClick={() => setViewport({ zoom: 1, x: 0, y: 0 })}>
@@ -378,6 +381,8 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
           }}>
           <div ref={previewRef} className="h-full" style={homePreviewTheme(definition, appearance)}>
             <HomeCanvas composition={composition} orientation={orientation} gameId={gameId} gameName={gameName} gameType={confirmed?.gameType}
+              demoActive={actionsActive} homeDemo={{ ...confirmed?.homeDemo, settings: stageSettings ?? confirmed?.homeDemo?.settings,
+                gameStyle: gameStyle ?? confirmed?.homeDemo?.gameStyle }}
               logoSrc={logoSrc || definition?.assets?.logo} backgroundUrl={backgroundUrl}
               defaultBackgroundUrl={definition?.assets?.backgroundImage} preview fit viewportTransform={viewport} {...samples}
               overlay={item => <>
@@ -395,9 +400,9 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
           </div>
         </div>
       </div>}
-    {draft && composition && <div className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto rounded-lg border border-current/15 p-2">
+    {draft && composition && <div className="configuration-panel flex min-h-0 flex-col gap-3 lg:overflow-y-auto">
       <fieldset disabled={disabled} className="flex min-w-0 flex-col items-start gap-2" role="region" aria-label={t('Editar selección', 'Edit selection')}>
-        <h4 className="text-sm font-semibold">{selected ? labels[selected.type] : t('Fondo del lienzo', 'Canvas background')}</h4>
+        <h3 className="font-semibold">{selected ? labels[selected.type] : t('Fondo del lienzo', 'Canvas background')}</h3>
         <fieldset className="flex w-full min-w-0 flex-col gap-2 border-t border-current/15 pt-2">
         <legend className="text-sm font-semibold">{t('Fondo', 'Background')}</legend>
         {!selected && <fieldset disabled={!advanced} className="w-72 max-w-full"
@@ -455,7 +460,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
         <legend className="text-sm font-semibold">{t('Fuente', 'Font')}</legend>
         {selected?.type === 'text' && <>
           <label className="flex items-center gap-2 text-xs">{t('Texto', 'Text')}
-            <textarea maxLength={1000} rows={1} value={selected.text ?? ''}
+            <textarea maxLength={1000} rows={1} value={homeText(selected, t)}
               className="w-48 max-w-full resize-y rounded border border-current/20 bg-transparent p-1 text-sm" onChange={event => updateItem({ ...selected, text: event.target.value })} /></label>
           <label className="flex items-center gap-2 text-xs">{t('Alineación', 'Alignment')}
             <select value={selected.align ?? 'center'} className="rounded border border-current/20 bg-transparent p-1"

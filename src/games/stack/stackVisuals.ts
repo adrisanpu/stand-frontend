@@ -2,9 +2,9 @@ import {
   BufferGeometry, DataTexture, Float32BufferAttribute, Group, LinearFilter, LinearMipmapLinearFilter,
   Mesh, MeshPhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture,
 } from 'three'
-import type { StackLayer, StackRectangle, StackSkin } from './stackLogic'
+import type { StackLayer, StackRectangle, StackScenario, StackSkin } from './stackLogic'
 
-export const STACK_BACKDROPS: Record<StackSkin, string> = {
+export const STACK_BACKDROPS: Record<StackScenario, string> = {
   blocks: '/games/stack/stack-blocks-backdrop.webp',
   pizza: '/games/stack/stack-pizza-backdrop.webp',
   baklava: '/games/stack/stack-baklava-backdrop.webp',

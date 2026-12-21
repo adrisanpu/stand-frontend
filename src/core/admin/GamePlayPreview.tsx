@@ -1,5 +1,6 @@
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { normalizeGameType } from '../gameTypeMap'
 import { hasOverlayGameModule } from '../gameRuntime/registry'
 import PlayableGamePreview, { previewConfigurationError } from './PlayableGamePreview'
@@ -16,9 +17,10 @@ export type GamePlayPreviewProps = {
   /** Participant look (theme, logo, banner, prizes) so the trial renders inside the real phone shell. */
   frame?: ParticipantPhoneFrame
   showReset?: boolean
+  controlsTarget?: HTMLElement | null
 }
 
-export default function GamePlayPreview({ gameType, settings, gameId, frame, showReset = true }: GamePlayPreviewProps) {
+export default function GamePlayPreview({ gameType, settings, gameId, frame, showReset = true, controlsTarget }: GamePlayPreviewProps) {
   const { language, t } = useOperatorLanguage()
   const [reset, setReset] = useState(0)
   const [hidden, setHidden] = useState(document.hidden)
@@ -49,7 +51,7 @@ export default function GamePlayPreview({ gameType, settings, gameId, frame, sho
   const type = normalizeGameType(gameType)
   if (settings === undefined && type !== 'BASKET' && type !== 'DRIVE') return <StaticGamePlayPreview gameType={gameType} />
   const error = previewConfigurationError(type, settings ?? {}, t)
-  return <section className="flex min-h-full flex-col gap-3" aria-label={t('Prueba jugable aislada', 'Isolated playable preview')}>
+  const controls = <>
     {changed && <p role="status">{t('La configuración ha cambiado. La prueba se ha reiniciado con el borrador.', 'Settings changed. The preview restarted with the draft.')}</p>}
     {showReset && <div className="flex justify-end">
       <IconButton icon="reset" label={t('Reiniciar prueba', 'Reset preview')} onClick={() => {
@@ -57,6 +59,9 @@ export default function GamePlayPreview({ gameType, settings, gameId, frame, sho
         setChanged(false)
       }} />
     </div>}
+  </>
+  return <section className="flex min-h-full flex-col gap-3" aria-label={t('Prueba jugable aislada', 'Isolated playable preview')}>
+    {controlsTarget === undefined ? controls : controlsTarget && createPortal(controls, controlsTarget)}
     {error ? <p role="alert">{error}</p> : hidden ? <p role="status">{t('Prueba detenida al salir de esta pestaña. Se reiniciará al volver.', 'Preview stopped when leaving this tab. It will restart on return.')}</p>
       : <ParticipantPhonePreview
         gameType={type}

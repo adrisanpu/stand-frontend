@@ -115,29 +115,72 @@ it('keeps the settings navigation sticky and shows only the current panel action
   fireEvent.click(screen.getByRole('tab', { name: 'Cuestionario' }))
   expect(within(toolbar).queryByRole('button', { name: 'Exportar respuestas' })).not.toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'Guardar cuestionario' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
+  expect(within(toolbar).getByRole('status')).toHaveTextContent('Sin guardar')
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   expect(await within(toolbar).findByRole('button', { name: 'Guardar premios' })).toBeInTheDocument()
+  expect(within(toolbar).queryByRole('status')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Exportar respuestas' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('tab', { name: 'Home' }))
   expect(within(toolbar).getByRole('button', { name: 'Guardar lienzo' })).toBeEnabled()
   expect(screen.queryByRole('button', { name: 'Guardar premios' })).not.toBeInTheDocument()
 })
 
-it.each(['STACK', 'BASKET', 'T1MER', 'EMPAREJA2', 'RULETA', 'LETRAS', 'IMPOSTOR'])(
+it.each(['STACK', 'BASKET', 'DRIVE', 'T1MER', 'EMPAREJA2', 'RULETA', 'LETRAS', 'IMPOSTOR'])(
   'uses shared responsive configuration and preview columns for %s', async gameType => {
     snapshot.game.gameType = gameType
     snapshot.game.type = {}
     mount()
-    const preview = await screen.findByRole('complementary', { name: 'Prueba del juego' })
-    const grid = preview.parentElement!
-    expect(preview).toHaveClass('min-h-80')
-    expect(preview.lastElementChild).toHaveClass('flex-auto')
-    expect(grid).toHaveClass('grid', 'lg:grid-cols-2')
-    expect(grid.children).toHaveLength(2)
-    expect(grid.lastElementChild).toBe(preview)
-    expect(grid.firstElementChild).not.toContainElement(preview)
+    const preview = await screen.findByRole('complementary', { name: 'Vista previa en móvil' })
+    expect(preview.parentElement).toHaveClass('configuration-content--phone')
+    expect(within(preview).getByRole('region', { name: 'Pantalla del móvil' })).toBeInTheDocument()
+    expect(screen.getByRole('tabpanel', { name: 'Juego' })).not.toContainElement(preview)
+    if (gameType !== 'STACK') {
+      const scene = within(screen.getByRole('group', { name: 'Escenario' }))
+      const assets = within(screen.getByRole('group', { name: 'Elementos principales' }))
+      expect(scene.getByRole('radio')).toBeChecked()
+      expect(assets.getByRole('radio')).toBeChecked()
+      expect(assets.getByRole('presentation')).toHaveAttribute('src', `/games/${gameType.toLowerCase()}/elements.webp`)
+      fireEvent.click(assets.getByRole('radio'))
+      expect(screen.queryByText('Sin guardar')).not.toBeInTheDocument()
+      expect(api.patch).not.toHaveBeenCalled()
+    }
   },
 )
+
+it('keeps one phone frame while switching between registration, game, questionnaire and prizes', async () => {
+  mount()
+  await ready()
+  const phone = screen.getByRole('region', { name: 'Pantalla del móvil' })
+  expect(await within(phone).findByText('Local trial')).toBeInTheDocument()
+  const gameContent = phone.firstElementChild
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
+  expect(await within(phone).findByLabelText('Email *')).toBeInTheDocument()
+  expect(phone.firstElementChild).not.toBe(gameContent)
+  expect(screen.getByRole('region', { name: 'Pantalla del móvil' })).toBe(phone)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
+
+  const registrationContent = phone.firstElementChild
+  fireEvent.click(screen.getByRole('tab', { name: 'Cuestionario' }))
+  expect(phone.firstElementChild).not.toBe(registrationContent)
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
+  fireEvent.change(screen.getByLabelText('Texto de la pregunta 1'), { target: { value: 'Pregunta de prueba' } })
+  expect(within(phone).getByText('Pregunta de prueba')).toBeInTheDocument()
+  expect(within(phone).queryByLabelText('Email *')).not.toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Pantalla del móvil' })).toBe(phone)
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
+  expect(await within(phone).findByRole('heading', { name: 'Pizza' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Pantalla del móvil' })).toBe(phone)
+  fireEvent.click(screen.getByRole('tab', { name: 'Home' }))
+  expect(screen.queryByRole('region', { name: 'Pantalla del móvil' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
+  expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
+  expect(screen.getByRole('region', { name: 'Pantalla del móvil' })).toBe(phone)
+  expect(api.put).not.toHaveBeenCalled()
+  expect(api.post).not.toHaveBeenCalled()
+})
 
 it('keeps form drafts across sections and guards closing until discard is explicit', async () => {
   const form: GameFormResponse = {
@@ -162,11 +205,11 @@ it('keeps form drafts across sections and guards closing until discard is explic
   expect(screen.queryByRole('button', { name: 'Guardar aspecto' })).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Vista previa del formulario')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
-  fireEvent.click(await screen.findByRole('tab', { name: 'Client' }))
+  fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
+  expect(screen.queryByRole('tab', { name: 'Client' })).not.toBeInTheDocument()
   expect(screen.getByRole('combobox', { name: 'Idioma por defecto' })).toBeInTheDocument()
   expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Color de acento de la partida')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
   expect(screen.queryByLabelText('Título del registro')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Descripción del registro')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
@@ -291,7 +334,7 @@ it('saves only mechanics, verifies persistence and leaves conditions and registr
   expect(api.patch).toHaveBeenCalledTimes(1)
   expect(api.patch).toHaveBeenCalledWith('/v2/events/SELECTED/configuration', { gameId: 'SELECTED', settings: { stack: {
     initialSpeed: 3, speedIncrement: DEFAULT_STACK_CONFIG.speedIncrement, maxSpeed: DEFAULT_STACK_CONFIG.maxSpeed,
-    perfectTolerance: DEFAULT_STACK_CONFIG.perfectTolerance, skin: 'blocks',
+    perfectTolerance: DEFAULT_STACK_CONFIG.perfectTolerance, skin: 'blocks', scenario: 'blocks',
   } } }, { 'If-Match': '4' })
 })
 
@@ -319,7 +362,7 @@ it('previews assigned prizes and unsaved delivery channels without awarding or s
   mount()
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
-  const preview = await screen.findByRole('complementary', { name: 'Vista previa de entrega' })
+  const preview = await screen.findByRole('complementary', { name: 'Vista previa en móvil' })
   const selector = await within(preview).findByLabelText('Premio')
   expect(within(selector).queryByRole('option', { name: 'No asignado' })).not.toBeInTheDocument()
   expect(within(preview).getByRole('heading', { name: 'Pizza' })).toBeInTheDocument()
@@ -391,7 +434,7 @@ it('uses the account-selected logo in the email example', async () => {
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
-  const preview = screen.getByRole('complementary', { name: 'Vista previa de entrega' })
+  const preview = screen.getByRole('complementary', { name: 'Vista previa en móvil' })
   fireEvent.click(within(preview).getByRole('tab', { name: 'Email' }))
   expect(await within(preview).findByRole('img', { name: 'Logo' })).toHaveAttribute('src', logo.url)
 })
@@ -570,7 +613,7 @@ it('assigns catalog prizes and ranking conditions together for a new T1MER event
   expect(screen.queryByRole('button', { name: 'Guardar configuración' })).not.toBeInTheDocument()
   expect(screen.queryByLabelText(/^email$/i)).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Premio de la regla 1'), { target: { value: 'medal' } })
-  expect(await within(screen.getByRole('complementary', { name: 'Vista previa de entrega' }))
+  expect(await within(screen.getByRole('complementary', { name: 'Vista previa en móvil' }))
     .findByRole('option', { name: 'Medal' })).toBeInTheDocument()
   fireEvent.change(top, { target: { value: '7' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
@@ -580,7 +623,7 @@ it('assigns catalog prizes and ranking conditions together for a new T1MER event
     prizeCatalog: expect.objectContaining({ ranking: expect.objectContaining({ sharedPrizeId: 'medal', topX: 7 }) }),
   }))
   fireEvent.click(screen.getByRole('button', { name: 'Quitar regla 1' }))
-  await waitFor(() => expect(within(screen.getByRole('complementary', { name: 'Vista previa de entrega' }))
+  await waitFor(() => expect(within(screen.getByRole('complementary', { name: 'Vista previa en móvil' }))
     .getByText(/Asigna un premio a una condición/)).toBeInTheDocument())
   expect(api.put).toHaveBeenCalledTimes(1)
 })

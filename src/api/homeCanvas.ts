@@ -1,4 +1,5 @@
 import { api } from './api'
+import type { HomeDemoData } from '../core/home/HomeDemo'
 import { HOME_STYLE_FIELDS, validateHomeCanvas, type HomeCanvasConfig, type HomeBackgroundUrls } from '../core/home/canvasModel'
 
 export type HomeCanvasResponse = {
@@ -6,6 +7,7 @@ export type HomeCanvasResponse = {
   gameId: string
   gameType: string
   homeCanvas: HomeCanvasConfig
+  homeDemo?: HomeDemoData
   homeRevision: string
   homeBackgroundUrls: HomeBackgroundUrls
   readOnly: boolean

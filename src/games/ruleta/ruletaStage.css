@@ -9,7 +9,7 @@
   justify-content: space-between;
   overflow: hidden;
   background-color: #0b2218;
-  background-image: url('/games/ruleta/ruleta-backdrop.webp');
+  background-image: var(--game-backdrop, url('/games/ruleta/ruleta-backdrop.webp'));
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;

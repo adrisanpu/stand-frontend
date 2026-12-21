@@ -7,6 +7,7 @@ import { PrizeImage } from '../widgets/PrizePresentation'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import type { PrizeNotification } from './PrizeNotificationSettings'
 import type { PrizePreviewState, PreviewPrize } from './prizePreviewTypes'
+import ConfigurationPhonePreview, { type ConfigurationPhoneTargets } from './ConfigurationPhonePreview'
 
 function ExampleQr() {
   const { t } = useOperatorLanguage()
@@ -41,13 +42,14 @@ function EmailPreview({ prize, logoUrl }: { prize: PreviewPrize; logoUrl?: strin
   </div>
 }
 
-export default function PrizeDeliveryPreview({ state, channels, gameType, frame, frameStatus, language }: {
+export default function PrizeDeliveryPreview({ state, channels, gameType, frame, frameStatus, language, phonePreview }: {
   state: PrizePreviewState
   channels: PrizeNotification | null
   gameType: string
   frame: ParticipantPhoneFrame
   frameStatus: 'loading' | 'ready' | 'error'
   language: 'es' | 'en'
+  phonePreview?: ConfigurationPhoneTargets
 }) {
   const { t } = useOperatorLanguage()
   const [selected, setSelected] = useState('')
@@ -75,14 +77,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
     })
     return () => { active = false }
   }, [channels?.email, tab, logoAttempt])
-  return <aside aria-label={t('Vista previa de entrega', 'Delivery preview')}
-    className="flex min-w-0 flex-col gap-3 rounded-xl border border-current/15 p-4 lg:overflow-y-auto">
-    <h3 className="font-semibold">{t('Vista previa de entrega', 'Delivery preview')}</h3>
-    <p className="text-xs text-textSub">{t('Ejemplo de un premio adjudicado; no genera ni entrega premios reales.', 'Example of an awarded prize; no real prizes are generated or delivered.')}</p>
-    {state.status === 'loading' && <p role="status">{t('Cargando premios…', 'Loading prizes…')}</p>}
-    {state.status === 'error' && <p role="alert">{t('No se pudieron cargar los premios para la vista previa.', 'Could not load prizes for the preview.')}</p>}
-    {state.status === 'ready' && !state.prizes.length && <p>{t('Asigna un premio a una condición para previsualizarlo.', 'Assign a prize to a condition to preview it.')}</p>}
-    {state.status === 'ready' && prize && <>
+  const controls = state.status === 'ready' && prize && <>
       <label className="space-y-1 text-sm">
         <span className="block">{t('Premio', 'Prize')}</span>
         <select className="w-full rounded-lg border border-current/20 bg-surface p-2 text-textMain"
@@ -90,10 +85,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
           {state.prizes.map(item => <option key={item.id} value={item.id}>{item.name}{item.source === 'kivly' ? ' (Kivly)' : ''}</option>)}
         </select>
       </label>
-      {prize.source === 'kivly' ? <p role="status">{t('La vista previa de premios Kivly no está disponible.', 'Preview is not available for Kivly prizes.')}</p>
-        : !channels ? <p role="status">{t('Esperando los canales de entrega…', 'Waiting for delivery channels…')}</p>
-        : <>
-          {channels.email && <div role="tablist" aria-label={t('Canal de vista previa', 'Preview channel')} className="flex gap-2"
+      {prize.source !== 'kivly' && channels?.email && <div role="tablist" aria-label={t('Canal de vista previa', 'Preview channel')} className="flex gap-2"
             onKeyDown={event => {
               const next = event.key === 'Home' ? 'phone' : event.key === 'End' ? 'email'
                 : event.key === 'ArrowLeft' || event.key === 'ArrowRight' ? (tab === 'phone' ? 'email' : 'phone') : null
@@ -104,10 +96,19 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
             }}>
             {(['phone', 'email'] as const).map(item => <button key={item} type="button" role="tab" aria-selected={tab === item}
               id={`${tabId}-${item}`} data-preview-tab={item} aria-controls={`${tabId}-panel`} tabIndex={tab === item ? 0 : -1}
-              className={`rounded-lg px-3 py-2 text-sm ${tab === item ? 'bg-primary text-white' : 'bg-surface text-textMain'}`}
+              className={`min-h-11 rounded-xl px-3 py-2 text-sm ${tab === item ? 'bg-primary font-semibold text-black' : 'bg-surface text-textMain'}`}
               onClick={() => setTab(item)}>{item === 'phone' ? t('Móvil', 'Phone') : t('Email', 'Email')}</button>)}
           </div>}
-          <div id={`${tabId}-panel`} role={channels.email ? 'tabpanel' : undefined}
+  </>
+  const content = <>
+    {state.status === 'loading' && <p role="status">{t('Cargando premios…', 'Loading prizes…')}</p>}
+    {state.status === 'error' && <p role="alert">{t('No se pudieron cargar los premios para la vista previa.', 'Could not load prizes for the preview.')}</p>}
+    {state.status === 'ready' && !state.prizes.length && <p>{t('Asigna un premio a una condición para previsualizarlo.', 'Assign a prize to a condition to preview it.')}</p>}
+    {state.status === 'ready' && prize && (prize.source === 'kivly'
+      ? <p role="status">{t('La vista previa de premios Kivly no está disponible.', 'Preview is not available for Kivly prizes.')}</p>
+      : !channels ? <p role="status">{t('Esperando los canales de entrega…', 'Waiting for delivery channels…')}</p>
+        : <>
+          <div id={`${tabId}-panel`} className={phonePreview ? 'h-full' : undefined} role={channels.email ? 'tabpanel' : undefined}
             aria-labelledby={channels.email ? `${tabId}-${tab}` : undefined}>
           {tab === 'email' && channels.email ? <>
             {emailLogo.status === 'loading' && <p role="status">{t('Cargando logo del correo…', 'Loading email logo…')}</p>}
@@ -118,7 +119,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
             {emailLogo.status === 'ready' && <EmailPreview prize={prize} logoUrl={emailLogo.url} />}
           </> : <>
             {frameStatus === 'loading' && <p role="status">{t('Cargando apariencia…', 'Loading appearance…')}</p>}
-            {frameStatus === 'error' && <p role="alert">{t('No se pudo cargar la apariencia de la partida. Recarga el formulario desde Client.', 'Could not load the event appearance. Reload the form from Client.')}</p>}
+            {frameStatus === 'error' && <p role="alert">{t('No se pudo cargar la apariencia de la partida. Recarga el formulario desde Registro.', 'Could not load the event appearance. Reload the form from Registration.')}</p>}
             {frameStatus === 'ready' && <ParticipantPhonePreview gameType={gameType} screen="play" language={language} {...frame}
                 label={t('Vista previa del premio en móvil', 'Phone prize preview')}>
                 <section className="space-y-3">
@@ -134,7 +135,15 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
               </ParticipantPhonePreview>}
           </>}
           </div>
-        </>}
-    </>}
+        </>)}
+  </>
+  const footer = <p className="text-xs text-textSub">{t('Ejemplo de un premio adjudicado; no genera ni entrega premios reales.', 'Example of an awarded prize; no real prizes are generated or delivered.')}</p>
+  if (phonePreview) return <ConfigurationPhonePreview targets={phonePreview} controls={controls} footer={footer}>{content}</ConfigurationPhonePreview>
+  return <aside aria-label={t('Vista previa de entrega', 'Delivery preview')}
+    className="configuration-panel flex flex-col gap-3 lg:overflow-y-auto">
+    <h3 className="font-semibold">{t('Vista previa de entrega', 'Delivery preview')}</h3>
+    {footer}
+    {controls}
+    {content}
   </aside>
 }

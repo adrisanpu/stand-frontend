@@ -308,15 +308,15 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
   }
 
   const field = 'h-10 rounded-md border border-current/20 bg-surface px-3 text-sm text-textMain disabled:cursor-not-allowed disabled:opacity-50'
-  const section = 'space-y-3 rounded-lg border border-current/10 p-4'
-  const heading = 'text-sm font-semibold'
+  const section = embedded ? 'configuration-panel space-y-4' : 'space-y-3 rounded-lg border border-current/10 p-4'
+  const heading = embedded ? 'font-semibold' : 'text-sm font-semibold'
   const toggle = (checked: boolean) => `relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 disabled:opacity-50 ${checked ? 'bg-primary' : 'bg-gray-600'}`
   const knob = (checked: boolean) => `absolute left-[2px] top-[2px] h-5 w-5 rounded-full border border-gray-300 bg-white transition-transform ${checked ? 'translate-x-full' : ''}`
-  const body = <div className="space-y-4">
-    <section aria-labelledby="raffle-conditions-title" className={section}>
+  const body = <div className={embedded ? 'grid gap-4 lg:grid-cols-2' : 'space-y-4'}>
+    <section aria-labelledby="raffle-conditions-title" className={embedded ? `${section} lg:col-span-2` : section}>
       <h3 id="raffle-conditions-title" className={heading}>{t('Condiciones para participar', 'Entry conditions')}</h3>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label htmlFor="raffle-eligibility" className="space-y-1 text-sm text-textSub">
+        <label htmlFor="raffle-eligibility" className="min-w-0 space-y-1 text-sm text-textSub">
           <span className="block">{t('Aplicable a', 'Eligible participants')}</span>
           <select id="raffle-eligibility" value={eligibilityMode} className={`${field} w-full`}
             onChange={(e) => setEligibilityMode(e.target.value as EligibilityMode)}>
@@ -325,7 +325,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
             <option value="validated">{['STACK', 'DRIVE', 'CROSS'].includes(gameType ?? '') ? t('Partida completada', 'Game completed') : t('Validados', 'Validated')}</option>
           </select>
         </label>
-        <label htmlFor="number-of-winners" className="space-y-1 text-sm text-textSub">
+        <label htmlFor="number-of-winners" className="min-w-0 space-y-1 text-sm text-textSub">
           <span className="block">{t('Número de ganadores', 'Number of winners')}</span>
           <input id="number-of-winners" type="number" min="1" value={numberOfWinners}
             onChange={(e) => handleNumberChange(e.target.value)} className={`${field} w-full tabular-nums`} />

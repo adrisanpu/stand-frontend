@@ -5,7 +5,7 @@
   min-height: 100%;
   overflow: hidden;
   background:
-    radial-gradient(circle at 50% 24%, #fcfaf4 0%, #f5efe2 55%, #ebe2cf 100%);
+    var(--game-backdrop, radial-gradient(circle at 50% 24%, #fcfaf4 0%, #f5efe2 55%, #ebe2cf 100%));
   color: #1f1b16;
   user-select: none;
   -webkit-tap-highlight-color: transparent;

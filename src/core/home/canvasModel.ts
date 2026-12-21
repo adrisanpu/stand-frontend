@@ -1,4 +1,4 @@
-export const HOME_ITEM_TYPES = ['qr', 'logo', 'players', 'ranking', 'raffle', 'prizes', 'text'] as const
+export const HOME_ITEM_TYPES = ['qr', 'logo', 'demo', 'players', 'ranking', 'raffle', 'prizes', 'text'] as const
 export type HomeItemType = typeof HOME_ITEM_TYPES[number]
 export type HomeOrientation = 'landscape' | 'portrait'
 export const HOME_STYLE_FIELDS = ['backgroundColor', 'accentColor', 'color', 'fontSize', 'bold'] as const
@@ -26,7 +26,7 @@ export type HomeBackgroundUrls = Record<HomeOrientation, string | null>
 export const HOME_UNIT = 60
 export const HOME_GRID = { landscape: { cols: 32, rows: 18 }, portrait: { cols: 18, rows: 32 } }
 export const HOME_MIN_SIZE: Record<HomeItemType, { w: number; h: number }> = {
-  qr: { w: 4, h: 5 }, logo: { w: 3, h: 2 }, players: { w: 4, h: 2 },
+  qr: { w: 4, h: 5 }, logo: { w: 3, h: 2 }, demo: { w: 6, h: 6 }, players: { w: 4, h: 2 },
   ranking: { w: 4, h: 5 }, raffle: { w: 4, h: 4 }, prizes: { w: 4, h: 2 }, text: { w: 2, h: 1 },
 }
 
@@ -91,6 +91,11 @@ export function validateHomeCanvas(value: unknown): value is HomeCanvasConfig {
   return true
 }
 
+export function homeText(item: HomeItem, t: (es: string, en: string) => string) {
+  return item.text ?? (item.id === 'home-text' ? t('Escanea para jugar', 'Scan to play') : '')
+}
+
+// Legacy layouts are still readable; the server owns the new event template.
 export function initialHomeCanvas(ranking: boolean, raffle: boolean): HomeCanvasConfig {
   const make = (type: HomeItemType, x: number, y: number, w: number, h: number): HomeItem => ({ id: type, type, x, y, w, h })
   return {

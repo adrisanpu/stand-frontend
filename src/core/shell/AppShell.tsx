@@ -23,6 +23,8 @@ import { stackPrizePromotions } from '../widgets/stackPrizePromotions'
 import type { OperatorGame } from '../../api/operatorGames'
 import type { GameFormConfig } from '../formConfig'
 import HomeCanvas from '../home/HomeCanvas'
+import type { HomeDemoData } from '../home/HomeDemo'
+import { homePreviewTheme } from '../home/previewTheme'
 import HomeAdminButton from '../home/HomeAdminButton'
 import { validateHomeCanvas, type HomeCanvasConfig, type HomeBackgroundUrls } from '../home/canvasModel'
 import type { ParticipantFieldsConfig } from '../../api/publicApi'
@@ -37,6 +39,7 @@ type Metadata = {
   prizeCatalog?: PrizeCatalog
   rewardRules?: StackPrizePromotion[]
   homeCanvas: HomeCanvasConfig
+  homeDemo?: HomeDemoData
   homeBackgroundUrls: HomeBackgroundUrls
 }
 
@@ -171,10 +174,11 @@ function AppContent({ initialGame, onReturnToAdmin }: AppShellProps) {
 
   return <ThemeProvider game={gameDefinition ?? null} appearance={current?.formConfig?.appearance ?? userMedia?.appearance ?? undefined}>
     <div lang={language} className="relative bg-club text-textMain font-sans h-dvh w-full flex flex-col overflow-hidden">
-      <main className="flex-1 min-h-0 min-w-0">
+      <main className="flex-1 min-h-0 min-w-0" style={current?.homeCanvas[orientation].items.some(item => item.type === 'demo')
+        ? homePreviewTheme(gameDefinition, current.formConfig?.appearance ?? userMedia?.appearance ?? null) : undefined}>
         {ready && gameId && gameName ? <HomeCanvas composition={current.homeCanvas[orientation]} orientation={orientation}
           gameId={gameId} gameName={gameName} gameType={gameDefinition?.id} logoSrc={logo} backgroundUrl={current.homeBackgroundUrls[orientation]}
-          defaultBackgroundUrl={gameDefinition?.assets?.backgroundImage} fit stretch
+          defaultBackgroundUrl={gameDefinition?.assets?.backgroundImage} homeDemo={current.homeDemo} fit stretch
           players={<Players gameName={gameName} gameId={gameId} gameType={gameType ?? undefined}
             compact countersOnly={gameDefinition?.id === 'EMPAREJA2'} />}
           ranking={showRanking ? <Ranking gameId={gameId} gameType={gameType ?? undefined} compact

@@ -35,6 +35,26 @@ async function mount(advanced = true) {
   return dirty
 }
 
+it('edits the translated prompt and adds, moves and removes a single demo on the current canvas', async () => {
+  saved.gameType = 'LETRAS'
+  saved.homeCanvas.landscape.items = [{ id: 'home-text', type: 'text', x: 0, y: 0, w: 14, h: 3 }]
+  await mount(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Mover Texto' }))
+  fireEvent.change(screen.getByDisplayValue('Escanea para jugar'), { target: { value: '¡Participa!' } })
+  const add = screen.getByRole('button', { name: 'Añadir Demostración' })
+  fireEvent.click(add)
+  expect(add).toBeDisabled()
+  expect(screen.queryByTestId('default-background')).toBeNull()
+  const move = screen.getByRole('button', { name: 'Mover Demostración' })
+  const item = move.closest<HTMLElement>('[data-home-item]')!
+  const left = parseFloat(item.style.left)
+  fireEvent.keyDown(move, { key: 'ArrowRight' })
+  expect(parseFloat(item.style.left)).toBe(left + 60)
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar componente' }))
+  expect(add).toBeEnabled()
+  expect(screen.getByText('¡Participa!')).toBeInTheDocument()
+})
+
 it('groups background and font settings without showing or loading a background library', async () => {
   await mount()
   expect(screen.getByTestId('default-background')).toHaveAttribute('data-game', 'T1MER')
@@ -447,7 +467,9 @@ it('shows styles and resize controls only for the selected component', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Añadir Texto' }))
   fireEvent.click(screen.getByRole('button', { name: 'Añadir Jugadores' }))
   expect(screen.queryByRole('button', { name: 'Redimensionar Texto' })).not.toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Jugadores', level: 4 })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Editar selección' })).toContainElement(
+    screen.getByRole('heading', { name: 'Jugadores', level: 3 }),
+  )
   expect(screen.getByLabelText('Fondo del componente')).toBeInTheDocument()
   expect(screen.queryByLabelText('Texto', { selector: 'textarea' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Mover Texto' }))

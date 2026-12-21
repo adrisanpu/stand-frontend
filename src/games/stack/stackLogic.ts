@@ -20,6 +20,8 @@ export const STACK_PLACING_SECONDS = 0.22
 
 export const STACK_SKINS = ['blocks', 'pizza', 'baklava'] as const
 export type StackSkin = typeof STACK_SKINS[number]
+export const STACK_SCENARIOS = ['blocks', 'pizza', 'baklava'] as const
+export type StackScenario = typeof STACK_SCENARIOS[number]
 
 export type StackConfig = {
   configVersion: '1'
@@ -33,6 +35,8 @@ export type StackConfig = {
   movementRange: number
   /** Visual only; configs stored before skins existed omit it and render as blocks. */
   skin?: StackSkin
+  /** Legacy attempts used the backdrop matching their piece. */
+  scenario?: StackScenario
 }
 
 export const DEFAULT_STACK_CONFIG: StackConfig = {
@@ -46,6 +50,7 @@ export const DEFAULT_STACK_CONFIG: StackConfig = {
   layerHeight: 0.24,
   movementRange: 4,
   skin: 'blocks',
+  scenario: 'blocks',
 }
 
 export function isStackConfig(value: unknown): value is StackConfig {
@@ -53,7 +58,8 @@ export function isStackConfig(value: unknown): value is StackConfig {
   const config = value as Record<string, unknown>
   const positiveFields = ['initialSpeed', 'maxSpeed', 'initialWidth', 'initialDepth', 'layerHeight', 'movementRange']
   if (config.configVersion !== '1') return false
-  if (config.skin !== undefined && !STACK_SKINS.includes(config.skin as StackSkin)) return false
+  if (config.skin !== undefined && !STACK_SKINS.some(id => id === config.skin)) return false
+  if (config.scenario !== undefined && !STACK_SCENARIOS.some(id => id === config.scenario)) return false
   if (!positiveFields.every((key) => typeof config[key] === 'number' && Number.isFinite(config[key]) && config[key] > 0)) {
     return false
   }

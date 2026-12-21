@@ -19,6 +19,7 @@ import ConfigurationActions from '../ui/ConfigurationActions'
 import { hasOverlayGameModule } from '../gameRuntime/registry'
 import { FORM_SECTIONS, formSectionEqual, withFormSection, type FormSection } from './formSections'
 import { validateEventLogo } from './eventLogo'
+import ConfigurationPhonePreview, { type ConfigurationPhoneTargets } from './ConfigurationPhonePreview'
 
 function RegistrationFieldCard({ name, type, enabled, enableLabel, onEnabledChange, required, requiredLabel, onRequiredChange, locked = false }: {
   name: string; type: string; enabled: boolean; enableLabel: string
@@ -30,7 +31,7 @@ function RegistrationFieldCard({ name, type, enabled, enableLabel, onEnabledChan
   const toggle = 'peer sr-only'
   const track = 'relative h-6 w-11 shrink-0 rounded-full bg-[#77736c] transition-colors peer-checked:bg-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary peer-disabled:opacity-50'
   const knob = 'absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5'
-  return <div className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${enabled ? 'border-primary/40 bg-primary/5' : 'border-current/15 bg-surface'}`}>
+  return <div className={`flex flex-wrap items-center gap-3 rounded-xl p-3 ${enabled ? 'bg-primary/10' : 'bg-surface'}`}>
     <label className="relative inline-flex shrink-0 cursor-pointer items-center">
       <input type="checkbox" className={toggle} aria-label={enableLabel} checked={enabled}
         disabled={!onEnabledChange || locked} onChange={event => onEnabledChange?.(event.target.checked)} />
@@ -56,8 +57,10 @@ function RegistrationFieldCard({ name, type, enabled, enableLabel, onEnabledChan
   </div>
 }
 
-export default function GameFormSettings({ gameId, gameName, readOnly = false, section, prizeCatalog, stageSettings, onDirtyChange, onBusyChange, onReadyChange, onSectionDirtyChange, onFrameChange, onFrameStatusChange, onSaved }: {
+export default function GameFormSettings({ gameId, gameName, readOnly = false, section, prizeCatalog, stageSettings, gameStyle, onDirtyChange, onBusyChange, onReadyChange, onSectionDirtyChange, onFrameChange, onFrameStatusChange, onSaved, phonePreview }: {
+  gameStyle?: ParticipantPhoneFrame['gameStyle']
   stageSettings?: ParticipantPhoneFrame['stageSettings']
+  phonePreview?: ConfigurationPhoneTargets
   gameId: string
   gameName?: string
   readOnly?: boolean
@@ -96,7 +99,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
   const [canvasMounted, setCanvasMounted] = useState(section === 'appearance')
   useEffect(() => { if (section === 'appearance') setCanvasMounted(true) }, [section])
   const dirty = !!draft && !!confirmed && JSON.stringify(draft) !== JSON.stringify(formDraft(confirmed))
-  const activeFormSection: FormSection = section === 'client' || section === 'questionnaire' ? section : 'registration'
+  const activeFormSection: FormSection = section === 'questionnaire' ? section : 'registration'
   const sectionDirty = !!draft && !!confirmed && !formSectionEqual(formDraft(confirmed), draft, activeFormSection)
   const callbacks = useRef({ onBusyChange, onDirtyChange, onReadyChange, onSectionDirtyChange, onFrameChange, onFrameStatusChange, t })
   callbacks.current = { onBusyChange, onDirtyChange, onReadyChange, onSectionDirtyChange, onFrameChange, onFrameStatusChange, t }
@@ -212,9 +215,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
         if (target) onSaved?.(target)
         setStatus(section === 'questionnaire'
           ? t('Cuestionario guardado y confirmado.', 'Questionnaire saved and confirmed.')
-          : section === 'client'
-            ? t('Configuración de cliente guardada y confirmada.', 'Client settings saved and confirmed.')
-            : t('Formulario guardado y confirmado.', 'Form saved and confirmed.'))
+          : t('Formulario guardado y confirmado.', 'Form saved and confirmed.'))
       } catch (reason) {
         setUncertain(true)
         throw new Error(`${t('No se ha confirmado el guardado. Recarga antes de reintentar.', 'Saving was not confirmed. Reload before retrying.')} ${reason instanceof Error ? reason.message : ''}`)
@@ -255,6 +256,9 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
         onClick={() => setReload(value => value + 1)} />
       </ConfigurationActions>
     </div>
+    {phonePreview && <ConfigurationPhonePreview targets={phonePreview}>
+      {error ? <p role="alert">{error}</p> : <p role="status">{t('Cargando formulario…', 'Loading form…')}</p>}
+    </ConfigurationPhonePreview>}
   </div>
 
   const config = draft.formConfig
@@ -272,7 +276,40 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
   const activeQuestionId = selectedQuestionId && draft.questions.some(question => question.id === selectedQuestionId)
     ? selectedQuestionId : draft.questions[0]?.id
 
-  return <div className={section === 'appearance' || section === 'registration' || section === 'client' ? 'flex h-full min-h-0 flex-col gap-2' : 'space-y-4'}>
+  const previewControls = <>
+    <div className={section ? 'configuration-qr' : 'flex shrink-0 items-center gap-2 rounded-lg border border-current/15 p-3'}>
+      <QRCode data={confirmed.joinUrl} size={80} margin={4} alt={t('QR de participación', 'Participant QR code')} className="!bg-white !p-1" />
+      <a className="min-w-0 text-sm underline" href={confirmed.joinUrl} target="_blank" rel="noreferrer">{t('Abrir enlace de participación', 'Open participant link')}</a>
+    </div>
+    {!section && <div role="tablist" aria-label={t('Vista previa', 'Preview')} className="flex gap-2 text-sm">
+      {(['registration', 'quiz'] as const).map(item => <button key={item} type="button" role="tab"
+        id={`form-preview-tab-${item}`} aria-controls="form-preview-panel" aria-selected={preview === item}
+        className={`rounded-lg px-3 py-2 ${preview === item ? 'bg-primary/20 font-semibold' : ''}`}
+        onClick={() => setPreview(item)}>{item === 'registration' ? t('Registro', 'Registration') : t('Cuestionario', 'Questionnaire')}</button>)}
+    </div>}
+  </>
+  const previewContent = <article role={section ? 'region' : 'tabpanel'} id="form-preview-panel"
+    aria-labelledby={!section ? `form-preview-tab-${preview}` : undefined}
+    aria-label={section ? t('Vista previa', 'Preview') : undefined}
+    className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+    <ParticipantPhonePreview gameType={confirmed.gameType} screen="form" language={defaultLanguage} stageSettings={stageSettings} gameStyle={gameStyle}
+      label={t('Vista en el móvil del participante', 'Participant phone view')} {...frame} prizeCatalog={prizeCatalog}>
+      {preview === 'registration' ? <JoinForm preview gameId={gameId} onJoined={() => undefined} gameMeta={{
+        ok: true, gameId, gameType: confirmed.gameType, isActive: true,
+        playerCount: 0, validatedCount: 0, recentPairs: [], joinUrl: confirmed.joinUrl,
+        participantFields: resolveParticipantFields(draft.participantFields),
+        formConfig: { ...config, registrationTitle: config.registrationTitle || (defaultLanguage === 'en' ? 'Join in' : 'Participa') },
+        formLogoUrl: frame.logoUrl, formBannerUrl: frame.bannerUrl,
+        loyalty: confirmed.loyalty, prizeCatalog,
+      }} /> : <QuizCard title={config.quizTitle || undefined}
+        description={config.quizDescription} logoUrl={frame.logoUrl} bannerUrl={frame.bannerUrl}
+        questions={draft.questions} answers={answers} namePrefix="form-preview"
+        activeQuestionId={activeQuestionId}
+        onChange={(id, value) => setAnswers(current => ({ ...current, [id]: value }))} />}
+    </ParticipantPhonePreview>
+  </article>
+  const previewFooter = <p className="text-xs">{t('La vista previa no registra participantes ni envía respuestas. El enlace muestra la versión guardada.', 'Preview does not register participants or submit answers. The link shows the saved version.')}</p>
+  return <div className={section ? 'flex h-full min-h-0 flex-col gap-3' : 'space-y-4'}>
     {section !== 'appearance' && !features.playerForms && <p role="status">{t('El cuestionario está disponible en el plan Event 24h. Puedes editar los textos y los campos opcionales del registro.', 'Questionnaires are available on the Event 24h plan. You can edit registration text and optional fields.')}</p>}
     {(readOnly || confirmed.readOnly) && <p role="status">{t('Formulario en modo solo lectura.', 'This form is read only.')}</p>}
     {(!section || section === 'questionnaire') && confirmed.locked && <p role="status">{features.playerForms
@@ -282,6 +319,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
       {section === 'appearance' && error && <p role="alert">{error}</p>}
       {section === 'appearance' && status && <p role="status">{status}</p>}
       <HomeCanvasEditor gameId={gameId} gameName={gameName ?? gameId} appearance={config.appearance}
+        stageSettings={stageSettings} gameStyle={gameStyle}
         onSaved={() => onSaved?.('appearance')}
         actionsActive={section === 'appearance'}
         logoSrc={imageUrl('logo')} advanced={features.advancedCustomization}
@@ -295,17 +333,18 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
           callbacks.current.onBusyChange?.(value || busyRef.current)
         }} />
     </div>}
-    {section !== 'appearance' && <div className={`grid lg:grid-cols-2 ${section === 'registration' || section === 'client' ? 'min-h-0 flex-1 gap-2 overflow-y-auto lg:overflow-hidden' : 'gap-6'}`}>
-      <div className={`min-w-0 ${section === 'registration' || section === 'client' || section === 'questionnaire' ? 'space-y-2 rounded-xl border border-current/20 bg-surface p-2 sm:p-3' : 'space-y-4'} ${section === 'registration' || section === 'client' ? 'lg:min-h-0 lg:overflow-y-auto' : ''}`}>
-        <fieldset disabled={disabled} className={section === 'registration' || section === 'questionnaire' ? 'space-y-2' : 'space-y-4'}>
-          <legend className={section === 'registration' || section === 'questionnaire' ? 'mb-2 text-sm font-semibold' : 'mb-3 text-lg font-semibold'}>{t('Contenido', 'Content')}</legend>
-          {(!section || section === 'client') && <div className="flex flex-wrap items-center gap-2 text-sm">
+    {section !== 'appearance' && <div className={phonePreview ? 'min-h-0 flex-1' : `grid lg:grid-cols-2 ${section ? 'configuration-split flex-1' : 'gap-6'}`}>
+      <div className={`min-w-0 space-y-4 ${section ? 'configuration-panel lg:overflow-y-auto' : ''} ${phonePreview ? 'h-full' : ''}`}>
+        <fieldset disabled={disabled} className="min-w-0 space-y-4">
+          {section !== 'questionnaire' && <legend className="font-semibold">{section
+            ? t('Formulario de registro', 'Registration form') : t('Contenido', 'Content')}</legend>}
+          {(!section || section === 'registration') && <div className="flex flex-wrap items-center gap-2 text-sm">
             <LanguageSelect label={t('Idioma por defecto', 'Default language')} value={defaultLanguage}
               onChange={value => changeConfig({ defaultLanguage: value })} />
           </div>}
-          {(!section || section === 'client') && hasOverlayGameModule(confirmed.gameType) && (
-            <fieldset className="space-y-2 rounded-lg border border-current/15 p-2">
-              <legend className="px-1 text-sm font-medium">{t('Modo de la capa común', 'Common overlay mode')}</legend>
+          {(!section || section === 'registration') && hasOverlayGameModule(confirmed.gameType) && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">{t('Modo de la capa común', 'Common overlay mode')}</legend>
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Modo de la capa común', 'Common overlay mode')}>
                 {([
                   ['dark', t('Oscuro', 'Dark')],
@@ -333,12 +372,12 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
                 })}
               </div>
               <p className="text-xs text-textSub">
-                {t('Se aplica a las capas de registro, cuestionario, premios y ranking sobre el escenario.', 'Applies to registration, questionnaire, prize, and leaderboard overlays over the stage.')}
+                {t('Define el aspecto del registro, el cuestionario, los premios y el ranking.', 'Sets the appearance of registration, the questionnaire, prizes and the leaderboard.')}
               </p>
             </fieldset>
           )}
-          {(!section || section === 'client') && <fieldset disabled={!features.advancedCustomization} className="space-y-2 rounded-lg border border-current/15 p-2">
-            <legend className="px-1 text-sm font-medium">{t('Logo de la partida', 'Event logo')}</legend>
+          {(!section || section === 'registration') && <fieldset disabled={!features.advancedCustomization} className="space-y-2">
+            <legend className="text-sm font-medium">{t('Logo de la partida', 'Event logo')}</legend>
             {!features.advancedCustomization && <p className="text-xs">{t('Disponible en el plan Event 24h.', 'Available on the Event 24h plan.')}</p>}
             <div className="flex items-center gap-2">
               <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-current/20 px-3 text-xs hover:bg-primary/10 focus-within:outline focus-within:outline-2 focus-within:outline-primary [&:has(input:disabled)]:cursor-not-allowed [&:has(input:disabled)]:opacity-50">
@@ -374,11 +413,11 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
               </label>
               {config.logoKey && <IconButton icon="delete" label={t('Quitar logo', 'Remove logo')} onClick={() => changeConfig({ logoKey: null })} />}
             </div>
-            <p className="text-xs text-textSub">{t('Aparece en registro, cuestionario, premios y ranking. Si no subes uno, se usa el logo del juego.', 'Shown on registration, questionnaire, prizes and leaderboard. Without one, the game logo is used.')}</p>
+            <p className="text-xs text-textSub">{t('Si no subes un logo, se usa el del juego.', 'If you don’t upload a logo, the game logo is used.')}</p>
             <p className="text-xs text-textSub">{t('PNG, JPG o WebP: lado más largo de al menos 960 px. También se admite SVG. Máximo 5 MB.', 'PNG, JPG or WebP: longest side at least 960 px. SVG is also supported. Maximum 5 MB.')}</p>
           </fieldset>}
-          {(!section || section === 'registration') && <fieldset className="space-y-2 rounded-xl border border-current/15 p-3 text-sm">
-            <legend className="px-1 font-medium">{t('Campos de registro', 'Registration fields')}</legend>
+          {(!section || section === 'registration') && <fieldset className="min-w-0 space-y-2 text-sm">
+            <legend className="text-base font-semibold">{t('Campos de registro', 'Registration fields')}</legend>
             <p className="text-xs text-textSub">{t('Configura los datos que solicitarás a los participantes.', 'Choose which details to request from participants.')}</p>
             <div className="space-y-2">
               {[{ name: t('Email', 'Email'), type: 'Email' }, { name: t('Nombre completo', 'Full name'), type: t('Texto', 'Text') }].map(field =>
@@ -410,8 +449,8 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
               ? t('El teléfono es obligatorio para la integración con el club.', 'Phone is required for the club integration.')
               : t('El teléfono es obligatorio para enviar los premios por email.', 'Phone is required to send prizes by email.')}</p>}
           </fieldset>}
-          {(!section || section === 'questionnaire') && <fieldset className="space-y-2 rounded-xl border border-current/15 p-3">
-            <legend className="px-1 font-medium">{t('Cuestionario', 'Questionnaire')}</legend>
+          {(!section || section === 'questionnaire') && <fieldset className="min-w-0 space-y-3">
+            <legend className="font-semibold">{t('Cuestionario', 'Questionnaire')}</legend>
             <label className="block text-sm">{t('Momento del cuestionario', 'Questionnaire timing')}
               <select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2"
                 disabled={!features.playerForms && confirmed.formConfig.quizMoment === 'disabled'}
@@ -432,13 +471,13 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
               className="grid gap-1.5 sm:grid-cols-2">
               {draft.questions.map((question, index) => <button key={question.id} type="button"
                 aria-pressed={question.id === activeQuestionId}
-                className={`min-w-0 rounded-lg border px-3 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${question.id === activeQuestionId ? 'border-primary bg-primary/10' : 'border-current/15'}`}
+                className={`min-h-11 min-w-0 rounded-xl border px-3 py-2 text-left text-sm [overflow-wrap:anywhere] ${question.id === activeQuestionId ? 'border-primary bg-primary/10' : 'border-current/15 bg-surface'}`}
                 onClick={() => setSelectedQuestionId(question.id)}>
                 <span className="font-semibold">{index + 1}.</span> {question.text.trim() || t('Nueva pregunta', 'New question')}
               </button>)}
             </div>}
-            <fieldset disabled={confirmed.locked || !features.playerForms} className="space-y-2">
-            {draft.questions.map((question, index) => question.id === activeQuestionId && <fieldset key={question.id} className="space-y-2 border-t border-current/15 pt-2">
+            <fieldset disabled={confirmed.locked || !features.playerForms} className="min-w-0 space-y-3">
+            {draft.questions.map((question, index) => question.id === activeQuestionId && <fieldset key={question.id} className="min-w-0 space-y-3 border-t border-current/15 pt-2">
               <legend className="text-sm font-medium">{t('Pregunta', 'Question')} {index + 1}</legend>
               <label className="block text-sm">{t('Texto de la pregunta', 'Question text')} {index + 1}
                 <input className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2"
@@ -467,7 +506,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
                 </label>)}
               </div>}
               {question.options.map((option, optionIndex) => <div key={optionIndex} className="flex items-end gap-2">
-                <label className="flex-1 text-sm">{t('Opción', 'Option')} {index + 1}.{optionIndex + 1}
+                <label className="min-w-0 flex-1 text-sm">{t('Opción', 'Option')} {index + 1}.{optionIndex + 1}
                   <input className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={option.title} maxLength={200}
                     onChange={event => updateQuestion(index, { options: question.options.map((item, i) => i === optionIndex ? { ...item, title: event.target.value } : item) })} />
                 </label>
@@ -503,15 +542,15 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
         </fieldset>
         {error && <p role="alert">{error}</p>}
         {status && <p role="status">{status}</p>}
-        <div className={`flex flex-wrap items-center justify-between gap-2 ${section === 'registration' ? '' : 'border-t border-current/15 pt-4'}`}>
-          {(section ? sectionDirty : dirty) && section !== 'registration' && <p className="text-xs">{t('Cambios sin guardar', 'Unsaved changes')}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!section && dirty && <p className="text-xs">{t('Cambios sin guardar', 'Unsaved changes')}</p>}
           <div className="ml-auto flex items-center gap-2">
             <ConfigurationActions>
-            {sectionDirty && section === 'registration' && <span role="status" className="text-xs text-textSub">{t('Sin guardar', 'Unsaved')}</span>}
+            {section && sectionDirty && <span role="status" className="text-xs text-textSub">{t('Sin guardar', 'Unsaved')}</span>}
             <IconButton icon="reload" className="!h-11 !w-11" label={t('Recargar formulario', 'Reload form')} disabled={busy}
               onClick={() => (section ? sectionDirty : dirty) ? setDiscardReload(true) : restore()} />
             <SaveButton iconOnly disabled={disabled || !(section ? sectionDirty : dirty)} onClick={save}>
-              {section === 'client' ? t('Guardar client', 'Save client') : section === 'questionnaire' ? t('Guardar cuestionario', 'Save questionnaire') : t('Guardar formulario', 'Save form')}
+              {section === 'questionnaire' ? t('Guardar cuestionario', 'Save questionnaire') : t('Guardar formulario', 'Save form')}
             </SaveButton>
             </ConfigurationActions>
           </div>
@@ -524,43 +563,15 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
           <button type="button" className="underline" onClick={() => setDiscardReload(false)}>{t('Seguir editando', 'Keep editing')}</button>
         </div>}
       </div>
-      <aside className={`flex min-w-0 flex-col lg:max-h-[calc(92dvh-13rem)] lg:overflow-hidden ${section === 'registration' || section === 'client' ? 'min-h-0 gap-2 lg:h-full' : 'gap-4 lg:self-start'}`}
+      {phonePreview ? <ConfigurationPhonePreview targets={phonePreview} transitionKey={section} controls={previewControls} footer={previewFooter}>
+        {previewContent}
+      </ConfigurationPhonePreview> : <aside className={`flex min-w-0 flex-col gap-3 lg:overflow-hidden ${section ? 'configuration-panel min-h-0 lg:h-full' : 'lg:max-h-[calc(92dvh-13rem)] lg:self-start'}`}
         aria-label={t('Vista previa del formulario', 'Form preview')}>
-        <div className={`flex shrink-0 items-center gap-2 rounded-lg border border-current/15 ${section === 'registration' ? 'p-2' : 'p-3'}`}>
-          <QRCode data={confirmed.joinUrl} size={80} margin={4} alt={t('QR de participación', 'Participant QR code')} className="!bg-white !p-1" />
-          <a className="min-w-0 break-all text-sm underline" href={confirmed.joinUrl} target="_blank" rel="noreferrer">{t('Abrir enlace de participación', 'Open participant link')}</a>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-semibold">{t('Vista previa', 'Preview')}</h3>
-          {!section && <div role="tablist" aria-label={t('Vista previa', 'Preview')} className="flex gap-2 text-sm">
-            {(['registration', 'quiz'] as const).map(section => <button key={section} type="button" role="tab"
-              id={`form-preview-tab-${section}`} aria-controls="form-preview-panel" aria-selected={preview === section}
-              className={`rounded-lg px-3 py-2 ${preview === section ? 'bg-primary/20 font-semibold' : ''}`}
-              onClick={() => setPreview(section)}>{section === 'registration' ? t('Registro', 'Registration') : t('Cuestionario', 'Questionnaire')}</button>)}
-          </div>}
-        </div>
-        <article role={section ? 'region' : 'tabpanel'} id="form-preview-panel"
-          aria-labelledby={!section ? `form-preview-tab-${preview}` : undefined}
-          aria-label={section ? t('Vista previa', 'Preview') : undefined}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <ParticipantPhonePreview gameType={confirmed.gameType} screen="form" language={defaultLanguage} stageSettings={stageSettings}
-            label={t('Vista en el móvil del participante', 'Participant phone view')} {...frame} prizeCatalog={prizeCatalog}>
-            {preview === 'registration' ? <JoinForm preview gameId={gameId} onJoined={() => undefined} gameMeta={{
-              ok: true, gameId, gameType: confirmed.gameType, isActive: true,
-              playerCount: 0, validatedCount: 0, recentPairs: [], joinUrl: confirmed.joinUrl,
-              participantFields: resolveParticipantFields(draft.participantFields),
-              formConfig: { ...config, registrationTitle: config.registrationTitle || (defaultLanguage === 'en' ? 'Join in' : 'Participa') },
-              formLogoUrl: frame.logoUrl, formBannerUrl: frame.bannerUrl,
-              loyalty: confirmed.loyalty, prizeCatalog,
-            }} /> : <QuizCard title={config.quizTitle || undefined}
-              description={config.quizDescription} logoUrl={frame.logoUrl} bannerUrl={frame.bannerUrl}
-              questions={draft.questions} answers={answers} namePrefix="form-preview"
-              activeQuestionId={activeQuestionId}
-              onChange={(id, value) => setAnswers(current => ({ ...current, [id]: value }))} />}
-          </ParticipantPhonePreview>
-        </article>
-        <p className="text-xs">{t('La vista previa no registra participantes ni envía respuestas. El enlace muestra la versión guardada.', 'Preview does not register participants or submit answers. The link shows the saved version.')}</p>
-      </aside>
+        <h3 className="font-semibold">{t('Vista previa', 'Preview')}</h3>
+        {previewControls}
+        {previewContent}
+        {previewFooter}
+      </aside>}
     </div>}
   </div>
 }

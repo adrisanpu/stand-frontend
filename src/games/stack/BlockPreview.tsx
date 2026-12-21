@@ -52,13 +52,13 @@ export default function BlockPreview({ skin }: { skin: StackSkin }) {
       renderer?.dispose()
     }
   }, [skin, revision])
-  return <figure className="flex h-20 w-28 items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1">
+  return <figure className="flex h-24 w-full items-center justify-center rounded-lg bg-black/10 p-1">
     <canvas ref={canvas} width={240} height={160} role="img" aria-label={t('Vista previa del bloque', 'Block preview')}
-      className={`h-[4.5rem] w-[6.75rem] ${failed || !ready ? 'hidden' : ''}`} />
+      className={`h-full w-full object-contain ${failed || !ready ? 'hidden' : ''}`} />
     {!failed && !ready && <p role="status" className="text-center text-[10px] text-textSub">{t('Cargando vista previa...', 'Loading preview...')}</p>}
     {failed && <div role="alert" className="text-center text-[10px] text-amber-300">
       <p>{t('No se pudo mostrar la vista previa 3D.', 'Could not display the 3D preview.')}</p>
-      <button type="button" className="underline" onClick={() => setRevision((value) => value + 1)}>{t('Reintentar', 'Retry')}</button>
+      <button type="button" data-preview-retry className="relative z-10 underline" onClick={() => setRevision((value) => value + 1)}>{t('Reintentar', 'Retry')}</button>
     </div>}
   </figure>
 }

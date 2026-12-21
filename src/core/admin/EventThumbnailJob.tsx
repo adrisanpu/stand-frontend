@@ -103,7 +103,7 @@ export default function EventThumbnailJob({ gameId, onComplete }: Props) {
       <SceneBoundary onError={() => callback.current(null)}>
         <OperatorLanguageProvider initialLanguage={language}>
           {error ? <p role="alert">{error}</p> :
-            <ParticipantPhonePreview screen="play" mode="stage" gameType={gameType} language={language}
+            <ParticipantPhonePreview screen="play" mode="stage" gameType={gameType} gameStyle={data.gameStyle} language={language}
               appearance={data.formConfig?.appearance} logoUrl={data.formLogoUrl} bannerUrl={data.formBannerUrl}
               prizeCatalog={data.prizeCatalog} stageSettings={settings}>
               <PlayableGamePreview gameType={gameType} settings={settings} theme={{

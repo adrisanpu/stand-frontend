@@ -17,7 +17,7 @@ vi.mock('../../api/userMedia', async original => ({ ...await original<typeof imp
 vi.mock('../../games', () => ({
   games: [],
   getGameById: (id: string) => ({
-    id, name: id, showRanking: ['T1MER', 'STACK'].includes(id), assets: { logo: `/images/${id.toLowerCase()}-logo.png` },
+    id, name: id, colors: {}, showRanking: ['T1MER', 'STACK'].includes(id), assets: { logo: `/images/${id.toLowerCase()}-logo.png` },
   }),
 }))
 vi.mock('../widgets/Players', () => ({ default: (props: unknown) => <div data-testid="players" data-props={JSON.stringify(props)}>Jugadores</div> }))
@@ -72,6 +72,22 @@ it.each(['EMPAREJA2', 'T1MER', 'STACK', 'LETRAS', 'RULETA', 'IMPOSTOR', 'BASKET'
   expect(screen.queryByRole('button', { name: 'Configuración' })).not.toBeInTheDocument()
   expect(screen.queryByRole('banner')).not.toBeInTheDocument()
   expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+})
+it('renders the branded demo beside the editable QR prompt without a second game scene', async () => {
+  localStorage.setItem('gameType', 'LETRAS')
+  const data = metadata('LETRAS', { formConfig: { appearance: { colors: { primary: '#123456' } } } })
+  data.homeCanvas.portrait.items = [
+    { id: 'home-text', type: 'text', x: 1, y: 4, w: 16, h: 2 },
+    { id: 'home-qr', type: 'qr', x: 4, y: 6, w: 10, h: 9 },
+    { id: 'home-demo', type: 'demo', x: 0, y: 16, w: 18, h: 16 },
+  ]
+  vi.mocked(api.get).mockResolvedValue(data)
+  render(<AppShell />)
+  expect(await screen.findByText('Escanea para jugar')).toBeInTheDocument()
+  expect(screen.getByTestId('qr')).toHaveAttribute('data-url', getJoinUrl('ABC123', 'web'))
+  expect(screen.getByText('Demostración · LETRAS')).toBeInTheDocument()
+  expect(screen.getByRole('main')).toHaveStyle('--color-primary: #123456')
+  expect(screen.queryByTestId('default-background')).toBeNull()
 })
 it('uses independent saved orientation content and respects intentionally empty designs', async () => {
   const data = metadata()

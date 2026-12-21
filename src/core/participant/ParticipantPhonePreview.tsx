@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { getGameById } from '../../games'
+import { stageStyleProps, type GameStyle } from '../../games/gameStyles'
+import { isStackConfig } from '../../games/stack/stackLogic'
 import { DEFAULT_CROSS_CONFIG, isCrossConfig } from '../../games/cross/crossTypes'
 import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS } from '../../games/empareja2/empareja2Types'
 import { normalizeGameType } from '../gameTypeMap'
@@ -13,6 +15,7 @@ import { ParticipantLanguageProvider, ParticipantLanguageSelector, useParticipan
 import './participant.css'
 
 export type ParticipantPhoneFrame = {
+  gameStyle?: GameStyle
   stageSettings?: Record<string, unknown>
   appearance?: ParticipantAppearance | null
   logoUrl?: string | null
@@ -61,6 +64,7 @@ function PhoneShell({
   mode,
   palette,
   stageSettings,
+  gameStyle,
   logoUrl,
   bannerUrl,
   prizeCatalog,
@@ -81,7 +85,7 @@ function PhoneShell({
   if (registeredModule) {
     if (mode === 'stage') {
       return (
-        <div lang={language} className="play-shell overlay-game-host overlay-game-host--contained font-sans">
+        <div lang={language} {...stageStyleProps(gameType, gameStyle)} className="play-shell overlay-game-host overlay-game-host--contained font-sans">
           {children}
         </div>
       )
@@ -90,6 +94,7 @@ function PhoneShell({
       <OverlayGameHost
         contained
         module={registeredModule}
+        gameStyle={gameStyle}
         language={language}
         overlayMode={screen === 'play' ? 'result' : 'modal'}
         stagePhase="overlay_locked"
@@ -107,6 +112,8 @@ function PhoneShell({
         player={null}
         config={gameType === 'CROSS'
           ? { ...(isCrossConfig(stageSettings) ? stageSettings : DEFAULT_CROSS_CONFIG), language, canStart: false }
+          : gameType === 'STACK' && isStackConfig(stageSettings)
+          ? { stackConfig: stageSettings, canStart: false }
           : gameType === 'EMPAREJA2'
           ? {
               assignment: null,

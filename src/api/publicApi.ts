@@ -1,5 +1,6 @@
 import type { StackConfig, StackPlacement } from '../games/stack/stackLogic'
 import type { CrossConfig } from '../games/cross/crossTypes'
+import { gameVisuals, type GameStyle } from '../games/gameStyles'
 import type { BasketConfig, BasketShot } from '../games/basket/basketLogic'
 import type { ParticipantAppearance } from '../core/theme/appearance'
 import type { FormConfig } from '../core/formConfig'
@@ -102,6 +103,7 @@ export type LetrasConfig = {
 
 export type PublicGameResponse = {
   ok: boolean
+  gameStyle?: GameStyle
   gameId: string
   gameName?: string
   clientLogoUrl?: string | null
@@ -615,8 +617,11 @@ export const publicApi = {
     if (response.ok !== true || !isRuletaResult(response.result)) throw new Error('Invalid RULETA result')
     return response.result
   },
-  getGame: (gameId: string) =>
-    publicRequest<PublicGameResponse>(publicEvent(gameId)),
+  async getGame(gameId: string) {
+    const game = await publicRequest<PublicGameResponse>(publicEvent(gameId))
+    if (game.gameStyle !== undefined) gameVisuals(game.gameType, game.gameStyle)
+    return game
+  },
 
   getEmpareja2Catalog: (gameId: string, options: { offset?: number; limit?: number } = {}) => {
     const params = new URLSearchParams()
