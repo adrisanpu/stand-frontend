@@ -14,7 +14,7 @@ Use this playbook when adding a new game to Stand. It is optimized for:
 
 This document complements:
 
-- [stand-backend/docs/DEVELOPMENT_WORKFLOW.md](https://github.com/adrisanpu/stand-backend/blob/dev/docs/DEVELOPMENT_WORKFLOW.md) — branches, CI/CD, agents
+- [stand-backend/docs/operacion/DEVELOPMENT_WORKFLOW.md](https://github.com/adrisanpu/stand-backend/blob/dev/docs/operacion/DEVELOPMENT_WORKFLOW.md) — branches, CI/CD, agents
 - `stand-frontend/.github/copilot-instructions.md` and `.github/instructions/`
 - `stand-frontend/docs/operator-game-ui.md`
 - `stand-backend/README.md`

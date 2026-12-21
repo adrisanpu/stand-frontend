@@ -20,7 +20,7 @@
 - Auth tokens use `sessionStorage`; game selection (`gameId`, `gameName`, `gameType`) and operator preferences use `localStorage`.
 - Check `docs/new-game-playbook.md` when adding a game and `docs/operator-game-ui.md` for operator game layout and validation conventions.
 - Do not assume backend behavior from frontend types. Backend implementation and its validation are outside this repository.
-- When the sibling backend checkout is available, `../stand-backend/docs/COPILOT.md` explains the shared PyCharm setup and discovery limitations.
+- When the sibling backend checkout is available, [Copilot setup](../../stand-backend/docs/modelos/COPILOT.md) explains the shared PyCharm setup and discovery limitations.
 
 ## Kivly integration development
 
@@ -34,8 +34,8 @@ directory, use
 and `python ../stand-backend/.github/skills/kivly-integrations/scripts/inspect_api.py operation METHOD /api/v1/path`
 to find and inspect operations instead of guessing.
 Also consult the backend's
-[Kivly connection contract](../../stand-backend/docs/KIVLY_CONNECTION.md) and
-[integration behavior](../../stand-backend/docs/KIVLY_INTEGRATION.md) when
+[Kivly connection contract](../../stand-backend/docs/integraciones/KIVLY_CONNECTION.md) and
+[integration behavior](../../stand-backend/docs/integraciones/KIVLY_INTEGRATION.md) when
 working with application-facing endpoints or participant flows. Keep frontend
 types and behavior aligned with those contracts, and do not infer upstream API
 behavior from frontend types.

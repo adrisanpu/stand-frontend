@@ -296,7 +296,7 @@ Required variables: `VITE_COGNITO_USER_POOL_ID`, `VITE_COGNITO_CLIENT_ID`, `VITE
 | Local UI | `.env` or prod build vars | `.env.development` |
 | Hosted UI | playstand.app (Amplify env vars) | dev.playstand.app (separate Amplify app) |
 
-Full setup (AWS, Cognito, Amplify, deploy): **[stand-backend/docs/DEV_ENVIRONMENT.md](../stand-backend/docs/DEV_ENVIRONMENT.md)**.
+Full setup (AWS, Cognito, Amplify, deploy): **[stand-backend/docs/operacion/DEV_ENVIRONMENT.md](../stand-backend/docs/operacion/DEV_ENVIRONMENT.md)**.
 
 - **Local:** copy [`.env.example`](.env.example) → `.env.development.local`
   (gitignored), and configure the dev API and Cognito client.
@@ -618,7 +618,7 @@ physical-device feedback.
 CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `npm ci`,
 `npm run build`, `npm test` and `npm run lint` on PRs to `dev` and `main`.
 Use a task branch and review its diff before committing; coordinate changes
-across repositories through PRs. See [the development workflow](https://github.com/adrisanpu/stand-backend/blob/dev/docs/DEVELOPMENT_WORKFLOW.md).
+across repositories through PRs. See [the development workflow](https://github.com/adrisanpu/stand-backend/blob/dev/docs/operacion/DEVELOPMENT_WORKFLOW.md).
 
 ---
 
