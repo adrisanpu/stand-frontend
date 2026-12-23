@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { PublicGameResponse, PublicRankingEntry } from '../../api/publicApi'
+import { stageStyleProps, type GameStyle } from '../../games/gameStyles'
+import type { VisualAssets, VisualScenario } from '../../games/visualScenario'
 import { ParticipantLanguageSelector, useParticipantLanguage } from '../participant/participantLanguage'
 import ProfileAvatar from '../widgets/ProfileAvatar'
 import {
@@ -23,6 +25,9 @@ export interface OverlayGraphicsBlocker {
 
 export interface OverlayGameHostProps<TConfig = Record<string, unknown>, TResult = unknown> {
   module: StandaloneGameModule<TConfig, TResult>
+  gameStyle?: GameStyle
+  visualScenario?: VisualScenario
+  visualAssets?: VisualAssets
   viewportRef?: React.RefObject<HTMLDivElement>
   language: string
   quizActive?: boolean
@@ -150,6 +155,7 @@ export function OverlayPreplayCard({
 
 export default function OverlayGameHost<TConfig = Record<string, unknown>, TResult = unknown>({
   module,
+  gameStyle,
   viewportRef,
   language,
   quizActive = false,
@@ -189,6 +195,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
   return (
     <div
       ref={viewportRef}
+      {...stageStyleProps(module.gameType, gameStyle)}
       lang={language}
       className={`play-shell overlay-game-host${contained ? ' overlay-game-host--contained' : ''}${isBlocked ? ' overlay-game-host--graphics-blocked' : ''} font-sans`}
       data-quiz-active={quizActive ? 'true' : undefined}

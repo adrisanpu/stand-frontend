@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { fetchSharedPrizeCatalog, saveSharedPrizeCatalog, type SharedPrize } from '../../api/sharedPrizeCatalog'
 import PrizeModelPicker from '../widgets/PrizeModelPicker'
+import { missingPrizePreview } from '../prizes'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { AdminIconButton } from './AdminIcon'
 
@@ -53,7 +54,7 @@ export default function SharedPrizeCatalog({ onSaved, children, disabled = false
   }
 
   const save = async () => {
-    if (!draft || busy) return
+    if (!draft || busy || missingPrizePreview(draft)) return
     const name = draft.name.trim()
     if (!name) {
       setError(t('Escribe el nombre del premio.', 'Enter a prize name.'))
@@ -142,15 +143,16 @@ export default function SharedPrizeCatalog({ onSaved, children, disabled = false
           placeholder={t('Nombre del premio', 'Prize name')} disabled={busy}
           onChange={event => setDraft(value => value ? { ...value, name: event.target.value } : value)} />
       </label>
-      <AdminIconButton type="submit" icon="confirm" tone="primary" small label={t('Guardar', 'Save')} disabled={busy} />
+      <AdminIconButton type="submit" icon="confirm" tone="primary" small label={t('Guardar', 'Save')} disabled={busy || missingPrizePreview(draft)} />
       <AdminIconButton icon="cancel" small label={t('Cancelar', 'Cancel')} disabled={busy} onClick={() => setDraft(null)} />
     </div>
-    <PrizeModelPicker
-      value={draft.modelId ?? null}
-      disabled={busy}
-      showPreview
-      onChange={modelId => setDraft(value => value ? { ...value, modelId } : value)}
-    />
+      <PrizeModelPicker
+        value={draft}
+        name={draft.name}
+        disabled={busy}
+        showPreview
+        onChange={visual => setDraft(value => value ? { ...value, ...visual } : value)}
+      />
   </form>
 
   return <section aria-label={t('Catálogo e inventario de premios', 'Prize catalog and inventory')} className="mt-6">

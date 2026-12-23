@@ -249,9 +249,10 @@ describe('STACK configuration contract', () => {
   })
 
   it('accepts known skins and legacy configs without one, rejects unknown skins', () => {
-    const { skin: _skin, ...legacy } = DEFAULT_STACK_CONFIG
+    const { skin: _skin, scenario: _scenario, ...legacy } = DEFAULT_STACK_CONFIG
     expect(isStackConfig(legacy)).toBe(true)
     expect(isStackConfig({ ...DEFAULT_STACK_CONFIG, skin: 'baklava' })).toBe(true)
     expect(isStackConfig({ ...DEFAULT_STACK_CONFIG, skin: 'donut' })).toBe(false)
+    expect(isStackConfig({ ...DEFAULT_STACK_CONFIG, scenario: 'unknown' })).toBe(false)
   })
 })

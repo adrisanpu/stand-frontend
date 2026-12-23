@@ -1,10 +1,9 @@
-import type { PrizeModelId } from '../prizeModels'
+import type { PrizeVisual } from '../prizes'
 
-export type PreviewPrize = {
+export type PreviewPrize = PrizeVisual & {
   id: string
   source: 'stand' | 'kivly'
   name: string
-  modelId?: PrizeModelId | null
   imageUrl?: string | null
 }
 

@@ -5,10 +5,34 @@ import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, 
 import { games as catalog } from '../../games'
 import { normalizeGameType } from '../gameTypeMap'
 import EventThumbnailJob from './EventThumbnailJob'
-import { useOperatorLanguage } from '../shell/operatorLanguage'
+import { OperatorLanguageSelector, useOperatorLanguage } from '../shell/operatorLanguage'
+import { STORAGE_KEY_THEME_MODE } from '../storageKeys'
+import { useAppThemeIsDark } from '../theme'
 import GameConfigurationDialog from './GameConfigurationDialog'
 import GameShowcase from './GameShowcase'
 import { AdminIcon as ActionIcon } from './AdminIcon'
+
+function EditorPreferences() {
+  const { t } = useOperatorLanguage()
+  const isDarkMode = useAppThemeIsDark()
+  return <div className="flex items-center gap-2">
+    <OperatorLanguageSelector />
+    <button type="button" role="switch" aria-checked={isDarkMode}
+      aria-label={t('Modo oscuro', 'Dark mode')} title={t('Modo oscuro', 'Dark mode')}
+      onClick={() => {
+        localStorage.setItem(STORAGE_KEY_THEME_MODE, isDarkMode ? 'light' : 'dark')
+        window.dispatchEvent(new Event('app-theme-mode-changed'))
+      }}
+      className="flex h-11 w-11 items-center justify-center rounded-xl border border-current/20 hover:bg-surface">
+      <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+        {isDarkMode ? <>
+          <circle cx="12" cy="12" r="4" />
+          <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+        </> : <path strokeLinecap="round" strokeLinejoin="round" d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />}
+      </svg>
+    </button>
+  </div>
+}
 
 export default function AdminGames({ onConfigurationChange }: { onConfigurationChange?: (open: boolean) => void } = {}) {
   const { language, t } = useOperatorLanguage()
@@ -398,19 +422,21 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
         </div>,
         document.body,
       )}
-      {configuring && archived && configuredGame ? <section aria-label={configuredGame.gameName} className="admin-dialog game-configuration flex-1 space-y-4 p-5">
-        <header className="flex items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">{configuredGame.gameName}</h2>
+      {configuring && archived && configuredGame ? <section aria-label={configuredGame.gameName} className="admin-dialog game-configuration flex-1 space-y-4 overflow-y-auto">
+        <header className="configuration-header">
+          <h1>{configuredGame.gameName}</h1>
+          <EditorPreferences />
           <button type="button" className="rounded-xl border border-current/20 px-4 py-2" onClick={() => setConfigureId(null)}>
             {t('Atrás', 'Back')}
           </button>
         </header>
-        <p>{t('Esta partida está archivada. Desarchívala para acceder a su configuración.', 'This event is archived. Restore it to access its settings.')}</p>
-        <div role="group" aria-label={t(`Acciones de ${configuredGame.gameName}`, `Actions for ${configuredGame.gameName}`)}>
+        <p className="px-5">{t('Esta partida está archivada. Desarchívala para acceder a su configuración.', 'This event is archived. Restore it to access its settings.')}</p>
+        <div className="px-5" role="group" aria-label={t(`Acciones de ${configuredGame.gameName}`, `Actions for ${configuredGame.gameName}`)}>
           {renderActions(configuredGame)}
         </div>
       </section> : configuring && <GameConfigurationDialog
         embedded
+        preferences={<EditorPreferences />}
         activityVersion={activityVersion}
         eventActions={configuredGame && <div role="group" aria-label={t(`Acciones de ${configuredGame.gameName}`, `Actions for ${configuredGame.gameName}`)}>
           {renderActions(configuredGame)}

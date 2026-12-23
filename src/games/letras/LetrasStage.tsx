@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { VisualAssetsContext } from '../visualScenario'
 import type { FormEvent } from 'react'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
@@ -61,6 +62,7 @@ export default function LetrasStage({
   const ownLetter = config?.ownLetter ?? null
   const ownCode = player?.validationCode != null ? String(player.validationCode) : null
   const effectiveRetryKey = (config?.webglRetryKey ?? 0) + localRetryKey
+  const assets = useContext(VisualAssetsContext)
   const interactive = phase !== 'overlay_locked' && ownLetter !== null
 
   const filledCount = useMemo(
@@ -133,6 +135,7 @@ export default function LetrasStage({
     onWebglStatusChangeRef.current?.('loading')
 
     const controller = createLetrasScene({
+      assets,
       canvas,
       container,
       initialState: {
@@ -166,7 +169,7 @@ export default function LetrasStage({
       controller.dispose()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectiveRetryKey])
+  }, [effectiveRetryKey, assets])
 
   // Push reactive state updates into Three.js scene without recreating WebGL context
   useEffect(() => {

@@ -20,6 +20,9 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { BufferGeometry, Material } from 'three'
+import { createSceneAssets } from '../sceneAssets'
+import type { DefaultAssetSource } from '../defaultAssetSource'
+import type { VisualAssets } from '../visualScenario'
 import {
   DEFAULT_LETRAS_ACCENT_COLOR,
   DEFAULT_LETRAS_PRIMARY_COLOR,
@@ -49,6 +52,7 @@ export interface LetrasSceneState {
 }
 
 export interface LetrasSceneOptions {
+  assets?: VisualAssets
   canvas: HTMLCanvasElement
   container: HTMLElement
   initialState: LetrasSceneState
@@ -67,6 +71,23 @@ const ALBUM_D = 0.09
 const PAGE_STACK_THICKNESS = 0.064
 const PAGE_CANVAS_W = 1280
 const PAGE_CANVAS_H = 896
+
+export function collectLetrasDefaults(defaults: DefaultAssetSource) {
+  const primary = DEFAULT_LETRAS_PRIMARY_COLOR
+  const accent = DEFAULT_LETRAS_ACCENT_COLOR
+  defaults.image('cover', drawCoverGrainCanvas(primary, accent))
+  defaults.image('sticker', drawStuckStickerCanvas('', primary, accent))
+  const pages = document.createElement('canvas')
+  pages.width = PAGE_CANVAS_W
+  pages.height = PAGE_CANVAS_H
+  drawAlbumPages(pages, '', primary, accent, [], null, '')
+  defaults.image('pages', pages)
+  const back = document.createElement('canvas')
+  back.width = 480
+  back.height = 640
+  drawOwnStickerBack(back, '', ' ', primary, accent, null, { yourStickerLabel: '', codeLabel: '', albumSubtitle: '' })
+  defaults.image('back', back)
+}
 
 interface SlotLayout {
   index: number
@@ -163,7 +184,7 @@ function createRadialShadowTexture(size = 256, innerAlpha = 0.44): CanvasTexture
   return tex
 }
 
-function drawCoverGrainCanvas(primaryColor: string, accentColor: string): HTMLCanvasElement {
+function drawCoverGrainCanvas(primaryColor: string, accentColor: string, surface?: HTMLImageElement): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 384
@@ -172,6 +193,7 @@ function drawCoverGrainCanvas(primaryColor: string, accentColor: string): HTMLCa
 
   ctx.fillStyle = primaryColor
   ctx.fillRect(0, 0, c.width, c.height)
+  if (surface) ctx.drawImage(surface, 0, 0, c.width, c.height)
 
   // Subtle leatherette pebble & bookcloth shading
   const sheen = ctx.createLinearGradient(0, 0, c.width, c.height)
@@ -258,6 +280,7 @@ function drawAlbumPages(
   layouts: SlotLayout[],
   logoImage: HTMLImageElement | null,
   subtitle: string,
+  surface?: HTMLImageElement,
 ) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -267,6 +290,12 @@ function drawAlbumPages(
   // Warm archival cream matte album pages
   ctx.fillStyle = '#F6EFE0'
   ctx.fillRect(0, 0, w, h)
+  if (surface) {
+    ctx.save()
+    ctx.globalAlpha = 0.5
+    ctx.drawImage(surface, 0, 0, w, h)
+    ctx.restore()
+  }
 
   // Tactile cotton-paper micro grain
   drawPaperGrain(ctx, w, h, 44109, 3400, 0.045)
@@ -531,6 +560,7 @@ function drawStuckStickerCanvas(
   letter: string,
   primaryColor: string,
   accentColor: string,
+  surface?: HTMLImageElement,
 ): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = 320
@@ -566,6 +596,7 @@ function drawStuckStickerCanvas(
   ctx.save()
   roundedRectPath(ctx, 16, 16, 288, 378, 22)
   ctx.clip()
+  if (surface) ctx.drawImage(surface, 16, 16, 288, 378)
 
   const bgDepth = ctx.createRadialGradient(160, 130, 24, 160, 205, 240)
   bgDepth.addColorStop(0, 'rgba(255, 255, 255, 0.16)')
@@ -679,6 +710,7 @@ function drawOwnStickerBack(
   accentColor: string,
   logoImage: HTMLImageElement | null,
   labels: LetrasSceneLabels,
+  surface?: HTMLImageElement,
 ) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -688,6 +720,7 @@ function drawOwnStickerBack(
   // Tactile matte cream backing cardstock
   ctx.fillStyle = '#F5EEDD'
   ctx.fillRect(0, 0, w, h)
+  if (surface) ctx.drawImage(surface, 0, 0, w, h)
   drawPaperGrain(ctx, w, h, 77312, 1600, 0.045)
 
   // Subtle warm vignette around backing paper edges
@@ -702,6 +735,13 @@ function drawOwnStickerBack(
   roundedRectPath(ctx, 22, 22, w - 44, h - 44, 30)
   ctx.fillStyle = '#FCF8EE'
   ctx.fill()
+  if (surface) {
+    ctx.save()
+    ctx.clip()
+    ctx.globalAlpha = 0.3
+    ctx.drawImage(surface, 0, 0, w, h)
+    ctx.restore()
+  }
   ctx.lineWidth = 7
   ctx.strokeStyle = primaryColor
   ctx.stroke()
@@ -1202,6 +1242,12 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
     activeStickers.delete(index)
   }
 
+  const art = createSceneAssets(options.assets)
+  const surfaces: Partial<Record<string, HTMLImageElement>> = {}
+  for (const slot of ['cover', 'pages', 'sticker', 'back']) {
+    art.image(slot, image => { surfaces[slot] = image; refreshVisuals(true) })
+  }
+
   function syncStickers(primary: string, accent: string) {
     const slots = state.play.slots
     for (const key of Array.from(activeStickers.keys())) {
@@ -1223,7 +1269,7 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
       }
       if (existing) clearStuckSticker(i)
 
-      const stickerCanvas = drawStuckStickerCanvas(letter, primary, accent)
+      const stickerCanvas = drawStuckStickerCanvas(letter, primary, accent, surfaces.sticker)
       const tex = new CanvasTexture(stickerCanvas)
       tex.colorSpace = SRGBColorSpace
       tex.minFilter = LinearFilter
@@ -1276,7 +1322,7 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
     const nextCoverSig = `${primary}|${accent}`
     if (force || coverSignature !== nextCoverSig) {
       coverSignature = nextCoverSig
-      const nextCover = drawCoverGrainCanvas(primary, accent)
+      const nextCover = drawCoverGrainCanvas(primary, accent, surfaces.cover)
       const cCtx = coverCanvas.getContext('2d')
       if (cCtx) {
         cCtx.clearRect(0, 0, coverCanvas.width, coverCanvas.height)
@@ -1299,6 +1345,7 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
         currentLayouts,
         logoImage,
         state.labels.albumSubtitle,
+        surfaces.pages,
       )
       pagesTexture.needsUpdate = true
       // Rebuild sticker textures if colors changed
@@ -1327,6 +1374,7 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
           accent,
           logoImage,
           state.labels,
+          surfaces.back,
         )
         ownStickerTexture.needsUpdate = true
       }
@@ -1464,6 +1512,7 @@ export function createLetrasScene(options: LetrasSceneOptions): LetrasSceneContr
       refreshVisuals(false)
     },
     dispose() {
+      art.dispose()
       if (disposed) return
       disposed = true
       if (rafId !== null) {

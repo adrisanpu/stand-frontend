@@ -1,5 +1,4 @@
-import { resolvePrizeModelId } from '../prizeModels'
-import type { PrizeCatalog, PrizeSlot } from '../prizes'
+import { prizePreviewUrl, type PrizeCatalog, type PrizeSlot } from '../prizes'
 import PrizeSpotlightCarousel from '../widgets/PrizeSpotlightCarousel'
 import type { StickerPrize } from '../widgets/stackPrizePromotions'
 import { useParticipantLanguage } from './participantLanguage'
@@ -23,7 +22,7 @@ export default function ParticipantPrizePromo({
   const items: StickerPrize[] = []
   for (const slot of slots) {
     const prize = catalog?.[slot]
-    if (!prize || prize.limit === 0 || (!prize.name && !resolvePrizeModelId(prize.modelId))) continue
+    if (!prize || prize.limit === 0 || (!prize.name && !prizePreviewUrl(prize))) continue
     const heading = slot === 'ranking' && prize.topX != null
       ? `${t('Premio del ranking')} · Top ${prize.topX}`
       : t(LABELS[slot])

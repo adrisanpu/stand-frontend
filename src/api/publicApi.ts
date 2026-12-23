@@ -1,9 +1,11 @@
 import type { StackConfig, StackPlacement } from '../games/stack/stackLogic'
 import type { CrossConfig } from '../games/cross/crossTypes'
+import { gameVisuals, type GameStyle } from '../games/gameStyles'
+import { isVisualAssets, isVisualScenario, type VisualAssets, type VisualScenario } from '../games/visualScenario'
 import type { BasketConfig, BasketShot } from '../games/basket/basketLogic'
 import type { ParticipantAppearance } from '../core/theme/appearance'
 import type { FormConfig } from '../core/formConfig'
-import type { GamePrize, PrizeCatalog } from '../core/prizes'
+import type { GamePrize, PrizeCatalog, PrizeVisual } from '../core/prizes'
 import { isRuletaResult, type RuletaSettings, type RuletaResult, type RuletaAssignment } from '../games/ruleta/ruletaLogic'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
@@ -102,6 +104,9 @@ export type LetrasConfig = {
 
 export type PublicGameResponse = {
   ok: boolean
+  gameStyle?: GameStyle
+  visualScenario?: VisualScenario
+  visualAssets?: VisualAssets
   gameId: string
   gameName?: string
   clientLogoUrl?: string | null
@@ -161,6 +166,7 @@ export type Empareja2PublicPair = {
 
 export type Empareja2PublicCatalogResponse = {
   ok: boolean
+  demo?: 'home'
   pairs: Empareja2PublicPair[]
   total: number
   offset: number
@@ -517,10 +523,9 @@ export type PrizeNotification = { play: boolean; email: boolean }
 
 export type PrizeOutcome = 'pending' | 'won' | 'lost' | 'not_applicable'
 
-export type NativePrizeAward = {
+export type NativePrizeAward = PrizeVisual & {
   id: string
   name: string
-  modelId?: import('../core/prizeModels').PrizeModelId | null
   imageUrl?: string | null
   state: 'available' | 'delivered'
   token?: string | null
@@ -615,11 +620,17 @@ export const publicApi = {
     if (response.ok !== true || !isRuletaResult(response.result)) throw new Error('Invalid RULETA result')
     return response.result
   },
-  getGame: (gameId: string) =>
-    publicRequest<PublicGameResponse>(publicEvent(gameId)),
+  async getGame(gameId: string) {
+    const game = await publicRequest<PublicGameResponse>(publicEvent(gameId))
+    if (game.gameStyle !== undefined) gameVisuals(game.gameType, game.gameStyle)
+    if (game.visualScenario !== undefined && !isVisualScenario(game.visualScenario)) throw new Error('Invalid visual scenario')
+    if (game.visualAssets !== undefined && !isVisualAssets(game.visualAssets)) throw new Error('Invalid visual assets')
+    return game
+  },
 
-  getEmpareja2Catalog: (gameId: string, options: { offset?: number; limit?: number } = {}) => {
+  getEmpareja2Catalog: (gameId: string, options: { offset?: number; limit?: number; demo?: 'home' } = {}) => {
     const params = new URLSearchParams()
+    if (options.demo) params.set('demo', options.demo)
     if (options.offset != null) params.set('offset', String(options.offset))
     if (options.limit != null) params.set('limit', String(options.limit))
     return publicRequest<Empareja2PublicCatalogResponse>(`${publicEvent(gameId)}/catalog${params.size ? `?${params}` : ''}`)

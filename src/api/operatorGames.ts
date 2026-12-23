@@ -2,6 +2,8 @@ import { api } from './api'
 import { listEvents } from './eventList'
 import { normalizeGameType } from '../core/gameTypeMap'
 import { getGameById } from '../games'
+import { gameVisuals, type GameStyle } from '../games/gameStyles'
+import { isVisualAssets, isVisualScenario, type VisualAssets, type VisualScenario } from '../games/visualScenario'
 import type { PrizeCatalog } from '../core/prizes'
 import type { GameFormConfig } from '../core/formConfig'
 import { uploadPresignedFile } from './presignedUpload'
@@ -146,6 +148,9 @@ export async function getOperatorGame(gameId: string): Promise<OperatorGame> {
 
 export type OperatorGameConfiguration = {
   ok: true
+  gameStyle?: GameStyle
+  visualScenario?: VisualScenario
+  visualAssets?: VisualAssets
   configRevision: number
   game: OperatorGame & { type?: Record<string, unknown>; maxPlayers?: number }
   configuration: Record<string, unknown>
@@ -178,6 +183,9 @@ export async function getOperatorGameConfiguration(gameId: string): Promise<Oper
     || typeof data.rewardConditionsRevision !== 'string') {
     throw new Error('Invalid event configuration response')
   }
+  if (data.gameStyle !== undefined) gameVisuals(data.game.gameType, data.gameStyle)
+  if (data.visualScenario !== undefined && !isVisualScenario(data.visualScenario)) throw new Error('Invalid visual scenario')
+  if (data.visualAssets !== undefined && !isVisualAssets(data.visualAssets)) throw new Error('Invalid visual assets')
   return { ...data, game: normalizeGame(data.game) }
 }
 

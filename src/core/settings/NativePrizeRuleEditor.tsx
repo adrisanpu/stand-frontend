@@ -1,17 +1,16 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import type { SharedPrize } from '../../api/sharedPrizeCatalog'
 import type { PrizeInventory } from '../../api/prizeInventory'
-import { prizeModelPreviewUrl, resolvePrizeModelId, type PrizeModelId } from '../prizeModels'
-import type { PrizeSlot } from '../prizes'
+import { prizeVisual, type PrizeSlot, type PrizeVisual } from '../prizes'
+import { PrizeImage } from '../widgets/PrizePresentation'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import IconButton from '../ui/IconButton'
 import type { OperatorPrizeSlotVisibility } from './operatorPrizeSlots'
 
-export type NativePrizeDraft = {
+export type NativePrizeDraft = PrizeVisual & {
   name: string
   limit: string
   topX: string
-  modelId: PrizeModelId | null
   imageKey: string | null
   imageUrl: string | null
   sharedPrizeId: string
@@ -127,15 +126,13 @@ export default function NativePrizeRuleEditor({ slots, drafts, available, invent
                   <tbody><tr className="border-t border-current/10">
                     <td className="p-2">
                       <div className="flex items-center gap-2">
-                        {resolvePrizeModelId(draft.modelId) && (
-                          <img src={prizeModelPreviewUrl(resolvePrizeModelId(draft.modelId)!)} alt="" className="h-9 w-9 shrink-0 rounded-md object-contain" />
-                        )}
+                        <PrizeImage prize={draft} className="h-9 w-9 shrink-0 rounded-md" />
                         <select aria-label={`${t('Premio de la regla', 'Rule prize')} ${index + 1}`}
                           className={`${field} w-full min-w-[10rem]`} value={draft.sharedPrizeId || (draft.name ? 'legacy' : '')}
                           onChange={event => {
                             const prize = available.find(item => item.id === event.target.value)
                             onChange(slot, { sharedPrizeId: prize?.id ?? '', name: prize?.name ?? '',
-                              modelId: prize?.modelId ?? null,
+                              ...prizeVisual(prize),
                               imageKey: prize?.imageKey ?? null, imageUrl: prize?.imageUrl ?? null })
                           }}>
                           <option value="">{t('Sin premio asignado', 'No prize assigned')}</option>

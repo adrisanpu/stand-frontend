@@ -2,6 +2,7 @@ import { Fragment, useState, type MouseEvent, type ReactNode } from 'react'
 import type { StackAutoCloseDuration, StackPrizeCondition, StackPrizeItem, StackPrizeRule, StackPrizeScoreOperator } from '../../api/stackPrizes'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import IconButton from '../ui/IconButton'
+import { PrizeImage } from '../widgets/PrizePresentation'
 
 const field = 'h-9 min-w-0 rounded-md border border-current/20 bg-surface px-2 text-sm text-textMain'
 const conditions: StackPrizeCondition[] = ['completed', 'top_finish', 'top_final', 'raffle', 'score']
@@ -95,7 +96,10 @@ export default function StackRuleEditor({ rules, catalog, available = catalog, r
                     onClick={() => update(index, { ...rule, groups: rule.groups.filter((_, i) => i !== groupIndex) })} />}
                 </span>
               </th>}
-              <td className="p-2 font-medium">{allocationIndex > 0 ? `${t('Y', 'AND')} · ` : ''}{prizeName}</td>
+              <td className="p-2 font-medium">
+                <PrizeImage prize={catalog.find(item => item.id === allocation.prizeId)} className="mr-2 inline-block h-8 w-8" />
+                {allocationIndex > 0 ? `${t('Y', 'AND')} · ` : ''}{prizeName}
+              </td>
               {withSubstock && <td className="p-2">
                 <input aria-label={`${t('Substock', 'Sub-stock')} ${prizeName}`} inputMode="numeric"
                   className={`${field} w-24 tabular-nums`} value={stock[allocation.prizeId] ?? ''}

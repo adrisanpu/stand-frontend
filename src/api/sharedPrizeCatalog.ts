@@ -1,13 +1,13 @@
 import { api } from './api'
 import { MAX_PRIZE_IMAGE_BYTES } from './prizeMedia'
-import type { PrizeModelId } from '../core/prizeModels'
+import type { PrizeVisual } from '../core/prizes'
+import { isVisualAsset } from '../games/visualScenario'
 
-export type SharedPrize = {
+export type SharedPrize = PrizeVisual & {
   id: string
   name: string
   imageKey: string | null
   imageUrl?: string | null
-  modelId?: PrizeModelId | null
 }
 
 export type SharedPrizeCatalog = {
@@ -22,6 +22,8 @@ export async function fetchSharedPrizeCatalog(): Promise<SharedPrizeCatalog> {
       && 'id' in prize && typeof prize.id === 'string'
       && 'name' in prize && typeof prize.name === 'string'
       && 'imageKey' in prize && (typeof prize.imageKey === 'string' || prize.imageKey === null)
+      && (!('visualAsset' in prize) || isVisualAsset(prize.visualAsset))
+      && (!('previewAsset' in prize) || (isVisualAsset(prize.previewAsset) && prize.previewAsset.contentType === 'image/png'))
       && (!('modelId' in prize) || prize.modelId === null || typeof prize.modelId === 'string'))) {
     throw new Error('Invalid shared prize catalog response')
   }

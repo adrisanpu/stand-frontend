@@ -8,6 +8,17 @@ type ConfigurationResponse = {
   game?: { gameId?: string; prizeNotification?: { play: boolean; email: boolean } }
 }
 
+export async function patchConfiguration(gameId: string, revision: number, patch: Record<string, unknown>) {
+  const result = await api.patch<ConfigurationResponse>(
+    `/v2/events/${encodeURIComponent(gameId)}/configuration`, { gameId, ...patch },
+    { 'If-Match': String(revision) },
+  )
+  if (result?.ok !== true || !Number.isSafeInteger(result.configRevision) || result.configRevision < revision
+    || (result.game?.gameId != null && result.game.gameId !== gameId))
+    throw new Error('Configuration update not confirmed')
+  return result
+}
+
 // Keep each draft's revision local. Background reads and other editors must not advance it.
 export function useEventConfiguration(gameId?: string | null, initialRevision?: number, access?: GameAccess) {
   const snapshot = useRef({ gameId, revision: initialRevision })
@@ -21,13 +32,7 @@ export function useEventConfiguration(gameId?: string | null, initialRevision?: 
     const revision = current.revision
     if (!gameId || current.gameId !== gameId || revision == null || !Number.isSafeInteger(revision) || revision < 0)
       throw new Error('Missing configuration revision')
-    const result = await api.patch<ConfigurationResponse>(
-      `/v2/events/${encodeURIComponent(gameId)}/configuration`, { gameId, ...access, ...patch },
-      { 'If-Match': String(revision) },
-    )
-    if (result?.ok !== true || !Number.isSafeInteger(result.configRevision) || result.configRevision < revision
-      || (result.game?.gameId != null && result.game.gameId !== gameId))
-      throw new Error('Configuration update not confirmed')
+    const result = await patchConfiguration(gameId, revision, { ...access, ...patch })
     if (snapshot.current === current) loaded(result)
     return result
   }

@@ -1116,7 +1116,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       <ProfilePhotosContext.Provider value={profilePhotoEnabled(currentGameMeta?.participantFields)}>
       {useOverlayHost && overlayModule && currentGameMeta ? (
         <OverlayGameHost
+          key={gameId}
           module={overlayModule}
+          gameStyle={currentGameMeta.gameStyle}
+          visualScenario={currentGameMeta.visualScenario}
+          visualAssets={currentGameMeta.visualAssets}
           viewportRef={viewportRef}
           language={language}
           quizActive={quizActive}
@@ -1128,10 +1132,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
             gameType === 'RULETA'
               ? { ruleta: currentGameMeta.ruletaConfig ?? DEFAULT_RULETA_CONFIG }
               : gameType === 'BASKET'
-              ? basketController.stageConfig
+              ? { ...basketController.stageConfig, autoStart: true }
               : gameType === 'STACK'
               ? {
                   stackConfig: stackController.view.activeConfig ?? currentGameMeta.stackConfig ?? DEFAULT_STACK_CONFIG,
+                  autoStart: true,
                   canStart:
                     currentGameMeta.isActive === true
                     && rewardState === 'open'
@@ -1200,6 +1205,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               ? {
                   ...DRIVE_DEFAULT_CONFIG,
                   ...currentGameMeta.driveConfig,
+                  autoStart: true,
                   onDistanceProgress: distanceController.recordDistanceProgress,
                   canStart: currentGameMeta.isActive === true && rewardState === 'open' && distanceController.view.phase === 'ready',
                   statusMessage:
@@ -1279,7 +1285,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   },
                   onWebglStatusChange: handleImpostorWebglStatusChange,
                 }
-              : {}
+              : { autoStart: true }
           }
           result={
             gameType === 'RULETA'

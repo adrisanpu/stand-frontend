@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { createSceneAssets } from '../sceneAssets'
+import type { VisualAssets, VisualScenario } from '../visualScenario'
 import { combineModel, releaseScene, StreetBatches } from './crossBatches'
 import { createCrossBackground } from './crossBackground'
 import { characterModels } from './crossCharacters'
@@ -8,7 +10,7 @@ import { ENGINE_DEFAULTS as cameraSpec, SUDORIN_PALETTE as day } from './palette
 import { createBikeLaneTexture, createPanotTexture } from './panotTexture'
 import { christmasFir, festivePalm, salaBuilding, salaSign, warmHalo } from './salamandra'
 import { createPropMesh, createVehicleMesh } from './streetModels'
-import { createTrafficLightModel } from './voxelModels'
+import { createSignalHousing, createTrafficLightModel } from './voxelModels'
 
 const azimuth = THREE.MathUtils.degToRad(cameraSpec.cameraAzimuthDeg)
 const elevation = THREE.MathUtils.degToRad(cameraSpec.cameraElevationDeg)
@@ -33,22 +35,22 @@ function contactShadow() {
     new THREE.MeshBasicMaterial({ color: 0x230c35, transparent: true, opacity: 0.5, depthWrite: false }))
 }
 
-function trafficLight(phase: TrafficLightPhase) {
-  const signal = createTrafficLightModel()
+function trafficLight(phase: TrafficLightPhase, includeHousing: boolean) {
+  const signal = createTrafficLightModel(includeHousing)
   signal.setLight(phase)
   return signal.group
 }
 
 export function createCrossScene(canvas: HTMLCanvasElement, background: HTMLCanvasElement, character: CrossStageConfig['character'],
-  scenario: CrossStageConfig['scenario']) {
-  const drawBackground = createCrossBackground(background)
+  scenario: CrossStageConfig['scenario'], visualScenario?: VisualScenario, assets: VisualAssets = {}) {
+  const transparentBackground = !!visualScenario
+  const drawBackground = createCrossBackground(background, transparentBackground)
   const night = scenario === 'salamandra'
   const scene = new THREE.Scene()
-  const batches = new StreetBatches(scene)
   const halfW = cameraSpec.frustumWidth / 2
   const halfH = halfW / cameraSpec.aspect
   const camera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 1, 140)
-  scene.background = new THREE.Color(night ? 0x141735 : day.backgroundHex)
+  scene.background = transparentBackground ? null : new THREE.Color(night ? 0x141735 : day.backgroundHex)
   const sun = new THREE.DirectionalLight(night ? 0xcbdfff : day.sunColor, night ? 1.83 : day.sunIntensity)
   sun.position.set(-18, 21, -14)
   scene.add(sun, night ? new THREE.HemisphereLight(0xc2caff, 0x7e4199, 1.47)
@@ -58,9 +60,48 @@ export function createCrossScene(canvas: HTMLCanvasElement, background: HTMLCanv
   const avatar = combineModel(characterModels[character]())
   avatar.material.color.multiplyScalar(night ? 1.45 : 1.9)
   scene.add(avatar)
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: night, alpha: false,
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: night, alpha: transparentBackground,
     preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]') })
   renderer.setSize(cameraSpec.renderWidth, cameraSpec.renderHeight, false)
+  const art = createSceneAssets(visualScenario
+    ? { ...assets, scenery: { ...visualScenario, contentType: 'image/png' } } : assets, () => {
+    batches.refreshModels()
+    if (scenery) scenery.visible = !!scenery.material.map
+    renderer.render(scene, camera)
+    drawBackground(canvas)
+  })
+  const batches = new StreetBatches(scene, art)
+  art.model('player', avatar)
+
+  // The orthographic street fills the viewport. Project a translucent copy of
+  // the backdrop across its surface, below the actors and contact shadows.
+  const scenery = visualScenario ? new THREE.Mesh(
+    new THREE.PlaneGeometry(halfW * 2, halfH * 2 / Math.sin(elevation)).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.35, depthWrite: false }),
+  ) : null
+  if (scenery) {
+    scenery.rotation.y = azimuth
+    scenery.visible = false
+    scene.add(scenery)
+    art.texture('scenery', scenery.material)
+  }
+
+  function tiled(slot: string, mesh: ReturnType<typeof surface>, repeat = streetWidth) {
+    art.image(slot, image => {
+      const map = new THREE.Texture(image)
+      map.colorSpace = THREE.SRGBColorSpace
+      map.wrapS = THREE.RepeatWrapping
+      map.repeat.x = repeat
+      map.needsUpdate = true
+      mesh.material.map?.dispose()
+      mesh.material.map = map
+      mesh.material.color.set(0xffffff)
+      mesh.material.needsUpdate = true
+    })
+    return mesh
+  }
+
+  const customSignal = assets.signal?.contentType === 'model/gltf-binary'
   let slowFrames = 0
   let reducedQuality = false
   let lead: number | undefined
@@ -81,6 +122,7 @@ export function createCrossScene(canvas: HTMLCanvasElement, background: HTMLCanv
     const focusX = p.x * 0.25 - 6.8 * Math.tan(azimuth)
     camera.position.set(focusX, 0, -focus).add(offset)
     camera.lookAt(focusX, 0, -focus)
+    scenery?.position.set(focusX, 0.15, -focus)
     batches.begin()
     const first = Math.floor(focus) - 24
     const last = Math.ceil(focus) + 21
@@ -91,16 +133,16 @@ export function createCrossScene(canvas: HTMLCanvasElement, background: HTMLCanv
         batches.place('curb', () => new THREE.Mesh(new THREE.BoxGeometry(streetWidth, 0.139, 1),
           new THREE.MeshLambertMaterial({ color: night ? 0x464568 : day.curbSide })), 0, 0.0695, z)
         if (night) {
-          batches.place('stone', () => surface(streetWidth, 1, 0x8189b7), 0, 0.14, z)
+          batches.place('stone', () => tiled('sidewalk', surface(streetWidth, 1, 0x8189b7)), 0, 0.14, z)
           batches.place('frost', () => surface(streetWidth, 0.07, 0xc6e5ff), 0, 0.143, z + 0.445)
         } else {
-          batches.place('panot', sidewalk, 0, 0.14, z)
+          batches.place('panot', () => tiled('sidewalk', sidewalk()), 0, 0.14, z)
         }
       } else if (data.kind === 'bike_lane') {
-        batches.place('bikeLane', () => surface(streetWidth, 1, night ? 0xffb9ec : 0xffffff,
-          createBikeLaneTexture(streetWidth / 8)), 0, 0.008, z)
+        batches.place('bikeLane', () => tiled('bikeLane', surface(streetWidth, 1, night ? 0xffb9ec : 0xffffff,
+          createBikeLaneTexture(streetWidth / 8)), streetWidth / 8), 0, 0.008, z)
       } else {
-        batches.place('road', () => surface(streetWidth, 1, night ? 0x232542 : day.asphaltPlum), 0, 0.002, z)
+        batches.place('road', () => tiled('road', surface(streetWidth, 1, night ? 0x232542 : day.asphaltPlum)), 0, 0.002, z)
         if (data.crosswalkCol !== null) {
           for (const k of [-0.23, 0.23]) {
             batches.place('stripe', () => surface(1.15, 0.24, night ? 0xadbddd : day.crosswalkCream),
@@ -110,20 +152,24 @@ export function createCrossScene(canvas: HTMLCanvasElement, background: HTMLCanv
       }
       if (night) {
         if ((row - 16) % 21 === 0) {
-          batches.place('sala', salaBuilding, -8.86, 0.15, z)
-          batches.place('emblem', salaSign, -8.86, 3.19, z + 0.11)
+          batches.placeModel('building', salaBuilding, -8.86, 0.15, z)
+          batches.place('emblem', () => {
+            const sign = salaSign()
+            art.texture('sign', sign.material)
+            return sign
+          }, -8.86, 3.19, z + 0.11)
           for (let i = 0; i < 5; i++) {
             batches.place('halo', warmHalo, -11.1 + i * 1.11, 4.54, z + 0.17, 0, 1.8, 1, 1)
           }
         }
         if ((row - 12) % 21 === 0 || (row - 4) % 21 === 0) {
-          batches.place('palm', festivePalm, -6.9, 0.14, z)
+          batches.placeModel('palm', festivePalm, -6.9, 0.14, z)
         }
-        if ((row + 1) % 7 === 0) batches.place('palm', festivePalm, 6.9, 0.14, z)
+        if ((row + 1) % 7 === 0) batches.placeModel('palm', festivePalm, 6.9, 0.14, z)
       }
       if (!data) continue
       for (const prop of data.props) {
-        batches.place(prop.kind, () => night && prop.kind === 'tree' ? christmasFir() : createPropMesh(prop.kind),
+        batches.placeModel(prop.kind, () => night && prop.kind === 'tree' ? christmasFir() : createPropMesh(prop.kind),
           prop.col, 0.14, z)
         batches.place('shadow', contactShadow, prop.col + 0.15, 0.156, z + 0.12, 0, 1.07, 1, 0.74)
         if (night && prop.kind === 'tree') {
@@ -132,14 +178,16 @@ export function createCrossScene(canvas: HTMLCanvasElement, background: HTMLCanv
       }
       if (data.signal) {
         const { phase, postX } = data.signal
-        batches.place(phase, () => trafficLight(phase), postX, 0.02, z - 0.36)
+        if (customSignal) batches.placeModel('signal', createSignalHousing, postX, 0.02, z - 0.36)
+        batches.place(phase, () => trafficLight(phase, !customSignal), postX, 0.02, z - 0.36)
       }
       for (const vehicle of data.vehicles) {
         const { kind, x, variant, length } = vehicle
         const screenX = (x - focusX) * Math.cos(azimuth) + (row - focus) * Math.sin(azimuth)
         if (Math.abs(screenX) > halfW + length * 0.5 + 0.5) continue
         const key = kind === 'cyclist' ? `${kind}${variant % 2}` : kind
-        batches.place(key, () => createVehicleMesh(kind, variant), x, 0.01, z, data.dir === 1 ? 0 : Math.PI)
+        batches.placeModel(key, () => createVehicleMesh(kind, variant), x, 0.01, z,
+          data.dir === 1 ? 0 : Math.PI, kind.startsWith('car_') ? 'car' : kind)
         batches.place('shadow', contactShadow, x + 0.13, 0.018, z + 0.11, 0, length * 1.17, 1, 0.89)
       }
     }
@@ -178,6 +226,8 @@ export function createCrossScene(canvas: HTMLCanvasElement, background: HTMLCanv
   return {
     render,
     dispose() {
+      batches.dispose()
+      art.dispose()
       releaseScene(scene)
       renderer.dispose()
       renderer.forceContextLoss()

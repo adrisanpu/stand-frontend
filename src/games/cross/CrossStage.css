@@ -4,13 +4,16 @@
   height: 100%;
   overflow: hidden;
   background: #301931;
+  background-image: var(--custom-game-backdrop, none);
+  background-size: cover;
+  background-position: center;
   color: white;
   font: 600 1rem/1.35 system-ui, sans-serif;
   container-type: size;
   user-select: none;
   isolation: isolate;
 }
-.cross-stage--salamandra { background: #11142f; }
+.cross-stage--salamandra { background-color: #11142f; }
 .cross-stage__world, .cross-stage__gestures, .cross-stage__panel {
   position: absolute;
   inset: 0;

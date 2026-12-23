@@ -1129,7 +1129,7 @@ describe('ParticipantShell STACK integration', () => {
     } finally {
       vi.useRealTimers()
     }
-    fireEvent.click(screen.getByRole('button', { name: 'START' }))
+    expect(screen.queryByRole('button', { name: 'START' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'STOP' })).toBeInTheDocument()
     fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'es' } })
     expect(screen.getByRole('button', { name: 'DETENER' })).toBeInTheDocument()

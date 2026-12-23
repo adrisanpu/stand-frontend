@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import { createSceneAssets } from '../sceneAssets'
+import type { DefaultAssetSource } from '../defaultAssetSource'
+import type { VisualAssets } from '../visualScenario'
 import {
   DRIVE_DEFAULT_CONFIG,
   DRIVE_LANE_OFFSET,
@@ -129,17 +132,20 @@ function createCoastalTexture(kind: 'pavement' | 'sea'): THREE.CanvasTexture | n
   return texture
 }
 
-function createHeroConvertible(): {
+function createHeroConvertible(custom: boolean): {
   root: THREE.Group
   bodyGroup: THREE.Group
+  model: THREE.Group
   wheels: THREE.Group[]
   frontWheelPivots: THREE.Group[]
   headlightBeam: THREE.Mesh
   tailLightMat: THREE.MeshStandardMaterial
 } {
   const root = new THREE.Group()
+  const suspension = new THREE.Group()
   const bodyGroup = new THREE.Group()
-  root.add(bodyGroup)
+  root.add(suspension)
+  suspension.add(bodyGroup)
 
   // Classic pearl rose-white body inspired by coastal sunset convertible reference
   const paintMat = new THREE.MeshStandardMaterial({
@@ -368,7 +374,7 @@ function createHeroConvertible(): {
   const headlightBeam = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 15), beamMat)
   headlightBeam.rotation.x = -Math.PI / 2
   headlightBeam.position.set(0, 0.06, -9.6)
-  bodyGroup.add(headlightBeam)
+  suspension.add(headlightBeam, tailL, tailR)
 
   // Wheels with golden classic spokes
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x16161f, roughness: 0.85, metalness: 0.08 })
@@ -408,12 +414,13 @@ function createHeroConvertible(): {
       wheel.add(spoke)
     }
     pivot.add(wheel)
-    root.add(pivot)
+    if (custom) bodyGroup.add(pivot)
+    else root.add(pivot)
     wheels.push(wheel)
     if (isFront) frontWheelPivots.push(pivot)
   }
 
-  return { root, bodyGroup, wheels, frontWheelPivots, headlightBeam, tailLightMat }
+  return { root, bodyGroup: suspension, model: bodyGroup, wheels, frontWheelPivots, headlightBeam, tailLightMat }
 }
 
 function createPalmTree(
@@ -459,24 +466,25 @@ function createPalmTree(
   return g
 }
 
-function createStreetLamp(poleMat: THREE.Material, bulbMat: THREE.Material, side: -1 | 1): THREE.Group {
+function createStreetLamp(poleMat: THREE.Material, bulbMat: THREE.Material): THREE.Group {
   const g = new THREE.Group()
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 6.2, 6), poleMat)
   pole.position.set(0, 3.1, 0)
   g.add(pole)
 
   const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.08), poleMat)
-  arm.position.set(-side * 0.72, 6.05, 0)
+  arm.position.set(0.72, 6.05, 0)
   g.add(arm)
 
   const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.24), bulbMat)
-  lamp.position.set(-side * 1.38, 5.95, 0)
+  lamp.position.set(1.38, 5.95, 0)
   g.add(lamp)
   return g
 }
 
 function createBarcelonaSkyline(): {
   group: THREE.Group
+  landmarks: THREE.Group
   sunMesh: THREE.Mesh
   windowMats: THREE.MeshBasicMaterial[]
 } {
@@ -492,7 +500,6 @@ function createBarcelonaSkyline(): {
     new THREE.MeshBasicMaterial({ color: 0xff9e78, fog: false, transparent: true, opacity: 0.92 })
   )
   sunMesh.position.set(16, 20, -230)
-  group.add(sunMesh)
 
   // Stylized Sagrada Familia multi-spire landmark (left-center horizon)
   const sfGroup = new THREE.Group()
@@ -545,7 +552,9 @@ function createBarcelonaSkyline(): {
   sailAccent.position.set(85, 14, -204.5)
   group.add(sailAccent)
 
-  return { group, sunMesh, windowMats: [warmWin, pinkWin, cyanWin] }
+  const horizon = new THREE.Group()
+  horizon.add(group, sunMesh)
+  return { group: horizon, landmarks: group, sunMesh, windowMats: [warmWin, pinkWin, cyanWin] }
 }
 
 function createObstacleVisual(): {
@@ -680,20 +689,21 @@ function createObstacleVisual(): {
 }
 
 function disposeObject3D(obj: THREE.Object3D): void {
+  const materials = new Set<THREE.Material>()
+  const geometries = new Set<THREE.BufferGeometry>()
   obj.traverse((node) => {
+    if (node instanceof THREE.InstancedMesh) node.dispose()
     const mesh = node as THREE.Mesh
-    if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
-      mesh.geometry.dispose()
-    }
+    if (mesh.geometry) geometries.add(mesh.geometry)
     const mat = mesh.material
     if (Array.isArray(mat)) {
-      for (const m of mat) {
-        disposeMaterial(m)
-      }
+      for (const m of mat) materials.add(m)
     } else if (mat) {
-      disposeMaterial(mat)
+      materials.add(mat)
     }
   })
+  for (const geometry of geometries) geometry.dispose()
+  for (const material of materials) disposeMaterial(material)
 }
 
 function disposeMaterial(mat: THREE.Material): void {
@@ -709,7 +719,9 @@ function disposeMaterial(mat: THREE.Material): void {
 export function createDriveScene(
   container: HTMLElement,
   config: DriveStageConfig = DRIVE_DEFAULT_CONFIG,
-  callbacks: DriveSceneCallbacks = {}
+  callbacks: DriveSceneCallbacks = {},
+  assets: VisualAssets = {},
+  defaults?: DefaultAssetSource,
 ): DriveSceneController {
   const width = Math.max(1, container.clientWidth || 360)
   const height = Math.max(1, container.clientHeight || 640)
@@ -743,6 +755,25 @@ export function createDriveScene(
   canvas.addEventListener('webglcontextrestored', handleContextRestored, false)
 
   const scene = new THREE.Scene()
+  const art = createSceneAssets(assets, undefined, defaults)
+
+  // Keep one independent scrolling transform per surface even when the same
+  // image is selected for several slots.
+  function scrollTexture(slot: string, material: THREE.MeshStandardMaterial, x: number, y: number) {
+    defaults?.texture(slot, material)
+    art.image(slot, image => {
+      const map = material.map ?? new THREE.Texture()
+      map.image = image
+      map.colorSpace = THREE.SRGBColorSpace
+      map.wrapS = x > 1 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping
+      map.wrapT = THREE.RepeatWrapping
+      map.repeat.set(x, y)
+      map.needsUpdate = true
+      material.color.set(0xffffff)
+      material.map = map
+      material.needsUpdate = true
+    })
+  }
   const sunsetFogColor = new THREE.Color(0x521d58)
   const nightFogColor = new THREE.Color(0x0c0824)
   const fog = new THREE.FogExp2(sunsetFogColor.getHex(), 0.0056)
@@ -788,6 +819,7 @@ export function createDriveScene(
   sea.rotation.x = -Math.PI / 2
   sea.position.set(132, -0.12, -110)
   scene.add(sea)
+  scrollTexture('sea', seaMat, 5, 8)
 
   // Dynamic curving road ribbon geometry
   const roadGeo = new THREE.BufferGeometry()
@@ -818,6 +850,7 @@ export function createDriveScene(
   })
   const roadMesh = new THREE.Mesh(roadGeo, roadMat)
   scene.add(roadMesh)
+  scrollTexture('road', roadMat, 1, 10)
 
   const promenadeTex = createCoastalTexture('pavement')
   const promenadeMat = new THREE.MeshStandardMaterial({
@@ -834,9 +867,12 @@ export function createDriveScene(
     scene.add(new THREE.Mesh(geometry, promenadeMat))
     return geometry
   })
+  scrollTexture('sidewalk', promenadeMat, 1, 20)
 
   // Barcelona coastal skyline on the horizon
   const skyline = createBarcelonaSkyline()
+  art.model('skyline', skyline.landmarks)
+  art.texture('sun', skyline.sunMesh.material)
   scene.add(skyline.group)
 
   // Roadside scenery pools (palms, streetlights, Eixample coastal facades)
@@ -896,12 +932,17 @@ export function createDriveScene(
     rp.scale.setScalar(0.94 + ((i + 1) % 3) * 0.07)
     lp.rotation.y = i * 0.7
     rp.rotation.y = i * 0.9
+    art.model('palm', lp)
+    art.model('palm', rp)
     scene.add(lp, rp)
     leftPalms.push(lp)
     rightPalms.push(rp)
 
-    const ll = createStreetLamp(poleMat, bulbMat, -1)
-    const rl = createStreetLamp(poleMat, bulbMat, 1)
+    const ll = createStreetLamp(poleMat, bulbMat)
+    const rl = ll.clone()
+    rl.rotation.y = Math.PI
+    art.model('lamp', ll)
+    art.model('lamp', rl)
     scene.add(ll, rl)
     leftLamps.push(ll)
     rightLamps.push(rl)
@@ -962,17 +1003,40 @@ export function createDriveScene(
       facadeDetails.setColorAt(index, instanceColor.setHex(item.color))
     })
     bGroup.add(windows, balconies, facadeDetails)
+    art.model('building', bGroup)
     scene.add(bGroup)
     leftBuildings.push(bGroup)
   }
 
   const railingMat = new THREE.MeshStandardMaterial({ color: 0xc3b7b2, roughness: 0.5, metalness: 0.45 })
+  art.texture('railing', railingMat)
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x704c4b, roughness: 0.85 })
   const railPosts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 1.05, 0.09), railingMat, PROP_COUNT * 4)
   const railBars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.08, PROP_SPACING), railingMat, PROP_COUNT * 2)
   const benchSeats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.12, 1.8), woodMat, PROP_COUNT)
   const benchBacks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.5, 1.8), woodMat, PROP_COUNT)
   const benchLegs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.48, 0.43, 0.09), railingMat, PROP_COUNT * 2)
+  const benches = assets.bench?.contentType === 'model/gltf-binary' || defaults ? Array.from({ length: PROP_COUNT }, () => {
+    const bench = new THREE.Group()
+    const stock = new THREE.Group()
+    // Match the common bench asset's +X seat axis before fitting the model.
+    stock.rotation.y = Math.PI / 2
+    bench.add(stock)
+    const seat = new THREE.Mesh(benchSeats.geometry, woodMat)
+    seat.position.y = 0.47
+    const back = new THREE.Mesh(benchBacks.geometry, woodMat)
+    back.position.set(0.25, 0.77, 0)
+    stock.add(seat, back)
+    for (const z of [-0.65, 0.65]) {
+      const leg = new THREE.Mesh(benchLegs.geometry, railingMat)
+      leg.position.set(0, 0.23, z)
+      stock.add(leg)
+    }
+    art.model('bench', bench)
+    scene.add(bench)
+    return bench
+  }) : null
+  if (benches) benchSeats.visible = benchBacks.visible = benchLegs.visible = false
   for (const mesh of [railPosts, railBars, benchSeats, benchBacks, benchLegs]) {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     mesh.frustumCulled = false
@@ -988,12 +1052,16 @@ export function createDriveScene(
   }
 
   // Hero convertible car
-  const hero = createHeroConvertible()
+  const hero = createHeroConvertible(assets.player?.contentType === 'model/gltf-binary' || !!defaults)
+  art.model('player', hero.model)
   scene.add(hero.root)
 
   // Pooled 3D obstacles
   const obstaclePool = Array.from({ length: OBSTACLE_POOL_SIZE }, () => {
     const item = createObstacleVisual()
+    art.model('traffic', item.trafficGroup)
+    art.model('roadworks', item.roadworksGroup)
+    art.model('barrier', item.barrierGroup)
     scene.add(item.root)
     return item
   })
@@ -1153,11 +1221,9 @@ export function createDriveScene(
 
     updateRoadCurve(visualDistance)
 
-    if (roadTex) {
-      roadTex.offset.y = -(visualDistance / 20.5) % 1
-    }
-    if (promenadeTex) promenadeTex.offset.y = -(visualDistance / 10.25) % 1
-    if (seaTex) seaTex.offset.y = -(visualDistance / 45) % 1
+    if (roadMat.map) roadMat.map.offset.y = -(visualDistance / 20.5) % 1
+    if (promenadeMat.map) promenadeMat.map.offset.y = -(visualDistance / 10.25) % 1
+    if (seaMat.map) seaMat.map.offset.y = -(visualDistance / 45) % 1
 
     // Parallax Barcelona skyline follows distant curve gently
     const farCurve = sampleCurveAtDz(ROAD_FAR_DZ * 0.8)
@@ -1185,6 +1251,12 @@ export function createDriveScene(
         placeCoastalInstance(railBars, i * 2 + bar, railingX, bar ? 0.95 : 0.55, dz + PROP_SPACING / 2)
       }
       const benchX = config.roadHalfWidth + 4.65
+      if (benches) {
+        const benchCurve = sampleCurveAtDz(dz + 7)
+        benches[i].position.set(benchCurve.x + benchX, 0, worldZ - 7)
+        benches[i].rotation.y = -Math.PI / 2 - benchCurve.angle
+        continue
+      }
       placeCoastalInstance(benchSeats, i, benchX, 0.47, dz + 7)
       placeCoastalInstance(benchBacks, i, benchX + 0.25, 0.77, dz + 7)
       placeCoastalInstance(benchLegs, i * 2, benchX, 0.23, dz + 6.35)
@@ -1274,8 +1346,8 @@ export function createDriveScene(
     disposed = true
     canvas.removeEventListener('webglcontextlost', handleContextLost, false)
     canvas.removeEventListener('webglcontextrestored', handleContextRestored, false)
+    art.dispose()
     disposeObject3D(scene)
-    if (roadTex) roadTex.dispose()
     renderer.dispose()
     if (canvas.parentElement === container) {
       container.removeChild(canvas)

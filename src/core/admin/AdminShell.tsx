@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { STORAGE_KEY_THEME_MODE } from '../storageKeys'
 import IntegrationsSettings from '../settings/IntegrationsSettings'
 import { OperatorLanguageProvider, OperatorLanguageSelector, useOperatorLanguage } from '../shell/operatorLanguage'
-import { ThemeProvider, useAppThemeIsDark } from '../theme'
+import { ThemeProvider } from '../theme'
 import AdminGames from './AdminGames'
 import { AdminIcon } from './AdminIcon'
 import ClientsAdmin from './ClientsAdmin'
@@ -25,7 +24,6 @@ export default function AdminShell() {
 
 function AdminContent() {
   const { language, t } = useOperatorLanguage()
-  const isDarkMode = useAppThemeIsDark()
   const location = useLocation()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -110,39 +108,10 @@ function AdminContent() {
         </div>
       </aside>
       <div className={`flex min-w-0 flex-col ${configuringGame ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-dvh'}`}>
-        {library || workspace ? <header className="library-header">
+        {(library || workspace) && <header className="library-header">
           <div className="flex justify-end"><OperatorLanguageSelector /></div>
           <h1>{library ? t('¿A qué jugamos hoy?', 'What shall we play today?') : pageTitle}</h1>
           <p>{library ? t('Elige un juego para crear una partida.', 'Choose a game to create an event.') : pageDescription}</p>
-        </header> : <header className="admin-topbar flex flex-col items-start justify-between gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:px-8">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">{pageTitle}</h1>
-            <p className="mt-1 text-sm text-textSub">{pageDescription}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <OperatorLanguageSelector />
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isDarkMode}
-              aria-label={t('Modo oscuro', 'Dark mode')}
-              title={t('Modo oscuro', 'Dark mode')}
-              onClick={() => {
-                localStorage.setItem(STORAGE_KEY_THEME_MODE, isDarkMode ? 'light' : 'dark')
-                window.dispatchEvent(new Event('app-theme-mode-changed'))
-              }}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-current/20 text-textMain hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-            >
-              {isDarkMode
-                ? <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-                    <circle cx="12" cy="12" r="4" />
-                    <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-                  </svg>
-                : <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
-                  </svg>}
-            </button>
-          </div>
         </header>}
         <main id="admin-content" tabIndex={-1} className={configuringGame
           ? 'admin-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'

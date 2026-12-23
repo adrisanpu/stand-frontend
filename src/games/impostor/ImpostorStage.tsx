@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { VisualAssetsContext } from '../visualScenario'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
 import { createImpostorScene, type ImpostorSceneController } from './impostorScene'
@@ -55,6 +56,7 @@ export default function ImpostorStage({
   )
   const effectiveOpen = canOpenDossier && isOpen
   const effectiveRetryKey = (config?.webglRetryKey ?? 0) + localRetryKey
+  const assets = useContext(VisualAssetsContext)
 
   // Auto-close dossier when tab becomes hidden
   useEffect(() => {
@@ -105,6 +107,7 @@ export default function ImpostorStage({
     onWebglStatusChangeRef.current?.('loading')
 
     const controller = createImpostorScene({
+      assets,
       canvas,
       container,
       initialState: {
@@ -138,7 +141,7 @@ export default function ImpostorStage({
       controller.dispose()
       sceneRef.current = null
     }
-  }, [effectiveRetryKey])
+  }, [effectiveRetryKey, assets])
 
   // Synchronize scene uniforms/animations without reinitializing WebGL
   useEffect(() => {

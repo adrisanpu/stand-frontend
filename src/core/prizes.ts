@@ -1,13 +1,31 @@
-import type { PrizeModelId } from './prizeModels'
+import type { VisualAsset } from '../games/visualScenario'
+import { prizeModelPreviewUrl, type PrizeModelId } from './prizeModels'
 
 export type PrizeSlot = 'validation' | 'ranking' | 'raffle'
 
-export type GamePrize = {
+export type PrizeVisual = {
+  modelId?: PrizeModelId | null
+  visualAsset?: VisualAsset
+  previewAsset?: VisualAsset
+}
+
+export function prizeVisual(prize?: PrizeVisual): PrizeVisual {
+  return { modelId: prize?.modelId ?? null }
+}
+
+export function prizePreviewUrl(prize?: PrizeVisual) {
+  return prizeModelPreviewUrl(prize?.modelId)
+}
+
+export function missingPrizePreview(prize: PrizeVisual) {
+  return !prizePreviewUrl(prize) && !!prize.modelId
+}
+
+export type GamePrize = PrizeVisual & {
   name: string
   limit: number | null
   sharedPrizeId?: string
   topX?: number
-  modelId?: PrizeModelId | null
   imageKey?: string | null
   imageUrl?: string | null
 }

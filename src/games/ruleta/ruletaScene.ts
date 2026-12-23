@@ -19,6 +19,9 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { BufferGeometry, Material, Texture } from 'three'
+import { createSceneAssets } from '../sceneAssets'
+import type { DefaultAssetSource } from '../defaultAssetSource'
+import type { VisualAssets } from '../visualScenario'
 import type { RuletaPanelConfig } from './ruletaLogic'
 import {
   sampleBallPose,
@@ -29,6 +32,8 @@ import {
 } from './ruletaWheelMotion'
 
 export type RuletaSceneOptions = {
+  defaults?: DefaultAssetSource
+  assets?: VisualAssets
   segments: RuletaPanelConfig[]
   accent: string
   reducedMotion: boolean
@@ -122,6 +127,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
   const step = TAU / count
   const duration = spinDurationMs(reducedMotion)
   const scene = new Scene()
+  const art = createSceneAssets(options.assets ?? {}, onResize, options.defaults)
   const camera = new PerspectiveCamera(32, 1, 0.1, 50)
   const stand = new Group()
   const wheel = new Group()
@@ -140,6 +146,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
     document.removeEventListener('visibilitychange', onVisibility)
     canvas.removeEventListener('webglcontextlost', onLost)
     canvas.removeEventListener('webglcontextrestored', onRestored)
+    art.dispose()
     scene.clear()
     for (const value of geometries) value.dispose()
     for (const value of materials) value.dispose()
@@ -153,10 +160,8 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
     renderer = null
   }
 
-  function drawFace(): CanvasTexture {
-    const faceCanvas = document.createElement('canvas')
+  function drawFace(faceCanvas: HTMLCanvasElement, image?: HTMLImageElement): void {
     faceCanvas.width = faceCanvas.height = FACE_SIZE
-    tempCanvases.push(faceCanvas)
     const ctx = faceCanvas.getContext('2d')
     if (!ctx) throw new Error('No se pudo crear la textura de etiquetas de la ruleta.')
     const center = FACE_SIZE / 2
@@ -173,6 +178,14 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
       ctx.closePath()
       ctx.fillStyle = color
       ctx.fill()
+      if (image) {
+        // Preserve segment colors and draw all text and separators above the artwork.
+        ctx.save()
+        ctx.clip()
+        ctx.globalAlpha = 0.32
+        ctx.drawImage(image, -center, -center, FACE_SIZE, FACE_SIZE)
+        ctx.restore()
+      }
 
       const shade = ctx.createRadialGradient(0, 0, radius * 0.25, 0, 0, radius)
       shade.addColorStop(0, 'rgba(0,0,0,0.28)')
@@ -200,11 +213,20 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
     ctx.lineWidth = 10
     ctx.strokeStyle = 'rgba(229, 193, 118, 0.92)'
     ctx.stroke()
+  }
 
+  function createFaceTexture(): CanvasTexture {
+    const faceCanvas = document.createElement('canvas')
+    tempCanvases.push(faceCanvas)
+    drawFace(faceCanvas)
     const texture = new CanvasTexture(faceCanvas)
     textures.push(texture)
     texture.colorSpace = SRGBColorSpace
     texture.anisotropy = 4
+    art.image('face', image => {
+      drawFace(faceCanvas, image)
+      texture.needsUpdate = true
+    }, () => faceCanvas)
     return texture
   }
 
@@ -235,6 +257,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
       metalness: 0.12,
       roughness: 0.24,
     }))
+    art.texture('rim', mahogany)
     const darkMahogany = material(new MeshStandardMaterial({
       color: '#34110c',
       metalness: 0.14,
@@ -301,7 +324,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
 
     const face = new Mesh(
       geometry(new CircleGeometry(RADIUS, 128)),
-      material(new MeshStandardMaterial({ map: drawFace(), metalness: 0.08, roughness: 0.45 })),
+      material(new MeshStandardMaterial({ map: createFaceTexture(), metalness: 0.08, roughness: 0.45 })),
     )
     face.name = 'ruleta-face'
     face.position.z = 0.002
@@ -320,32 +343,36 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
       wheel.add(peg)
     }
 
+    // Keep the segmented face and winner highlight independent of the replaceable hub.
+    const hub = new Group()
+    wheel.add(hub)
     const coneBase = new Mesh(geometry(new CylinderGeometry(0.16, 0.30, 0.11, 48)), mahogany)
     coneBase.rotation.x = Math.PI / 2
     coneBase.position.z = 0.055
-    wheel.add(coneBase)
+    hub.add(coneBase)
 
     const accentCollar = new Mesh(geometry(new TorusGeometry(0.24, 0.018, 16, 64)), accentMetal)
     accentCollar.position.z = 0.075
-    wheel.add(accentCollar)
+    hub.add(accentCollar)
 
     const turretStem = new Mesh(geometry(new CylinderGeometry(0.055, 0.12, 0.18, 36)), chrome)
     turretStem.rotation.x = Math.PI / 2
     turretStem.position.z = 0.13
-    wheel.add(turretStem)
+    hub.add(turretStem)
 
     const armGeom = geometry(new CylinderGeometry(0.014, 0.014, 0.34, 16))
     const armA = new Mesh(armGeom, chrome)
     armA.position.z = 0.18
-    wheel.add(armA)
+    hub.add(armA)
     const armB = new Mesh(armGeom, chrome)
     armB.rotation.z = Math.PI / 2
     armB.position.z = 0.18
-    wheel.add(armB)
+    hub.add(armB)
 
     const finial = new Mesh(geometry(new SphereGeometry(0.055, 24, 24)), gold)
     finial.position.z = 0.24
-    wheel.add(finial)
+    hub.add(finial)
+    art.model('hub', hub)
 
     winner = new Mesh(
       geometry(new CircleGeometry(RADIUS * 0.99, 32, Math.PI / 2 - step, step)),
@@ -373,6 +400,7 @@ export function createRuletaScene(canvas: HTMLCanvasElement, options: RuletaScen
     ball.name = 'ruleta-ball'
     ball.visible = false
     stand.add(ball)
+    art.model('ball', ball)
   }
 
   function render(): void {

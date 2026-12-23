@@ -21,6 +21,9 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { BufferGeometry, Material, Texture } from 'three'
+import { createSceneAssets } from '../sceneAssets'
+import type { DefaultAssetSource } from '../defaultAssetSource'
+import type { VisualAssets } from '../visualScenario'
 
 export interface ImpostorSceneState {
   isOpen: boolean
@@ -38,6 +41,7 @@ export interface ImpostorSceneState {
 }
 
 export interface ImpostorSceneOptions {
+  assets?: VisualAssets
   canvas: HTMLCanvasElement
   container: HTMLElement
   initialState: ImpostorSceneState
@@ -57,6 +61,22 @@ const INNER_FLAP_CANVAS_W = 512
 const INNER_FLAP_CANVAS_H = 680
 const CARD_CANVAS_W = 768
 const CARD_CANVAS_H = 960
+
+export function collectImpostorDefaults(defaults: DefaultAssetSource) {
+  for (const [slot, width, height] of [
+    ['cover', COVER_CANVAS_W, COVER_CANVAS_H],
+    ['lining', INNER_FLAP_CANVAS_W, INNER_FLAP_CANVAS_H],
+    ['card', CARD_CANVAS_W, CARD_CANVAS_H],
+  ] as const) {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    if (slot === 'cover') drawCoverTexture(canvas, '', '')
+    else if (slot === 'lining') drawInsideFlapTexture(canvas)
+    else drawInteriorCardTexture(canvas, false)
+    defaults.image(slot, canvas)
+  }
+}
 
 function seededRandom(seed: number): () => number {
   let s = seed >>> 0
@@ -117,7 +137,7 @@ function createDeskShadowTexture(size = 256): CanvasTexture {
   return tex
 }
 
-function drawCoverTexture(canvas: HTMLCanvasElement, coverLabel: string, roundBadge: string) {
+function drawCoverTexture(canvas: HTMLCanvasElement, coverLabel: string, roundBadge: string, surface?: HTMLImageElement) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const w = canvas.width
@@ -131,6 +151,11 @@ function drawCoverTexture(canvas: HTMLCanvasElement, coverLabel: string, roundBa
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, w, h)
 
+  if (surface) {
+    ctx.drawImage(surface, 0, 0, w, h)
+    ctx.fillStyle = 'rgba(0,0,0,.3)'
+    ctx.fillRect(0, 0, w, h)
+  }
   // Subtle woven bookcloth crosshatch texture
   ctx.save()
   ctx.strokeStyle = 'rgba(255, 248, 234, 0.025)'
@@ -279,7 +304,7 @@ function drawCoverTexture(canvas: HTMLCanvasElement, coverLabel: string, roundBa
 }
 
 /** Draw the inside lining of the hinged front flap (diagonal archival pocket, zero sensitive data). */
-function drawInsideFlapTexture(canvas: HTMLCanvasElement) {
+function drawInsideFlapTexture(canvas: HTMLCanvasElement, surface?: HTMLImageElement) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const w = canvas.width
@@ -291,6 +316,7 @@ function drawInsideFlapTexture(canvas: HTMLCanvasElement) {
   grad.addColorStop(1, '#16191f')
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, w, h)
+  if (surface) ctx.drawImage(surface, 0, 0, w, h)
   drawMicroGrain(ctx, w, h, 88211, 1400, '240, 232, 215', '6, 8, 12', 0.045)
 
   // Subtle archival frame on inner lining
@@ -330,7 +356,7 @@ function drawInsideFlapTexture(canvas: HTMLCanvasElement) {
   ctx.restore()
 }
 
-function drawInteriorCardTexture(canvas: HTMLCanvasElement, open: boolean) {
+function drawInteriorCardTexture(canvas: HTMLCanvasElement, open: boolean, surface?: HTMLImageElement) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const w = canvas.width
@@ -342,6 +368,11 @@ function drawInteriorCardTexture(canvas: HTMLCanvasElement, open: boolean) {
   ctx.fillRect(0, 0, w, h)
 
   if (!open) return
+  if (surface) {
+    ctx.drawImage(surface, 0, 0, w, h)
+    ctx.fillStyle = 'rgba(255,252,245,.8)'
+    ctx.fillRect(48, 54, w - 96, h - 108)
+  }
 
   drawMicroGrain(ctx, w, h, 55102, 2200, '255, 252, 245', '128, 108, 78', 0.04)
 
@@ -788,6 +819,23 @@ export function createImpostorScene(options: ImpostorSceneOptions): ImpostorScen
   let lastTime = performance.now()
   let elapsed = 0
   let lastCoverKey = `${state.coverLabel}|${state.roundBadge}`
+  const art = createSceneAssets(options.assets)
+  let cover: HTMLImageElement | undefined
+  let paper: HTMLImageElement | undefined
+  art.image('cover', image => {
+    cover = image
+    drawCoverTexture(coverCanvas, state.coverLabel, state.roundBadge, cover)
+    coverTexture.needsUpdate = true
+  })
+  art.image('lining', image => {
+    drawInsideFlapTexture(innerFlapCanvas, image)
+    innerFlapTexture.needsUpdate = true
+  })
+  art.image('card', image => {
+    paper = image
+    drawInteriorCardTexture(cardCanvas, state.isOpen, paper)
+    cardTexture.needsUpdate = true
+  })
   let lastOpenTexture = state.isOpen
 
   const renderFrame = (now: number) => {
@@ -849,16 +897,17 @@ export function createImpostorScene(options: ImpostorSceneOptions): ImpostorScen
       const coverKey = `${state.coverLabel}|${state.roundBadge}`
       if (coverKey !== lastCoverKey) {
         lastCoverKey = coverKey
-        drawCoverTexture(coverCanvas, state.coverLabel, state.roundBadge)
+        drawCoverTexture(coverCanvas, state.coverLabel, state.roundBadge, cover)
         coverTexture.needsUpdate = true
       }
       if (state.isOpen !== lastOpenTexture) {
         lastOpenTexture = state.isOpen
-        drawInteriorCardTexture(cardCanvas, state.isOpen)
+        drawInteriorCardTexture(cardCanvas, state.isOpen, paper)
         cardTexture.needsUpdate = true
       }
     },
     dispose() {
+      art.dispose()
       if (disposed) return
       disposed = true
       window.cancelAnimationFrame(rafId)

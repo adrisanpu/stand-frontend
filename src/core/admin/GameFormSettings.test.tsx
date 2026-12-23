@@ -65,16 +65,16 @@ it('loads the selected event and saves keys and expected revision, not signed UR
   expect(screen.getByTestId('qr')).toHaveTextContent('/play/EVENT')
 })
 
-it('saves the default language from client settings and previews it', async () => {
+it('saves the default language from registration settings and previews it', async () => {
   const onSectionDirtyChange = vi.fn()
-  render(<GameFormSettings gameId="EVENT" section="client" onSectionDirtyChange={onSectionDirtyChange} />)
+  render(<GameFormSettings gameId="EVENT" section="registration" onSectionDirtyChange={onSectionDirtyChange} />)
   const language = await screen.findByRole('combobox', { name: 'Idioma por defecto' })
   expect(language).toHaveValue('es')
   fireEvent.change(language, { target: { value: 'en' } })
   expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
-  expect(onSectionDirtyChange).toHaveBeenCalledWith('client', true)
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
-  await screen.findByText('Configuración de cliente guardada y confirmada.')
+  expect(onSectionDirtyChange).toHaveBeenCalledWith('registration', true)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
+  await screen.findByText('Formulario guardado y confirmado.')
   expect(snapshot.formConfig.defaultLanguage).toBe('en')
 })
 
@@ -90,8 +90,16 @@ it('shows registration changes beside reload and clears the indicator after savi
   expect(screen.queryByText('Sin guardar')).not.toBeInTheDocument()
 })
 
-it('omits event color pickers from client settings', async () => {
-  render(<GameFormSettings gameId="EVENT" section="client" />)
+it('places registration fields after the event logo', async () => {
+  render(<GameFormSettings gameId="EVENT" section="registration" />)
+  const logo = await screen.findByRole('group', { name: 'Logo de la partida' })
+  const fields = screen.getByRole('group', { name: 'Campos de registro' })
+  expect(logo.compareDocumentPosition(fields) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+  expect(screen.getByRole('combobox', { name: 'Idioma por defecto' })).toBeInTheDocument()
+})
+
+it('omits event color pickers from registration settings', async () => {
+  render(<GameFormSettings gameId="EVENT" section="registration" />)
   await screen.findByLabelText('Subir logo')
   expect(screen.queryByText('Colores de la partida')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
@@ -116,17 +124,17 @@ it('retains the saved shared logo and allows removing it without a library', asy
   snapshot.formConfig.logoKey = 'users/owner/logos/image.png'
   snapshot.logoUrl = 'https://image.test/signed.png'
   const sectionDirty = vi.fn()
-  const { rerender } = render(<GameFormSettings gameId="EVENT" section="client" onSectionDirtyChange={sectionDirty} />)
+  const { rerender } = render(<GameFormSettings gameId="EVENT" section="registration" onSectionDirtyChange={sectionDirty} />)
   await screen.findByLabelText('Subir logo')
   expect(screen.queryByRole('button', { name: 'Abrir biblioteca de logos' })).not.toBeInTheDocument()
   expect(api.get).not.toHaveBeenCalledWith('/v2/user/media')
   const preview = screen.getByRole('region', { name: 'Vista previa' })
   expect(preview.querySelector('img')).toHaveAttribute('src', 'https://image.test/signed.png')
   fireEvent.click(screen.getByRole('button', { name: 'Quitar logo' }))
-  expect(sectionDirty).toHaveBeenCalledWith('client', true)
+  expect(sectionDirty).toHaveBeenCalledWith('registration', true)
   expect(api.put).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
-  await screen.findByText('Configuración de cliente guardada y confirmada.')
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
+  await screen.findByText('Formulario guardado y confirmado.')
   expect(snapshot.formConfig.logoKey).toBeNull()
   rerender(<GameFormSettings gameId="EVENT" section="questionnaire" onSectionDirtyChange={sectionDirty} />)
   expect(screen.queryByLabelText('Subir logo')).not.toBeInTheDocument()
@@ -300,8 +308,7 @@ it.each(['registration', 'questionnaire'] as const)('places the %s QR above a co
   const qr = screen.getByTestId('qr')
   expect(aside).toContainElement(qr)
   expect(preview.compareDocumentPosition(qr) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-  expect(aside).toHaveClass('lg:max-h-[calc(92dvh-13rem)]', section === 'registration' ? 'lg:h-full' : 'lg:self-start', 'lg:overflow-hidden')
-  expect(aside).not.toHaveClass('lg:h-[calc(92dvh-13rem)]')
+  expect(aside).toHaveClass('lg:h-full', 'lg:overflow-hidden')
   expect(preview).toHaveClass('flex-1', 'overflow-y-auto')
 })
 
@@ -525,19 +532,18 @@ it('retains and saves both tab drafts with the same revision and shared appearan
   expect(screen.getByRole('button', { name: 'Guardar formulario' })).toBeDisabled()
 })
 
-it('saves only client while retaining pending registration and questionnaire drafts', async () => {
-  const { rerender } = render(<GameFormSettings gameId="EVENT" section="client" />)
+it('saves client and registration together while retaining the questionnaire draft', async () => {
+  const { rerender } = render(<GameFormSettings gameId="EVENT" section="registration" />)
   fireEvent.change(await screen.findByRole('combobox', { name: 'Idioma por defecto' }), { target: { value: 'en' } })
-  rerender(<GameFormSettings gameId="EVENT" section="registration" />)
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
   rerender(<GameFormSettings gameId="EVENT" section="questionnaire" />)
   fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
   fireEvent.change(screen.getByLabelText('Texto de la pregunta 1'), { target: { value: 'Draft question' } })
-  rerender(<GameFormSettings gameId="EVENT" section="client" />)
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
-  await screen.findByText('Configuración de cliente guardada y confirmada.')
+  rerender(<GameFormSettings gameId="EVENT" section="registration" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
+  await screen.findByText('Formulario guardado y confirmado.')
   expect(snapshot.formConfig.defaultLanguage).toBe('en')
-  expect(snapshot.participantFields.address?.enabled).not.toBe(true)
+  expect(snapshot.participantFields.address?.enabled).toBe(true)
   expect(snapshot.questions).toEqual([])
   rerender(<GameFormSettings gameId="EVENT" section="registration" />)
   expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
@@ -545,40 +551,61 @@ it('saves only client while retaining pending registration and questionnaire dra
   expect(screen.getByLabelText('Texto de la pregunta 1')).toHaveValue('Draft question')
 })
 
-it('preserves both drafts if another session changed a different edited section during restore', async () => {
-  const { rerender } = render(<GameFormSettings gameId="EVENT" section="client" />)
+it('restores client and registration together while retaining the questionnaire draft', async () => {
+  const { rerender } = render(<GameFormSettings gameId="EVENT" section="registration" />)
   fireEvent.change(await screen.findByRole('combobox', { name: 'Idioma por defecto' }), { target: { value: 'en' } })
-  rerender(<GameFormSettings gameId="EVENT" section="registration" />)
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
-  snapshot.formConfig.appearance = { themeMode: 'light', colors: { primary: '#123456', accent: '#654321' } }
+  rerender(<GameFormSettings gameId="EVENT" section="questionnaire" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
+  fireEvent.change(screen.getByLabelText('Texto de la pregunta 1'), { target: { value: 'Draft question' } })
+  rerender(<GameFormSettings gameId="EVENT" section="registration" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar formulario' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sí, restaurar' }))
+  await screen.findByText('Se ha restaurado la versión guardada.')
+  expect(screen.getByRole('combobox', { name: 'Idioma por defecto' })).toHaveValue('es')
+  expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).not.toBeChecked()
+  rerender(<GameFormSettings gameId="EVENT" section="questionnaire" />)
+  expect(screen.getByLabelText('Texto de la pregunta 1')).toHaveValue('Draft question')
+})
+
+it('preserves both drafts if another session changed a different edited section during restore', async () => {
+  const { rerender } = render(<GameFormSettings gameId="EVENT" section="registration" />)
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Idioma por defecto' }), { target: { value: 'en' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
+  rerender(<GameFormSettings gameId="EVENT" section="questionnaire" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
+  fireEvent.change(screen.getByLabelText('Texto de la pregunta 1'), { target: { value: 'Draft question' } })
+  rerender(<GameFormSettings gameId="EVENT" section="registration" />)
+  snapshot.formConfig.quizTitle = 'Remote question'
   snapshot.revision = 'remote'
   fireEvent.click(screen.getByRole('button', { name: 'Recargar formulario' }))
   fireEvent.click(screen.getByRole('button', { name: 'Sí, restaurar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Otra sesión modificó una sección con cambios pendientes')
   expect(screen.getByRole('checkbox', { name: 'Dirección (opcional)' })).toBeChecked()
-  rerender(<GameFormSettings gameId="EVENT" section="client" />)
   expect(screen.getByRole('combobox', { name: 'Idioma por defecto' })).toHaveValue('en')
+  rerender(<GameFormSettings gameId="EVENT" section="questionnaire" />)
+  expect(screen.getByLabelText('Texto de la pregunta 1')).toHaveValue('Draft question')
 })
 
 it('shows the light/dark overlay selector only for decoupled games, defaults to dark, and saves themeMode', async () => {
   snapshot.gameType = 'LEGACY'
-  const { unmount } = render(<GameFormSettings gameId="EVENT" section="client" />)
+  const { unmount } = render(<GameFormSettings gameId="EVENT" section="registration" />)
   await screen.findByRole('combobox', { name: 'Idioma por defecto' })
   expect(screen.queryByRole('radiogroup', { name: 'Modo de la capa común' })).not.toBeInTheDocument()
   unmount()
 
   snapshot.gameType = 'STACK'
-  const { unmount: unmountStack } = render(<GameFormSettings gameId="EVENT" section="client" />)
+  const { unmount: unmountStack } = render(<GameFormSettings gameId="EVENT" section="registration" />)
   expect(await screen.findByRole('radiogroup', { name: 'Modo de la capa común' })).toBeInTheDocument()
   unmountStack()
 
   snapshot.gameType = 'EMPAREJA2'
-  const { unmount: unmountEmpareja2 } = render(<GameFormSettings gameId="EVENT" section="client" />)
+  const { unmount: unmountEmpareja2 } = render(<GameFormSettings gameId="EVENT" section="registration" />)
   expect(await screen.findByRole('radiogroup', { name: 'Modo de la capa común' })).toBeInTheDocument()
   unmountEmpareja2()
 
   snapshot.gameType = 'BASKET'
-  render(<GameFormSettings gameId="EVENT" section="client" />)
+  render(<GameFormSettings gameId="EVENT" section="registration" />)
   const group = await screen.findByRole('radiogroup', { name: 'Modo de la capa común' })
   const darkRadio = within(group).getByRole('radio', { name: 'Oscuro' })
   const lightRadio = within(group).getByRole('radio', { name: 'Claro' })
@@ -590,7 +617,7 @@ it('shows the light/dark overlay selector only for decoupled games, defaults to 
   fireEvent.click(lightRadio)
   expect(lightRadio).toBeChecked()
   expect(preview.querySelector('.overlay-game-host')).toHaveAttribute('data-overlay-theme', 'light')
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar client' }))
-  await screen.findByText('Configuración de cliente guardada y confirmada.')
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar formulario' }))
+  await screen.findByText('Formulario guardado y confirmado.')
   expect(snapshot.formConfig.appearance).toEqual({ colors: null, themeMode: 'light' })
 })

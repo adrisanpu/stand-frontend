@@ -46,7 +46,7 @@ function disposeObject3D(root: THREE.Object3D): void {
 }
 
 export interface PrizeModelViewerProps {
-  modelId: PrizeModelId
+  modelId?: PrizeModelId | null
   alt: string
   animated?: boolean
   className?: string
@@ -61,6 +61,7 @@ export default function PrizeModelViewer({
   imgClassName = 'h-full w-full object-contain',
 }: PrizeModelViewerProps) {
   const meta = getPrizeModel(modelId)
+  const glbUrl = meta?.glbUrl
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [ready3d, setReady3d] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(() => prefersReducedMotion())
@@ -76,7 +77,7 @@ export default function PrizeModelViewer({
 
   useEffect(() => {
     setReady3d(false)
-    if (!meta || !animated || reducedMotion) return
+    if (!glbUrl || !animated || reducedMotion) return
     const container = containerRef.current
     if (!container || !canUseWebGL()) return
 
@@ -100,7 +101,7 @@ export default function PrizeModelViewer({
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.15
-    renderer.domElement.className = 'block h-full w-full pointer-events-none select-none'
+    renderer.domElement.className = 'absolute inset-0 block h-full w-full pointer-events-none select-none'
     renderer.domElement.setAttribute('aria-hidden', 'true')
     container.appendChild(renderer.domElement)
 
@@ -177,7 +178,7 @@ export default function PrizeModelViewer({
 
     const loader = new GLTFLoader()
     loader.load(
-      meta.glbUrl,
+      glbUrl,
       (gltf) => {
         if (disposed || !renderer) {
           disposeObject3D(gltf.scene)
@@ -234,7 +235,7 @@ export default function PrizeModelViewer({
       }
       activeWebGLViewers = Math.max(0, activeWebGLViewers - 1)
     }
-  }, [meta, animated, reducedMotion])
+  }, [glbUrl, animated, reducedMotion])
 
   if (!meta) return null
 

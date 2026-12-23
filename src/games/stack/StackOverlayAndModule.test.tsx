@@ -134,6 +134,30 @@ describe('STACK decoupled module, stage, WebGL retry & admin preview', () => {
     expect(mod?.showValidationCodeInOverlay).toBe(true)
   })
 
+  it('starts once after the overlay unlocks and the scene is ready', () => {
+    const onStart = vi.fn()
+    const props = {
+      contractVersion: GAME_MODULE_CONTRACT_VERSION,
+      phase: 'overlay_locked' as const,
+      paused: true,
+      reducedMotion: false,
+      theme: TEST_THEME,
+      player: null,
+      config: { stackConfig: DEFAULT_STACK_CONFIG, autoStart: true },
+      result: null,
+      prizeOutcome: 'pending' as const,
+      onStart,
+      onComplete: vi.fn(),
+    }
+    const { rerender } = render(<StackStage {...props} />)
+    expect(onStart).not.toHaveBeenCalled()
+    rerender(<StackStage {...props} phase="ready" paused={false} />)
+    expect(onStart).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'EMPEZAR' })).not.toBeInTheDocument()
+    rerender(<StackStage {...props} phase="ready" paused={false} />)
+    expect(onStart).toHaveBeenCalledOnce()
+  })
+
   it('keeps StackStage strictly isolated from publicApi, tokens, CRM and prize components', () => {
     expect(stackStageSource).not.toMatch(/publicApi/)
     expect(stackStageSource).not.toMatch(/playerSession/)
@@ -145,7 +169,7 @@ describe('STACK decoupled module, stage, WebGL retry & admin preview', () => {
     'renders the %s skin with its original WebP backdrop and disposes WebGL resources on unmount',
     (skin) => {
       const config: StackStageConfig = {
-        stackConfig: { ...DEFAULT_STACK_CONFIG, skin },
+        stackConfig: { ...DEFAULT_STACK_CONFIG, skin, scenario: undefined },
       }
       const { unmount } = render(
         <StackStage
@@ -411,7 +435,8 @@ describe('STACK decoupled module, stage, WebGL retry & admin preview', () => {
     const apiPost = vi.spyOn(api, 'post')
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
 
-    render(<GamePlayPreview gameType="STACK" settings={{ ...DEFAULT_STACK_CONFIG, skin: 'pizza' }} />)
+    render(<GamePlayPreview gameType="STACK" settings={{ ...DEFAULT_STACK_CONFIG, skin: 'pizza', scenario: 'baklava' }} />)
+    expect(screen.getByTestId('stack-stage').style.backgroundImage).toContain(STACK_BACKDROPS.baklava)
     const phone = screen.getByRole('group', { name: 'Vista en el móvil del participante' })
     expect(phone.querySelector('.overlay-game-host--contained')).not.toBeNull()
     expect(screen.getByTestId('stack-stage')).toHaveAttribute('data-skin', 'pizza')

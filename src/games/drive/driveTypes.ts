@@ -37,6 +37,7 @@ export type DriveStageConfig = {
   onDistanceProgress?: (distanceMeters: number) => void
   statusMessage?: string | null
   canStart?: boolean
+  autoStart?: boolean
   startLabel?: string
   retryLabel?: string
   resetNonce?: number

@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { PrizeOutcome } from '../../core/gameRuntime/contract'
+import { createSceneAssets, releaseModel } from '../sceneAssets'
+import type { VisualAssets } from '../visualScenario'
 
 export interface T1merSceneVisualState {
   displayValue: string
@@ -115,6 +117,7 @@ function drawLedCanvas(
 export function createT1merBombScene(
   canvas: HTMLCanvasElement,
   options: {
+    assets?: VisualAssets
     modelUrl?: string
     onLoaded?: () => void
     onError?: (err: Error) => void
@@ -203,6 +206,16 @@ export function createT1merBombScene(
 
   let disposed = false
   let modelRoot: THREE.Object3D | null = null
+  let ledScreen: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null
+  const art = createSceneAssets(options.assets ?? {}, () => {
+    if (ledScreen) {
+      // A custom case may protrude beyond the recessed original screen.
+      ledScreen.material.transparent = true
+      ledScreen.material.depthTest = false
+      ledScreen.renderOrder = 1
+    }
+    if (!disposed && currentState.paused) renderer.render(scene, camera)
+  })
   let explosionTime = 0
   let lastLedKey = ''
 
@@ -210,20 +223,29 @@ export function createT1merBombScene(
   loader.load(
     options.modelUrl ?? '/games/t1mer/t1mer-device.glb?v=3',
     (gltf) => {
-      if (disposed) return
-      modelRoot = gltf.scene
+      if (disposed) {
+        releaseModel(gltf.scene)
+        return
+      }
+      modelRoot = new THREE.Group()
+      modelRoot.add(gltf.scene)
+      const screen = gltf.scene.getObjectByName('TimerScreen')
+      if (screen instanceof THREE.Mesh) {
+        // Lift the live LED out of the swappable case, preserving its original pose.
+        modelRoot.attach(screen)
+        const materials = Array.isArray(screen.material) ? screen.material : [screen.material]
+        for (const material of materials) material.dispose()
+        screen.material = new THREE.MeshBasicMaterial({
+          map: ledTexture,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        })
+        ledScreen = screen
+      }
       modelRoot.rotation.set(0.14, -0.18, 0.02)
-      modelRoot.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh && child.name === 'TimerScreen') {
-          const mesh = child as THREE.Mesh
-          mesh.material = new THREE.MeshBasicMaterial({
-            map: ledTexture,
-            side: THREE.DoubleSide,
-            toneMapped: false,
-          })
-        }
-      })
       pivot.add(modelRoot)
+      art.model('device', gltf.scene)
+      if (currentState.paused) renderer.render(scene, camera)
       if (canvas.closest?.('[data-mobile-snapshot]')) canvas.dataset.modelLoaded = 'true'
       options.onLoaded?.()
     },
@@ -334,23 +356,16 @@ export function createT1merBombScene(
       }
     },
     dispose() {
+      if (disposed) return
       disposed = true
       window.cancelAnimationFrame(rafId)
       resizeObserver?.disconnect()
-      ledTexture.dispose()
+      art.dispose()
+      if (!ledScreen) ledTexture.dispose()
+      if (modelRoot) releaseModel(modelRoot)
       sparkGeo.dispose()
       sparkMat.dispose()
-      scene.traverse((obj) => {
-        const mesh = obj as THREE.Mesh
-        if (mesh.isMesh) {
-          mesh.geometry?.dispose()
-          if (Array.isArray(mesh.material)) {
-            mesh.material.forEach((m) => m.dispose())
-          } else {
-            mesh.material?.dispose()
-          }
-        }
-      })
+      scene.clear()
       renderer.dispose()
     },
   }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { resolvePrizeModelId } from '../prizeModels'
+import { prizePreviewUrl } from '../prizes'
 import type { StickerPrize } from './stackPrizePromotions'
 import { useParticipantLanguage } from '../participant/participantLanguage'
-import PrizeModelViewer from './PrizeModelViewer'
+import { PrizeImage } from './PrizePresentation'
 
 export interface PrizeSpotlightCarouselProps {
   items: StickerPrize[]
@@ -23,7 +23,7 @@ export default function PrizeSpotlightCarousel({
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const [rotationPaused, setRotationPaused] = useState(false)
-  const itemKey = items.map((item) => `${item.id}:${item.modelId ?? ''}`).join('|')
+  const itemKey = items.map((item) => `${item.id}:${item.visualAsset?.id ?? item.modelId ?? ''}`).join('|')
 
   useEffect(() => {
     if (!compact || items.length < 2 || rotationPaused) return
@@ -120,7 +120,7 @@ export default function PrizeSpotlightCarousel({
         }`}
       >
         {items.map((item, idx) => {
-          const modelId = resolvePrizeModelId(item.modelId)
+          const preview = prizePreviewUrl(item)
           const detail = itemDetail?.(item)
           const isCurrent = idx === activeIndex
           return (
@@ -131,19 +131,18 @@ export default function PrizeSpotlightCarousel({
               aria-hidden={compact && !isCurrent ? true : undefined}
               className={`prize-spotlight-card w-full shrink-0 snap-center overflow-hidden border border-primary/40 bg-gradient-to-b from-primary/15 via-surface to-surface shadow-lg ${compact ? `col-start-1 row-start-1 flex items-center rounded-2xl transition-[opacity,transform,visibility] duration-500 ease-in-out motion-reduce:transition-none ${isCurrent ? 'visible translate-y-0 opacity-100' : 'invisible pointer-events-none translate-y-1 opacity-0'}` : 'rounded-3xl'}`}
             >
-              {modelId && (
+              {preview && (
                 <div className={`prize-spotlight-model relative flex shrink-0 items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.14),transparent_68%)] ${compact ? 'p-2' : 'px-4 pt-3'}`}>
-                  <PrizeModelViewer
-                    modelId={modelId}
-                    alt={item.name}
+                  <PrizeImage
+                    prize={item}
                     animated={animated && isCurrent}
                     className={compact ? 'h-16 w-16' : 'h-52 w-52 sm:h-56 sm:w-56'}
-                    imgClassName="h-full w-full object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"
+                    imgClassName={`${compact ? 'h-16 w-16' : 'h-52 w-52 sm:h-56 sm:w-56'} object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]`}
                   />
                 </div>
               )}
 
-              <div className={`prize-spotlight-copy ${compact ? 'min-w-0 flex-1 space-y-1 px-3 py-2 text-left' : `space-y-1.5 text-center ${modelId ? 'px-5 pb-4 pt-2' : 'px-5 py-5'}`}`}>
+              <div className={`prize-spotlight-copy ${compact ? 'min-w-0 flex-1 space-y-1 px-3 py-2 text-left' : `space-y-1.5 text-center ${preview ? 'px-5 pb-4 pt-2' : 'px-5 py-5'}`}`}>
                 {item.heading && (
                   <p className="prize-spotlight-heading inline-block rounded-full border border-primary/35 bg-primary/15 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-primary">
                     {item.heading}

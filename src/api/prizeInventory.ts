@@ -1,5 +1,5 @@
 import { api } from './api'
-import type { PrizeModelId } from '../core/prizeModels'
+import type { PrizeVisual } from '../core/prizes'
 
 export type PrizeBalance = {
   available: number
@@ -10,11 +10,10 @@ export type PrizeBalance = {
   historicalRedeemed: number
   revision: number
 }
-export type InventoryPrize = {
+export type InventoryPrize = PrizeVisual & {
   id: string
   name: string
   source: 'stand' | 'kivly'
-  modelId?: PrizeModelId | null
   imageUrl?: string | null
   games: { gameId: string; name: string; active: boolean; limit: number | null;
     assigned?: number; redeemed?: number; remaining?: number | null }[]

@@ -36,6 +36,7 @@ export type StackStageConfig = {
   warningMessage?: string | null
   /** Disable starting while controller is in a non-playable or locked state. */
   canStart?: boolean
+  autoStart?: boolean
   /** Increment to reset stage state (used by isolated admin preview). */
   resetNonce?: number
   labels?: StackStageLabels

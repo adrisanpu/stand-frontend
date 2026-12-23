@@ -12,6 +12,7 @@ import { ThemeProvider } from '../../core/theme'
 import { DEFAULT_BASKET_CONFIG } from './basketLogic'
 import { basketAttemptStorageKey, persistBasketAttemptRecord } from './basketAttemptStorage'
 import BasketStage from './BasketStage'
+import { VisualScenarioContext } from '../visualScenario'
 import BasketParticipantResult from './BasketParticipantResult'
 import type { BasketStageConfig } from './basketTypes'
 import basketStageSource from './BasketStage.tsx?raw'
@@ -44,6 +45,7 @@ const sceneMock = vi.hoisted(() => ({
   lastOptions: null as null | {
     reducedMotion?: boolean
     paused?: boolean
+    transparentBackground?: boolean
     onScoreCelebration?: () => void
     onContextLost?: () => void
     onContextRestored?: () => void
@@ -155,6 +157,14 @@ describe('BASKET decoupled module, stage and ParticipantShell integration', () =
     expect(basketStageSource).not.toContain('ParticipantQuiz')
     expect(basketStageSource).not.toContain('NativePrizeClaims')
     expect(basketStageSource).not.toContain('localStorage')
+  })
+
+  it('keeps the custom scene background visible behind the 3D court', () => {
+    render(<ParticipantLanguageProvider><VisualScenarioContext.Provider value={{ id: 'a'.repeat(32), url: 'https://example.test/a.png' }}>
+      <BasketStage contractVersion={GAME_MODULE_CONTRACT_VERSION} phase="ready" paused={false} reducedMotion={false}
+        theme={DEFAULT_THEME} player={null} config={{}} result={null} prizeOutcome="pending" onComplete={vi.fn()} />
+    </VisualScenarioContext.Provider></ParticipantLanguageProvider>)
+    expect(sceneMock.lastOptions?.transparentBackground).toBe(true)
   })
 
   it('handles WebGL initialization failure and Retry 3D while the clock keeps running, and respects reducedMotion', () => {
@@ -321,12 +331,11 @@ describe('BASKET decoupled module, stage and ParticipantShell integration', () =
     vi.useFakeTimers()
     vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
     fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
-    act(() => { vi.advanceTimersByTime(320) })
+    await act(async () => { vi.advanceTimersByTime(320) })
 
-    // Preplay overlay dismissed; stage ready for official start
+    // Dismissing preplay starts the official attempt.
     expect(screen.queryByRole('button', { name: 'Jugar' })).not.toBeInTheDocument()
-    const startBtn = screen.getByRole('button', { name: 'EMPEZAR' })
-    await act(async () => { fireEvent.click(startBtn) })
+    expect(screen.queryByRole('button', { name: 'EMPEZAR' })).not.toBeInTheDocument()
     expect(publicApi.startBasketAttempt).toHaveBeenCalledTimes(1)
 
     // Backend returns updated prize on refresh after finish

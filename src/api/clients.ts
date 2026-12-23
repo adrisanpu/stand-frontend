@@ -1,5 +1,6 @@
 import { api } from './api'
-import type { PrizeModelId } from '../core/prizeModels'
+import type { PrizeVisual } from '../core/prizes'
+import { isVisualAsset } from '../games/visualScenario'
 
 export type ClientSummary = {
   id: string
@@ -9,9 +10,8 @@ export type ClientSummary = {
   participationCount: number
 }
 
-export type ClientAward = {
+export type ClientAward = PrizeVisual & {
   id: string
-  modelId?: PrizeModelId | null
   imageUrl?: string | null
   name: string | null
   source: string | null
@@ -59,6 +59,8 @@ function isClientAward(value: unknown): value is ClientAward {
   return typeof value === 'object' && value !== null
     && 'id' in value && typeof value.id === 'string'
     && (!('modelId' in value) || isTextOrNull(value.modelId))
+    && (!('visualAsset' in value) || isVisualAsset(value.visualAsset))
+    && (!('previewAsset' in value) || (isVisualAsset(value.previewAsset) && value.previewAsset.contentType === 'image/png'))
     && (!('imageUrl' in value) || isTextOrNull(value.imageUrl))
     && 'name' in value && isTextOrNull(value.name)
     && 'source' in value && isTextOrNull(value.source)

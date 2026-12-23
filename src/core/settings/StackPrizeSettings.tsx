@@ -4,10 +4,10 @@ import {
   kivlyApi, type KivlyReward, type KivlyRewardDetail, type KivlyRewardDraft, type KivlyRewardUpdate,
 } from '../../api/kivlyApi'
 import { fetchSharedPrizeCatalog, type SharedPrize } from '../../api/sharedPrizeCatalog'
-import {
-  PRIZE_MODELS, prizeModelLabel, prizeModelPreviewUrl, resolvePrizeModelId, type PrizeModelId,
-} from '../prizeModels'
+import { prizeModelLabel } from '../prizeModels'
+import { missingPrizePreview, prizePreviewUrl, prizeVisual, type PrizeVisual } from '../prizes'
 import PrizeModelPicker from '../widgets/PrizeModelPicker'
+import { PrizeImage } from '../widgets/PrizePresentation'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import SaveButton from '../ui/SaveButton'
 import { inventoryReasonText } from '../inventoryReason'
@@ -84,7 +84,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
   const [rewardUpdateUncertain, setRewardUpdateUncertain] = useState(false)
   const [editingPrize, setEditingPrize] = useState<StackPrizeItem | null>(null)
   const [editingReward, setEditingReward] = useState<KivlyRewardDetail | null>(null)
-  const [rewardModelId, setRewardModelId] = useState<PrizeModelId | null>(null)
+  const [rewardVisual, setRewardVisual] = useState<PrizeVisual>(prizeVisual())
   const [createOpen, setCreateOpen] = useState(false)
   const [createSource, setCreateSource] = useState<'stand' | 'kivly'>('stand')
   const [initialStock, setInitialStock] = useState<{ stand: number | null; kivly: number | null }>({ stand: null, kivly: null })
@@ -174,7 +174,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     setRewardForm(emptyKivlyRewardForm)
     setEditingPrize(null)
     setEditingReward(null)
-    setRewardModelId(null)
+    setRewardVisual(prizeVisual())
     setCreateOpen(false)
     setInitialStock({ stand: null, kivly: null })
     setSearch('')
@@ -224,7 +224,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
         'Prizes saved. Availability could not be refreshed; reload to see updated balances.'))
     }
   })
-  const chooseModel = (prize: StackPrizeItem, modelId: PrizeModelId | null) => {
+  const chooseModel = (prize: StackPrizeItem, visual: PrizeVisual) => {
     if (!program) return
     const configured = program.catalog.some((item) => item.id === prize.id)
     if (!configured && program.catalog.length >= 32) {
@@ -233,14 +233,14 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     }
     const id = configured ? prize.id : newId()
     change({ ...program, catalog: configured
-      ? program.catalog.map((item) => item.id === prize.id ? { ...item, modelId } : item)
-      : [...program.catalog, { ...prize, id, modelId }] })
-    setMessage(t('Modelo 3D preparado; guarda para aplicarlo.', '3D model ready; save to apply it.'))
+      ? program.catalog.map((item) => item.id === prize.id ? { ...item, ...visual } : item)
+      : [...program.catalog, { ...prize, id, ...visual }] })
+    setMessage(t('Estilo preparado; guarda para aplicarlo.', 'Style ready; save to apply it.'))
   }
   const createKivlyReward = async () => {
     const editing = editingPrize?.source === 'kivly' ? editingPrize : null
     const configured = editing ? program?.catalog.some((item) => item.id === editing.id) : false
-    if (busy || !validCap(initialStock.kivly)
+    if (busy || missingPrizePreview(rewardVisual) || !validCap(initialStock.kivly)
       || !program || (!editing && program.catalog.length >= 32)
       || (editing && !configured && program.catalog.length >= 32)
       || !kivlyConnected || !locationId || data?.state !== 'open'
@@ -314,7 +314,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
         const id = configured ? editing.id : newId()
         const nextPrize: StackPrizeItem = {
           ...editing, id, name: reward.name, stockTotal: initialStock.kivly,
-          modelId: rewardModelId,
+          ...rewardVisual,
         }
         change({ ...program, catalog: configured
           ? program.catalog.map((item) => item.id === editing.id ? nextPrize : item)
@@ -322,21 +322,21 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
         setRewards((previous) => previous.map((item) =>
           item.id === reward.id ? { ...item, name: reward.name } : item))
         resetPrizeForm()
-        setMessage(t('Premio actualizado en Kivly. Guarda para aplicar el límite por evento y el modelo 3D.',
-          'Reward updated in Kivly. Save to apply the event cap and 3D model.'))
+        setMessage(t('Premio actualizado en Kivly. Guarda para aplicar el límite por evento y el estilo.',
+          'Reward updated in Kivly. Save to apply the event cap and style.'))
       } else {
         creationRequested = true
         const reward = await kivlyApi.createReward(gameId, draft)
         const id = newId()
         change({ ...program, catalog: [...program.catalog, {
           id, source: 'kivly', rewardId: reward.id, locationId, name: reward.name,
-          stockTotal: initialStock.kivly, modelId: rewardModelId, imageUrl: reward.imageUrl,
+          stockTotal: initialStock.kivly, ...rewardVisual, imageUrl: reward.imageUrl,
         }] })
         resetPrizeForm()
         uncertainRewardTitle.current = null
         setRewardCreationUncertain(false)
-        setMessage(t('Premio creado en Kivly. Guarda para aplicar el límite por evento y el modelo 3D.',
-          'Reward created in Kivly. Save to apply the event cap and 3D model.'))
+        setMessage(t('Premio creado en Kivly. Guarda para aplicar el límite por evento y el estilo.',
+          'Reward created in Kivly. Save to apply the event cap and style.'))
       }
       setCatalogRevision((revision) => revision + 1)
     } catch (cause) {
@@ -382,7 +382,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     !program.catalog.some((item) => item.source === 'stand' && item.sharedPrizeId === prize.id))
     .map((prize): StackPrizeItem => ({
       id: `shared_${prize.id}`, source: 'stand', sharedPrizeId: prize.id, name: prize.name,
-      modelId: prize.modelId ?? null, imageKey: prize.imageKey, imageUrl: prize.imageUrl ?? null, stockTotal: null,
+      ...prizeVisual(prize), imageKey: prize.imageKey, imageUrl: prize.imageUrl ?? null, stockTotal: null,
     })), ...(basket ? [] : rewards.filter((reward) => !program.catalog.some((prize) =>
     prize.source === 'kivly' && prize.rewardId === reward.id && prize.locationId === locationId)).map((reward): StackPrizeItem => ({
       id: `kivly_${reward.id}`, source: 'kivly', rewardId: reward.id, name: reward.name,
@@ -390,14 +390,14 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     })))]
   const parsedRewardValue = Number(rewardForm.value)
   const parsedPointsRequired = Number(rewardForm.pointsRequired)
-  const canCreateReward = rewardForm.title.trim().length > 0
+  const canCreateReward = !missingPrizePreview(rewardVisual) && rewardForm.title.trim().length > 0
     && rewardForm.description.trim().length > 0 && rewardForm.value.trim().length > 0
     && Number.isFinite(parsedRewardValue)
     && Number.isInteger(parsedPointsRequired) && parsedPointsRequired >= 0
   const invalidProgram = (basket && (program.catalog.some(prize => prize.source !== 'stand')
     || program.rules.some(rule => !['score', 'top_finish', 'top_final'].includes(rule.condition))))
     || program.catalog.some((prize) => {
-    return !validCap(prize.stockTotal)
+    return !validCap(prize.stockTotal) || missingPrizePreview(prize)
   }) || program.rules.some((rule) => rule.groups.length === 0 || rule.groups.some((group) =>
     group.allocations.length === 0 || group.allocations.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10))
     || (rule.condition.startsWith('top_') && (!Number.isInteger(rule.topX) || (rule.topX ?? 0) < 1 || (rule.topX ?? 101) > 100))
@@ -413,16 +413,16 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     if (!program || !shared || (!editing && program.catalog.length >= 32)
       || !validCap(initialStock.stand)) return
     const id = editing?.id ?? newId()
-    const modelId = shared.modelId ?? null
+    const visual = prizeVisual(shared)
     const imageKey = shared.imageKey
     const imageUrl = shared.imageUrl ?? null
     change({
       ...program,
       catalog: editing ? program.catalog.map((item) => item.id === id ? {
-        ...item, name: shared.name, sharedPrizeId: shared.id, stockTotal: initialStock.stand, modelId, imageKey, imageUrl,
+        ...item, name: shared.name, sharedPrizeId: shared.id, stockTotal: initialStock.stand, ...visual, imageKey, imageUrl,
       } : item) : [...program.catalog, {
         id, source: 'stand', name: shared.name, sharedPrizeId: shared.id, limit: null, stockTotal: initialStock.stand,
-        modelId, imageKey, imageUrl,
+        ...visual, imageKey, imageUrl,
       }],
     })
     resetPrizeForm()
@@ -437,7 +437,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     setCreateSource('stand')
     setSharedPrizeId('')
     setRewardForm(emptyKivlyRewardForm)
-    setRewardModelId(null)
+    setRewardVisual(prizeVisual())
     setInitialStock({ stand: null, kivly: null })
     setRewardError('')
     setRewardMessage('')
@@ -465,7 +465,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
       maxRedemptionsPerUser: reward.maxRedemptionsPerUser == null ? '' : String(reward.maxRedemptionsPerUser),
     })
     setInitialStock((previous) => ({ ...previous, kivly: prize.stockTotal }))
-    setRewardModelId(resolvePrizeModelId(prize.modelId))
+    setRewardVisual(prizeVisual(prize))
     setRewardError('')
     setRewardMessage('')
     setRewardUpdateUncertain(false)
@@ -580,23 +580,25 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
               </label>
               {createSource === 'stand'
                 ? (() => {
-                  const selectedModelId = resolvePrizeModelId(sharedCatalog.find((prize) => prize.id === sharedPrizeId)?.modelId)
+                  const selected = sharedCatalog.find((prize) => prize.id === sharedPrizeId)
+                  const preview = prizePreviewUrl(selected)
                   return <div className="space-y-1 text-xs text-textSub">
-                    <span>{t('Modelo 3D del catálogo general', 'Shared catalog 3D model')}</span>
-                    {selectedModelId
+                    <span>{t('Estilo del catálogo general', 'Shared catalog style')}</span>
+                    {preview
                       ? <div className="flex items-center gap-2">
-                          <img src={prizeModelPreviewUrl(selectedModelId)} alt="" className="h-8 w-8 rounded object-contain" />
-                          <span className="text-textMain">{prizeModelLabel(selectedModelId, t)}</span>
+                          <img src={preview} alt="" className="h-8 w-8 rounded object-contain" />
+                          <span className="text-textMain">{prizeModelLabel(selected?.modelId, t)}</span>
                         </div>
-                      : <span className="text-xs">{t('Sin modelo 3D', 'No 3D model')}</span>}
+                      : <span className="text-xs">{t('Solo nombre', 'Name only')}</span>}
                   </div>
                 })()
                 : <div className="col-span-2 sm:col-span-4">
                   <PrizeModelPicker
-                    value={rewardModelId}
+                    value={rewardVisual}
+                    name={rewardForm.title}
                     disabled={busy || !editable}
                     showPreview
-                    onChange={setRewardModelId}
+                    onChange={setRewardVisual}
                   />
                 </div>}
             </div>
@@ -709,12 +711,12 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
             const configured = program.catalog.some((item) => item.id === prize.id)
             const stock = data.inventory.find((item) => item.prizeId === prize.id)
             const shared = data.globalInventory?.find(item => item.prizeId === prize.id)
-            const prizeModelId = resolvePrizeModelId(prize.modelId)
+            const preview = prizePreviewUrl(prize)
             return <article key={prize.id} aria-label={prize.name}
               className="min-w-0 shrink-0 basis-[78%] snap-start overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] text-sm sm:basis-[calc((100%_-_0.5rem)/2)] lg:basis-[calc((100%_-_1.5rem)/4)]">
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-transparent flex items-center justify-center p-2">
-                {prizeModelId
-                  ? <img src={prizeModelPreviewUrl(prizeModelId)} alt={`${t('Vista previa del premio', 'Prize preview')} ${prize.name}`} className="h-full w-full object-contain" />
+                {preview
+                  ? <img src={preview} alt={`${t('Vista previa del premio', 'Prize preview')} ${prize.name}`} className="h-full w-full object-contain" />
                   : <span className="flex h-full items-center justify-center text-4xl font-black text-gray-300">{prize.name.slice(0, 1).toUpperCase()}</span>}
               </div>
               <div className="space-y-3 p-3">
@@ -731,23 +733,13 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
                   </button>
                 </div>
                 {prize.source === 'kivly' && (
-                  <label className="block text-xs text-textSub">
-                    {t('Modelo 3D', '3D model')}
-                    <select
-                      aria-label={`${t('Modelo 3D de', '3D model for')} ${prize.name}`}
-                      className={`${selectField} mt-1 w-full text-textMain`}
-                      value={prizeModelId ?? ''}
-                      disabled={!configured && program.catalog.length >= 32}
-                      onChange={(event) => chooseModel(prize, resolvePrizeModelId(event.target.value))}
-                    >
-                      <option value="">{t('Sin modelo', 'No model')}</option>
-                      {PRIZE_MODELS.map((model) => (
-                        <option key={model.id} value={model.id}>
-                          {prizeModelLabel(model.id, t)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <PrizeModelPicker
+                    label={`${t('Estilo de', 'Style for')} ${prize.name}`}
+                    name={prize.name}
+                    value={prize}
+                    disabled={busy || !editable || (!configured && program.catalog.length >= 32)}
+                    onChange={visual => chooseModel(prize, visual)}
+                  />
                 )}
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <span className="rounded-lg bg-black/15 p-2 text-textSub">{t('Reserva disponible', 'Available reservation')}: <strong className="text-textMain">{prize.stockTotal === null ? t('Sin reserva', 'No reservation') : stock?.remaining ?? '—'}</strong></span>
@@ -788,8 +780,8 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
           <a href="/admin/prizes" className="underline">{t('Abrir inventario general', 'Open general inventory')}</a></p>
         {data.globalInventory == null && <p className="text-xs text-amber-300">{t('No se pudo consultar la disponibilidad de las reservas.',
           'Reservation availability could not be checked.')}</p>}
-        <p className="text-xs text-textSub">{t('El nombre y el modelo 3D se administran en el catálogo general de Premios.',
-          'Names and 3D models are managed in the shared Prizes catalog.')}</p>
+        <p className="text-xs text-textSub">{t('El nombre y el estilo de los premios STAND se administran en el catálogo general de Premios.',
+          'STAND prize names and styles are managed in the shared Prizes catalog.')}</p>
       </section>
       {data.allocations.some(item => item.inventoryReasons && Object.keys(item.inventoryReasons).length > 0) && <section className="space-y-2 text-sm"
         aria-label={t('Premios no asignados por inventario', 'Prizes not assigned due to inventory')}>
@@ -824,6 +816,7 @@ export default function StackPrizeSettings({ gameId, basket = false, onPersist, 
     {data.awards.some((award) => award.emailState) && <section className="rounded-xl border border-white/10 p-3 space-y-3">
       <h3 className="text-sm font-semibold">{t('Envíos de premios por email', 'Reward emails')}</h3>
       {data.awards.filter((award) => award.emailState).map((award) => <div key={award.id} className="text-sm space-y-1">
+        <PrizeImage prize={award} className="h-9 w-9" />
         <p>#{award.playerId} · {award.name} · {award.emailState ? emailStates[award.emailState] : award.state}</p>
         {award.emailError && <p role="alert" className="text-amber-300">{award.emailError === 'KivlyPhoneRequired'
           ? t('Falta un teléfono válido en Kivly. Corrige la ficha allí y reintenta el email.',

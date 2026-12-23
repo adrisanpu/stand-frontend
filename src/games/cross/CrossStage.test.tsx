@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
+import { VisualAssetsContext, VisualScenarioContext } from '../visualScenario'
 import type { CrossResult, CrossStageConfig } from './crossTypes'
 import type { CrossSimulation } from './crossSimulation'
 import CrossStage from './CrossStage'
@@ -148,11 +149,18 @@ describe('CrossStage', () => {
 
   it('keeps the world, score and tick through context loss, retries and changing props; cleans up', () => {
     const p = props()
-    const { container, rerender, unmount } = render(<CrossStage {...p} />)
+    const artwork = { id: 'street', url: 'https://example.org/street.png' }
+    const assets = { road: { ...artwork, contentType: 'image/png' as const } }
+    const wrap = (stage: React.ReactNode) => (
+      <VisualScenarioContext.Provider value={artwork}>
+        <VisualAssetsContext.Provider value={assets}>{stage}</VisualAssetsContext.Provider>
+      </VisualScenarioContext.Provider>
+    )
+    const { container, rerender, unmount } = render(wrap(<CrossStage {...p} />))
     const sim = engine()
     const background = container.querySelector('.cross-stage__background')
     expect(gpu.create).toHaveBeenLastCalledWith(
-      container.querySelector('.cross-stage__world canvas'), background, 'sudorin', 'barcelona')
+      container.querySelector('.cross-stage__world canvas'), background, 'sudorin', 'barcelona', artwork, assets)
     sim.getRow(1)!.vehicles = []
     fireEvent.keyDown(window, { key: 'ArrowUp' })
     advance(2)
@@ -165,13 +173,13 @@ describe('CrossStage', () => {
     expect(screen.getByText('001 m')).toBeVisible()
     fireEvent.click(screen.getByText('Retry 3D'))
     expect(gpu.create).toHaveBeenLastCalledWith(
-      container.querySelector('.cross-stage__world canvas'), background, 'sudorin', 'barcelona')
+      container.querySelector('.cross-stage__world canvas'), background, 'sudorin', 'barcelona', artwork, assets)
     expect(engine()).toBe(sim)
     expect(sim.tick).toBe(tick)
-    rerender(<CrossStage {...p} reducedMotion onComplete={vi.fn()}
-      config={{ ...p.config, scenario: 'salamandra', character: 'blue-cube', language: 'es' }} />)
+    rerender(wrap(<CrossStage {...p} reducedMotion onComplete={vi.fn()}
+      config={{ ...p.config, scenario: 'salamandra', character: 'blue-cube', language: 'es' }} />))
     expect(gpu.create).toHaveBeenLastCalledWith(
-      container.querySelector('.cross-stage__world canvas'), background, 'blue-cube', 'salamandra')
+      container.querySelector('.cross-stage__world canvas'), background, 'blue-cube', 'salamandra', artwork, assets)
     expect(engine()).toBe(sim)
     fireEvent.click(screen.getByRole('button', { name: 'Silenciar' }))
     expect(screen.getByRole('button', { name: 'Activar sonido' })).toBeVisible()

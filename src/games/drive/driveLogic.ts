@@ -23,7 +23,6 @@ export const DRIVE_DEFAULT_CONFIG: DriveStageConfig = {
 export const DRIVE_LANE_OFFSET = 3.0
 export const DRIVE_CAR_HALF_WIDTH = 0.82
 export const DRIVE_CAR_HALF_LENGTH = 1.85
-export const DRIVE_OFFROAD_MARGIN = 0.52
 
 const STEER_RESPONSE_RATE = 10.5
 const STEER_RETURN_RATE = 12.0
@@ -92,10 +91,6 @@ export function courseCurvatureAt(z: number, seed: number = DRIVE_DEFAULT_CONFIG
 
 export function laneCenterX(lane: DriveLane): number {
   return lane * DRIVE_LANE_OFFSET
-}
-
-export function offroadHalfLimit(config: DriveStageConfig = DRIVE_DEFAULT_CONFIG): number {
-  return Math.max(1.2, config.roadHalfWidth - DRIVE_OFFROAD_MARGIN)
 }
 
 export function confirmedDistanceMeters(distance: number): number {
@@ -278,31 +273,11 @@ export function stepDriveState(
 
   const centrifugalVelocity = -curvature * speed * speed * CENTRIFUGAL_FACTOR
   const steerVelocity = wheelAngle * STEER_LATERAL_SPEED
-  const nextCarX = state.carX + (steerVelocity + centrifugalVelocity) * dt
+  const roadLimit = Math.max(0, config.roadHalfWidth - DRIVE_CAR_HALF_WIDTH)
+  const nextCarX = clamp(state.carX + (steerVelocity + centrifugalVelocity) * dt, -roadLimit, roadLimit)
   const nextHeading = clamp(wheelAngle * 0.24 + centrifugalVelocity * 0.018, -0.35, 0.35)
 
   const nextObstacles = advanceObstacles(state.obstacles, dt, nextDistance)
-  const offroadLimit = offroadHalfLimit(config)
-
-  if (Math.abs(nextCarX) > offroadLimit) {
-    return {
-      ...state,
-      distance: nextDistance,
-      speed,
-      carX: clamp(nextCarX, -config.roadHalfWidth - 0.6, config.roadHalfWidth + 0.6),
-      carHeading: nextHeading,
-      wheelAngle,
-      roadCurvature: curvature,
-      nightProgress: nightProgressAtDistance(nextDistance),
-      elapsedSeconds: state.elapsedSeconds + dt,
-      crashed: true,
-      crashReason: 'offroad',
-      crashTime: 0,
-      crashSpinDir: nextCarX >= 0 ? 1 : -1,
-      obstacles: nextObstacles,
-    }
-  }
-
   for (let i = 0; i < nextObstacles.length; i++) {
     if (checkObstacleCollision(nextCarX, nextDistance, nextObstacles[i])) {
       return {

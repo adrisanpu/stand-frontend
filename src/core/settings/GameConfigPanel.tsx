@@ -41,18 +41,7 @@ export default function GameConfigPanel({ gameId, gameDefinition, settings, onSe
 }
 
 function RegistrationSettings({ gameId, onSavingChange }: { gameId: string; onSavingChange?: (saving: boolean) => void }) {
-  const { t } = useOperatorLanguage()
-  const [section, setSection] = useState<'client' | 'registration'>('registration')
-  return <div className="space-y-3">
-    <div role="tablist" aria-label={t('Configuración del registro', 'Registration settings')} className="flex gap-2">
-      {(['client', 'registration'] as const).map(id => <button key={id} type="button" role="tab"
-        aria-selected={section === id} onClick={() => setSection(id)}
-        className={`rounded-lg px-3 py-2 ${section === id ? 'bg-primary/20 font-semibold' : ''}`}>
-        {id === 'client' ? 'Client' : t('Registro', 'Registration')}
-      </button>)}
-    </div>
-    <GameFormSettings gameId={gameId} section={section} onBusyChange={onSavingChange} />
-  </div>
+  return <GameFormSettings gameId={gameId} section="registration" onBusyChange={onSavingChange} />
 }
 
 function GameMechanicsPanel({ gameId, gameDefinition, settings, onSettingsChange, onSaved, onSavingChange }: Props) {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BufferGeometry, DataTexture, Group, Material, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, Texture, Vector3 } from 'three'
+import { BoxGeometry, BufferGeometry, DataTexture, Group, Material, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, Texture, Vector3 } from 'three'
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DEFAULT_STACK_CONFIG, STACK_PLACING_SECONDS, stackSpeed } from './stackLogic'
 import type { StackConfig, StackSnapshot } from './stackLogic'
 import { createStackScene } from './stackScene'
@@ -172,6 +173,31 @@ describe('STACK scene controller', () => {
     expect(latest().placements).toHaveLength(1)
     expect(latest()).toMatchObject({ state: 'PLACING', score: 1 })
     expect(snapshots).toHaveLength(3)
+  })
+
+  it('keeps a single model per pooled slice through preview, placement and falling offcut', async () => {
+    const scene = new Group()
+    scene.add(new Mesh(new BoxGeometry(), new MeshBasicMaterial()))
+    const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF)
+    controller = createStackScene(canvas, {
+      config: DEFAULT_STACK_CONFIG, onContextLost, onContextRestored, onError,
+      assets: { piece: { id: 'piece', url: 'piece.glb', contentType: 'model/gltf-binary' } },
+    })
+    const base = active().children[0]
+    await vi.waitFor(() => expect(base.children).toHaveLength(1))
+    expect(frames.size).toBe(0)
+    controller.start()
+    step(0)
+    step(2.25)
+    controller.place()
+    expect(pizzas()).toHaveLength(3)
+    await vi.waitFor(() => {
+      for (const piece of pizzas()) expect(piece.children[0].children).toHaveLength(1)
+    })
+    expect(load).toHaveBeenCalledOnce()
+    expect(pizzas().map(piece => piece.scale.x).sort()).toEqual([0.5, 2.5, 3])
+    controller.dispose()
+    expect(base.children).toHaveLength(0)
   })
 
   it('creates a separate cut fragment, preserving the retained layer while it falls', () => {

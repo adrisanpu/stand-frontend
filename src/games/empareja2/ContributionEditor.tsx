@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useOperatorLanguage } from '../../core/shell/operatorLanguage'
-import { MAX_DRAFT_PAIRS, newId, newPair, type DraftPair } from './contributions'
+import { MAX_DRAFT_PAIRS, newId, newPair, type DraftPair, type PairVisibility } from './contributions'
 
 function Preview({ file }: { file: File | null }) {
   const [url, setUrl] = useState('')
@@ -13,13 +13,33 @@ function Preview({ file }: { file: File | null }) {
   return url ? <img src={url} alt="" className="h-16 w-16 rounded-lg object-cover" /> : null
 }
 
-export default function ContributionEditor({ pairs, onChange }: { pairs: DraftPair[]; onChange: (pairs: DraftPair[]) => void }) {
+export default function ContributionEditor({ pairs, onChange, visibility, onVisibilityChange, selectNew, onSelectNew }: {
+  pairs: DraftPair[]
+  onChange: (pairs: DraftPair[]) => void
+  visibility: PairVisibility
+  onVisibilityChange: (visibility: PairVisibility) => void
+  selectNew: boolean
+  onSelectNew: (value: boolean) => void
+}) {
   const { t } = useOperatorLanguage()
   return (
     <div className="space-y-3">
       <p className="text-sm text-textSub">
-        {t('Las parejas se publicarán para todos al guardar. Puedes añadir hasta 10 parejas por guardado.', 'Pairs will be published for everyone when you save. You can add up to 10 pairs per save.')}
+        {t('Añade hasta 10 parejas por guardado. Por defecto se guardan en tu catálogo privado.', 'Add up to 10 pairs per save. By default they go to your private catalog.')}
       </p>
+      {pairs.length > 0 && (
+        <div className="space-y-2 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={visibility === 'shared'}
+              onChange={(event) => onVisibilityChange(event.target.checked ? 'shared' : 'private')} />
+            {t('Publicar las parejas nuevas para todos los organizadores', 'Publish new pairs for all organizers')}
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={selectNew} onChange={(event) => onSelectNew(event.target.checked)} />
+            {t('Incluir las parejas nuevas en esta partida', 'Include new pairs in this game')}
+          </label>
+        </div>
+      )}
       {pairs.map((pair, pairIndex) => (
         <fieldset key={pair.id} className="space-y-3 rounded-xl border border-current/20 p-3">
           <legend className="text-sm text-textMain">{t('Pareja nueva', 'New pair')} {pairIndex + 1}</legend>

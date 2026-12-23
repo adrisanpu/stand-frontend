@@ -109,7 +109,7 @@ describe('T1MER decoupled module, adapter, and overlay flow', () => {
     expect(screen.getByRole('status')).toHaveTextContent(label)
   })
 
-  it('shows translucent preplay overlay with validation code and ranking, then reveals EMPEZAR on Jugar', async () => {
+  it('starts the timer when Jugar dismisses the preplay overlay', async () => {
     const meta: PublicGameResponse = {
       ok: true,
       gameId: 'GAME1234',
@@ -150,7 +150,8 @@ describe('T1MER decoupled module, adapter, and overlay flow', () => {
     act(() => vi.advanceTimersByTime(300))
     vi.useRealTimers()
 
-    expect(screen.getByRole('button', { name: 'EMPEZAR' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'EMPEZAR' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'DETENER' })).toBeInTheDocument()
     expect(screen.getByRole('timer')).toHaveTextContent('00:00.0')
   })
 

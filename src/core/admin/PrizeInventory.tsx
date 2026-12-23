@@ -4,7 +4,7 @@ import {
   type PrizeMovement,
 } from '../../api/prizeInventory'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
-import { prizeModelPreviewUrl, resolvePrizeModelId } from '../prizeModels'
+import { prizePreviewUrl } from '../prizes'
 import type { SharedPrize } from '../../api/sharedPrizeCatalog'
 import { AdminIcon, AdminIconButton } from './AdminIcon'
 
@@ -338,7 +338,7 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
             const item = entries.get(id)
             const definition = shared.get(id)
             const name = definition?.name ?? item!.name
-            const modelId = resolvePrizeModelId(definition?.modelId ?? item?.modelId)
+            const preview = prizePreviewUrl(definition ?? item)
             const editing = catalogEditor?.prizeId === id
             const expanded = editing || (!catalogBusy && selected === id)
             const isChosen = chosenId === id
@@ -353,8 +353,8 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
                     className="h-4 w-4 accent-primary" onClick={event => event.stopPropagation()}
                     onChange={() => open(id)} />
                 </td>
-                <td className="w-12 p-2">{modelId
-                  ? <img src={prizeModelPreviewUrl(modelId)} alt="" className="h-9 w-9 object-contain" />
+                <td className="w-12 p-2">{preview
+                  ? <img src={preview} alt="" className="h-9 w-9 object-contain" />
                   : <span aria-hidden="true" className="block h-9 w-9 rounded-md bg-current/5" />}</td>
                 <th scope="row" className="p-2 font-medium">
                   <button type="button" aria-expanded={expanded} aria-controls={expanded ? `prize-detail-${id}` : undefined}

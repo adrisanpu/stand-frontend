@@ -9,7 +9,7 @@
     radial-gradient(circle at 50% 30%, rgba(242, 206, 152, 0.2), transparent 56%),
     radial-gradient(ellipse at 50% 88%, rgba(8, 10, 14, 0.56), transparent 64%),
     linear-gradient(180deg, rgba(16, 19, 24, 0.34), rgba(10, 12, 16, 0.74)),
-    url('/games/impostor/impostor-backdrop.webp');
+    var(--game-backdrop, url('/games/impostor/impostor-backdrop.webp'));
   background-size: cover;
   background-position: center;
   color: #f4efe6;

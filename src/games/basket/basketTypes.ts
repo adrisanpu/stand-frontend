@@ -31,6 +31,7 @@ export type BasketShotOutcome = {
 export type BasketStageConfig = {
   status?: BasketStageStatus
   canStart?: boolean
+  autoStart?: boolean
   prizeState?: 'open' | 'closing' | 'closed'
   elapsedMs?: number
   durationMs?: number

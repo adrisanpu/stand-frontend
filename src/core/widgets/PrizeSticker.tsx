@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { resolvePrizeModelId } from '../prizeModels'
-import type { GamePrize } from '../prizes'
+import { prizePreviewUrl, type GamePrize } from '../prizes'
 import type { StickerPrize } from './stackPrizePromotions'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { PrizeImage } from './PrizePresentation'
@@ -51,8 +50,8 @@ export default function PrizeSticker({ prize, label, current, max, compact = fal
     heading = item.heading
     max = undefined
   }
-  const modelId = resolvePrizeModelId(prize?.modelId)
-  if (!label && !modelId) return null
+  const preview = prizePreviewUrl(prize)
+  if (!label && !preview) return null
   const sliding = Boolean(items && items.length > 1)
   const detail = item && itemDetail?.(item)
   const badge = items
@@ -62,9 +61,9 @@ export default function PrizeSticker({ prize, label, current, max, compact = fal
   return (
     <div
       data-testid="prize-sticker"
-      className={`relative z-10 ${inline ? 'self-start' : 'self-end'} flex w-72 shrink-0 items-center gap-3 max-w-full min-w-0 overflow-hidden rounded-full border-2 border-primary bg-[var(--color-background,#0B0A12)] bg-[linear-gradient(var(--color-surface),var(--color-surface))] shadow-lg ${modelId ? 'p-1 pr-4' : 'px-4 py-2'} ${compact ? 'h-16' : 'h-20'} ${inline ? '' : compact ? '-mb-8' : '-mb-10'}`}
+      className={`relative z-10 ${inline ? 'self-start' : 'self-end'} flex w-72 shrink-0 items-center gap-3 max-w-full min-w-0 overflow-hidden rounded-full border-2 border-primary bg-[var(--color-background,#0B0A12)] bg-[linear-gradient(var(--color-surface),var(--color-surface))] shadow-lg ${preview ? 'p-1 pr-4' : 'px-4 py-2'} ${compact ? 'h-16' : 'h-20'} ${inline ? '' : compact ? '-mb-8' : '-mb-10'}`}
     >
-      {modelId && (
+      {preview && (
         <div key={`${item?.id ?? 'prize'}-image`} data-testid="prize-sticker-art" className={`shrink-0 overflow-hidden rounded-full bg-primary flex items-center justify-center p-1 h-full aspect-square ${sliding ? 'prize-catalog-slide' : ''}`}>
           <PrizeImage prize={prize} animated={!compact} className="h-full w-full" imgClassName="h-full w-full object-contain" />
         </div>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DRIVE_DEFAULT_CONFIG,
+  DRIVE_CAR_HALF_WIDTH,
   confirmedDistanceMeters,
   courseCurvatureAt,
   createInitialDriveState,
@@ -35,14 +36,36 @@ describe('driveLogic', () => {
     expect(state.nightProgress).toBeLessThanOrEqual(1)
   })
 
-  it('ends immediately on off-road exit when steering continuously to one side', () => {
+  it.each([-1, 1] as const)('limits steering to road edge %s without crashing and can steer back', (direction) => {
     let state = createInitialDriveState(DRIVE_DEFAULT_CONFIG)
-    for (let i = 0; i < 240 && !state.crashed; i++) {
+    for (let i = 0; i < 240; i++) {
       state.obstacles = []
-      state = stepDriveState(state, 1 / 60, 1, DRIVE_DEFAULT_CONFIG)
+      state = stepDriveState(state, 1 / 60, direction, DRIVE_DEFAULT_CONFIG)
     }
-    expect(state.crashed).toBe(true)
-    expect(state.crashReason).toBe('offroad')
+    const limit = DRIVE_DEFAULT_CONFIG.roadHalfWidth - DRIVE_CAR_HALF_WIDTH
+    expect(state.carX).toBeCloseTo(direction * limit)
+    expect(state.crashed).toBe(false)
+    expect(state.crashReason).toBeNull()
+    const distance = state.distance
+    for (let i = 0; i < 60; i++) {
+      state.obstacles = []
+      state = stepDriveState(state, 1 / 60, direction === 1 ? -1 : 1, DRIVE_DEFAULT_CONFIG)
+    }
+    expect(direction * state.carX).toBeLessThan(limit)
+    expect(state.distance).toBeGreaterThan(distance)
+    expect(state.crashed).toBe(false)
+  })
+
+  it('still collides with obstacles at the road edge', () => {
+    const state = createInitialDriveState(DRIVE_DEFAULT_CONFIG)
+    state.carX = DRIVE_DEFAULT_CONFIG.roadHalfWidth - DRIVE_CAR_HALF_WIDTH
+    state.obstacles = [{
+      id: 99, kind: 'roadworks', lane: 1, x: laneCenterX(1), z: 1.4,
+      width: 2.2, length: 2.4, speed: 0, colorVariant: 0,
+    }]
+    const next = stepDriveState(state, 1 / 30, 1)
+    expect(next.crashed).toBe(true)
+    expect(next.crashReason).toBe('collision')
   })
 
   it('ends immediately on obstacle collision and freezes distance afterward', () => {

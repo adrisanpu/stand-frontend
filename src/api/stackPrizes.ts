@@ -1,16 +1,15 @@
 import { api } from './api'
-import type { PrizeModelId } from '../core/prizeModels'
+import type { PrizeVisual } from '../core/prizes'
 
 export type StackPrizeCondition = 'completed' | 'top_finish' | 'top_final' | 'raffle' | 'score'
 export type StackAutoCloseDuration = { hours: number; minutes: number }
 export type StackAutoClose = StackAutoCloseDuration & { closesAt: number }
 export type StackPrizeScoreOperator = '>' | '>=' | '=' | '<=' | '<' | 'between'
-export type StackPrizeItem = {
+export type StackPrizeItem = PrizeVisual & {
   id: string
   source: 'stand' | 'kivly'
   name: string
   sharedPrizeId?: string
-  modelId?: PrizeModelId | null
   imageKey?: string | null
   imageUrl?: string | null
   limit?: number | null
@@ -36,7 +35,7 @@ export type StackPrizePromotion = {
   scoreMaxValue?: number
   requireInstagramFollow?: boolean
   names: string[]
-  prizes?: { id: string; name: string; modelId?: PrizeModelId | null; imageUrl?: string | null }[]
+  prizes?: (PrizeVisual & { id: string; name: string; imageUrl?: string | null })[]
 }
 export type StackPrizeProgram = {
   version: 3
@@ -45,11 +44,10 @@ export type StackPrizeProgram = {
   storefrontUrl: string
   deliveryChannel?: 'wallet' | 'email'
 }
-export type StackAward = {
+export type StackAward = PrizeVisual & {
   id: string
   source: 'stand' | 'kivly'
   name: string
-  modelId?: PrizeModelId | null
   imageUrl?: string | null
   condition: StackPrizeCondition
   state: 'available' | 'delivered' | 'queued' | 'sending' | 'confirmed' | 'reconciliation_required' | 'connection_required' | 'instagram_required'
@@ -108,7 +106,8 @@ export const stackPrizeApi = {
     return data
   },
   async save(gameId: string, program: StackPrizeProgram) {
-    const data = await api.put<{ ok: boolean; program: StackPrizeProgram }>(`/v2/events/${encodeURIComponent(gameId)}/rewards`, { gameId, action: 'catalog', program })
+    const catalog = program.catalog.map(({ visualAsset: _visualAsset, previewAsset: _previewAsset, imageUrl: _imageUrl, ...prize }) => prize)
+    const data = await api.put<{ ok: boolean; program: StackPrizeProgram }>(`/v2/events/${encodeURIComponent(gameId)}/rewards`, { gameId, action: 'catalog', program: { ...program, catalog } })
     if (data.ok !== true || data.program?.version !== 3) throw new Error('Invalid Stack prize response')
     return data.program
   },

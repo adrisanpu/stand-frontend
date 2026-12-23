@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { GAME_MODULE_CONTRACT_VERSION, type GameStageProps } from '../../core/gameRuntime/contract'
 import { getGameModule } from '../../core/gameRuntime/registry'
 import '../../games'
+import { VisualAssetsContext } from '../visualScenario'
 import { DEFAULT_RULETA_CONFIG, type RuletaResult } from './ruletaLogic'
 import { RuletaStage, type RuletaStageConfig } from './RuletaStage'
 import * as ruletaScene from './ruletaScene'
@@ -122,6 +123,21 @@ describe('RuletaStage', () => {
 
     capturedOptions?.onComplete()
     expect(onComplete).toHaveBeenCalledWith(sampleResult)
+  })
+
+  it('restores the confirmed wheel position after changing its artwork', () => {
+    const props = makeProps({ phase: 'finished', result: sampleResult })
+    const { rerender } = render(<VisualAssetsContext.Provider value={{}}>
+      <RuletaStage {...props} />
+    </VisualAssetsContext.Provider>)
+    controller.showResult.mockClear()
+    const face = { id: 'face', url: 'face.png', contentType: 'image/png' as const }
+    rerender(<VisualAssetsContext.Provider value={{ face }}>
+      <RuletaStage {...props} />
+    </VisualAssetsContext.Provider>)
+    expect(capturedOptions?.assets?.face).toEqual(face)
+    expect(controller.showResult).toHaveBeenCalledWith(sampleResult.index)
+    expect(controller.spin).not.toHaveBeenCalled()
   })
 
   it('shows settled wheel immediately on session recovery without re-animating', () => {

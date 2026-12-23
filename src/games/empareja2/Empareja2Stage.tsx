@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { VisualAssetsContext } from '../visualScenario'
 import type { FormEvent } from 'react'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
@@ -54,6 +55,7 @@ export default function Empareja2Stage({
   const assignment = config?.assignment ?? null
   const catalogPairs = useMemo(() => config?.catalogPairs ?? [], [config?.catalogPairs])
   const effectiveRetryKey = (config?.webglRetryKey ?? 0) + localRetryKey
+  const assets = useContext(VisualAssetsContext)
   const interactive = phase !== 'overlay_locked' && assignment !== null
 
   const copy = useMemo(() => (language === 'en'
@@ -155,6 +157,7 @@ export default function Empareja2Stage({
     onWebglStatusChangeRef.current?.('loading')
 
     const controller = createEmpareja2Scene({
+      assets,
       canvas,
       container,
       initialState: {
@@ -194,7 +197,7 @@ export default function Empareja2Stage({
       controller.dispose()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectiveRetryKey])
+  }, [effectiveRetryKey, assets])
 
   // Push reactive state updates into existing Three.js scene without recreating WebGL context
   useEffect(() => {

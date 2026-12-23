@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
 import { DEFAULT_BASKET_CONFIG, simulateBasketShotDetailed } from './basketLogic'
 import { BasketSceneController } from './basketScene'
+import { VisualAssetsContext, VisualScenarioContext } from '../visualScenario'
 import type { BasketStageConfig, BasketStageResult } from './basketTypes'
 import './basketStage.css'
 
@@ -24,11 +25,14 @@ export default function BasketStage({
   onStageError,
 }: GameStageProps<BasketStageConfig, BasketStageResult>) {
   const { t } = useParticipantLanguage()
+  const visualScenario = useContext(VisualScenarioContext)
+  const assets = useContext(VisualAssetsContext)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<BasketSceneController | null>(null)
   const swipeRef = useRef<SwipeState | null>(null)
   const celebrationTimerRef = useRef<number | null>(null)
   const feedbackTimerRef = useRef<number | null>(null)
+  const autoStartRequestedRef = useRef(false)
 
   const [sceneRetryKey, setSceneRetryKey] = useState(0)
   const [sceneError, setSceneError] = useState<string | null>(null)
@@ -86,8 +90,10 @@ export default function BasketStage({
     let controller: BasketSceneController | null = null
     try {
       controller = new BasketSceneController(canvas, {
+        assets,
         reducedMotion: reducedMotionRef.current,
         paused,
+        transparentBackground: !!visualScenario,
         onScoreCelebration: triggerCelebration,
         onContextLost: () => {
           const msg = tRef.current('Se ha perdido la escena 3D. El tiempo de tu intento sigue contando; pulsa Reintentar 3D para recuperarla.')
@@ -111,11 +117,18 @@ export default function BasketStage({
       controller?.dispose()
       if (sceneRef.current === controller) sceneRef.current = null
     }
-  }, [sceneRetryKey, triggerCelebration])
+  }, [sceneRetryKey, triggerCelebration, !!visualScenario, assets])
 
   useEffect(() => {
     sceneRef.current?.setPaused?.(paused)
   }, [paused])
+
+  useEffect(() => {
+    if (!config.autoStart || phase !== 'ready' || paused || status !== 'ready' || !canStart
+      || sceneError || !sceneRef.current || !onStart || autoStartRequestedRef.current) return
+    autoStartRequestedRef.current = true
+    onStart()
+  }, [config.autoStart, phase, paused, status, canStart, sceneError, onStart])
 
   useEffect(() => {
     sceneRef.current?.setReducedMotion?.(reducedMotion)
@@ -149,7 +162,7 @@ export default function BasketStage({
     } else {
       scene.clearShot()
     }
-  }, [elapsedMs, shots, simulatedShots])
+  }, [elapsedMs, shots, simulatedShots, assets])
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!isPlaying || sceneError) return
@@ -269,14 +282,14 @@ export default function BasketStage({
                     : t('La partida está cerrando. No se puede iniciar un intento nuevo.')}
                 </p>
               )}
-              <button
+              {!config.autoStart && <button
                 type="button"
                 className="basket-stage__btn"
                 disabled={!canStart || Boolean(sceneError)}
                 onClick={() => onStart?.()}
               >
                 {t('EMPEZAR')}
-              </button>
+              </button>}
             </>
           )}
 

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import OverlayGameHost from '../../core/gameRuntime/OverlayGameHost'
 import { GAME_MODULE_CONTRACT_VERSION, type GameStageTheme } from '../../core/gameRuntime/contract'
 import { getGameModule } from '../../core/gameRuntime/registry'
+import { VisualAssetsContext } from '../visualScenario'
 import DriveParticipantResult from './DriveParticipantResult'
 import DriveStage from './DriveStage'
 import driveStageSource from './DriveStage.tsx?raw'
@@ -63,6 +64,28 @@ describe('DRIVE module contract, stage isolation, overlay, ranking, and preview'
     expect(driveStageSource).not.toMatch(/publicApi|playerSession|JoinForm|ParticipantQuiz|NativePrizeClaims/)
   })
 
+  it('switches steering artwork only after loading and preserves both active controls', () => {
+    const assets = { wheel: { id: 'wheel', url: 'wheel.png', contentType: 'image/png' as const } }
+    const { container } = render(
+      <VisualAssetsContext.Provider value={assets}>
+        <DriveStage contractVersion={GAME_MODULE_CONTRACT_VERSION} phase="playing" paused={false}
+          reducedMotion player={null} result={null} prizeOutcome="not_applicable" config={DRIVE_DEFAULT_CONFIG}
+          theme={TEST_THEME} onComplete={vi.fn()} />
+      </VisualAssetsContext.Provider>,
+    )
+    const original = container.querySelector('svg')!
+    const wheel = container.querySelector('img')!
+    expect(original).toBeVisible()
+    expect(wheel).not.toBeVisible()
+    fireEvent.load(wheel)
+    expect(wheel).toBeVisible()
+    expect(original).not.toBeVisible()
+    expect(container.querySelectorAll('.drive-stage__steer-half')).toHaveLength(2)
+    fireEvent.error(wheel)
+    expect(original).toBeVisible()
+    expect(mockCreateDriveScene.mock.calls[0][3]).toBe(assets)
+  })
+
   it('shows WebGL recovery panel without 2D fallback when WebGL fails and allows Retry 3D', () => {
     const onStageError = vi.fn()
     mockCreateDriveScene.mockImplementationOnce(() => {
@@ -98,6 +121,33 @@ describe('DRIVE module contract, stage isolation, overlay, ranking, and preview'
     fireEvent.click(screen.getByRole('button', { name: /Reintentar 3D/i }))
     expect(mockCreateDriveScene).toHaveBeenCalledTimes(2)
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('starts once after the overlay unlocks, waiting for WebGL recovery if needed', () => {
+    mockCreateDriveScene.mockImplementationOnce(() => { throw new Error('WebGL unavailable') })
+    const onStart = vi.fn()
+    const props = {
+      contractVersion: GAME_MODULE_CONTRACT_VERSION,
+      phase: 'overlay_locked' as const,
+      paused: true,
+      reducedMotion: false,
+      player: null,
+      result: null,
+      prizeOutcome: 'pending' as const,
+      config: { ...DRIVE_DEFAULT_CONFIG, canStart: true, autoStart: true },
+      theme: TEST_THEME,
+      onStart,
+      onComplete: vi.fn(),
+    }
+    const { rerender } = render(<DriveStage {...props} />)
+    expect(onStart).not.toHaveBeenCalled()
+    rerender(<DriveStage {...props} phase="ready" paused={false} />)
+    expect(onStart).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Reintentar 3D/i }))
+    expect(onStart).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: /Arrancar/i })).not.toBeInTheDocument()
+    rerender(<DriveStage {...props} phase="ready" paused={false} />)
+    expect(onStart).toHaveBeenCalledOnce()
   })
 
   it('pauses run on webglcontextlost and preserves state until restored or retried', () => {

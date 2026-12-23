@@ -218,7 +218,7 @@ it('creates a Kivly reward with minimal required details and refreshes the catal
     title: 'Tea', description: 'A cup of tea', rewardType: 'discount_fixed',
     value: 5, pointsRequired: 20,
   }))
-  expect(await screen.findByText('Premio creado en Kivly. Guarda para aplicar el límite por evento y el modelo 3D.')).toBeInTheDocument()
+  expect(await screen.findByText('Premio creado en Kivly. Guarda para aplicar el límite por evento y el estilo.')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Crear premio' })).not.toBeInTheDocument()
   await waitFor(() => expect(kivlyApi.listRewards).toHaveBeenCalledTimes(2))
   expect(stackPrizeApi.save).not.toHaveBeenCalled()
@@ -232,7 +232,7 @@ it('opens a STAND prize card in the populated edit form and stages its local cha
   expect(within(form).getByLabelText('Premio del catálogo general')).toHaveValue('shared-pizza')
   expect(within(form).getByLabelText('Premio del catálogo general')).toBeDisabled()
   expect(within(form).queryByLabelText('Nombre')).not.toBeInTheDocument()
-  expect(within(form).getByText('Modelo 3D del catálogo general')).toBeInTheDocument()
+  expect(within(form).getByText('Estilo del catálogo general')).toBeInTheDocument()
   expect(within(form).getByLabelText('Substock reservado')).toHaveValue(100)
 
   fireEvent.change(within(form).getByLabelText('Substock reservado'), { target: { value: '75' } })
@@ -299,7 +299,7 @@ it('loads and updates every editable Kivly field from the prize card', async () 
     validUntil: new Date('2030-04-01T10:00').toISOString(),
     maxRedemptions: 150, maxRedemptionsPerUser: 3,
   }))
-  expect(await screen.findByText('Premio actualizado en Kivly. Guarda para aplicar el límite por evento y el modelo 3D.'))
+  expect(await screen.findByText('Premio actualizado en Kivly. Guarda para aplicar el límite por evento y el estilo.'))
     .toBeInTheDocument()
   save()
   await waitFor(() => expect(stackPrizeApi.save).toHaveBeenCalled())
@@ -453,7 +453,7 @@ it('keeps edits and retry available after a failed save', async () => {
 it('does not expose per-event 3D model editing for a shared STAND prize', async () => {
   mount()
   await screen.findByRole('article', { name: 'Pizza' })
-  expect(screen.queryByLabelText('Modelo 3D de Pizza')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Estilo de Pizza')).not.toBeInTheDocument()
   expect(stackPrizeApi.save).not.toHaveBeenCalled()
 })
 
@@ -505,25 +505,27 @@ it('places the delivery policy after the catalog and gives every dropdown readab
   expect(catalog.compareDocumentPosition(delivery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   await openCreate('kivly')
   screen.getAllByRole('combobox').forEach((select) => {
-    expect(select).toHaveClass('bg-transparent', 'stack-prize-select')
+    if (select.closest('[data-asset-picker]')) expect(select).toHaveClass('bg-surface')
+    else expect(select).toHaveClass('bg-transparent', 'stack-prize-select')
   })
 })
 
-it('selects a Kivly 3D model locally and keeps its modelId when saving', async () => {
+it('creates a Kivly prize without exposing visual selectors or importers', async () => {
   mount()
   await openCreate('kivly')
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Substock reservado' }), { target: { value: '42' } })
   fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Tea' } })
   fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'A cup of tea' } })
   fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '5' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Cubata' }))
+  expect(screen.getByRole('group', { name: 'Estilo del premio' })).toHaveTextContent('Sin modelo')
+  expect(screen.queryByRole('combobox', { name: 'Estilo del premio' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Crear en Kivly' }))
   const card = await screen.findByRole('article', { name: 'New reward' })
-  expect(within(card).getByRole('img', { name: 'Vista previa del premio New reward' })).toHaveAttribute('src', '/prizes/previews/cubata.png')
+  expect(within(card).queryByRole('img', { name: 'Vista previa del premio New reward' })).not.toBeInTheDocument()
   expect(kivlyApi.createReward).toHaveBeenCalledWith('ABC123', expect.not.objectContaining({ image: expect.anything() }))
   save()
   await waitFor(() => expect(stackPrizeApi.save).toHaveBeenCalledWith('ABC123', expect.objectContaining({
-    catalog: expect.arrayContaining([expect.objectContaining({ source: 'kivly', rewardId: 'new-reward', modelId: 'cubata', stockTotal: 42 })]),
+    catalog: expect.arrayContaining([expect.objectContaining({ source: 'kivly', rewardId: 'new-reward', modelId: null, stockTotal: 42 })]),
   })))
 })
 
@@ -551,15 +553,18 @@ it('validates optional event caps for both creation sources and uses footer logo
   expect(kivly).toHaveAttribute('src', '/images/logo-kivly-footer.png')
 })
 
-it('selects a 3D model from an unconfigured Kivly card and adds it to the game inventory', async () => {
+it('preserves the original Kivly model when editing its reservation', async () => {
+  const configured = structuredClone(response)
+  configured.program.catalog.push({ id: 'coffee', source: 'kivly', name: 'Coffee',
+    rewardId: 'coffee', locationId: 'loc', modelId: 'chupito', stockTotal: 50 })
+  vi.mocked(stackPrizeApi.get).mockResolvedValue(configured)
   mount()
-  fireEvent.change(await screen.findByLabelText('Modelo 3D de Coffee'), {
-    target: { value: 'chupito' },
-  })
-  await screen.findByLabelText('Límite por evento de Coffee')
+  expect(await screen.findByRole('group', { name: 'Estilo de Coffee' })).toHaveTextContent('Chupito')
+  expect(screen.queryByRole('combobox', { name: 'Estilo de Coffee' })).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Límite por evento de Coffee'), { target: { value: '42' } })
   save()
   await waitFor(() => expect(stackPrizeApi.save).toHaveBeenCalledWith('ABC123', expect.objectContaining({
-    catalog: expect.arrayContaining([expect.objectContaining({ source: 'kivly', rewardId: 'coffee', modelId: 'chupito' })]),
+    catalog: expect.arrayContaining([expect.objectContaining({ source: 'kivly', rewardId: 'coffee', modelId: 'chupito', stockTotal: 42 })]),
   })))
   expect(kivlyApi.createReward).not.toHaveBeenCalled()
 })

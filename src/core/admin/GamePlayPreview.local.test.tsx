@@ -142,6 +142,20 @@ describe('isolated playable previews', () => {
 
   })
 
+  it('keeps the relocated reset control functional', () => {
+    const controls = document.createElement('div')
+    document.body.appendChild(controls)
+    const view = render(<GamePlayPreview gameType="T1MER" settings={{}} controlsTarget={controls} />)
+    expect(controls).toContainElement(screen.getByRole('button', { name: 'Reiniciar prueba' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
+    act(() => vi.advanceTimersByTime(1000))
+    reset()
+    expect(screen.getByRole('timer')).toHaveTextContent('00:00.0')
+    expect(screen.getByRole('button', { name: 'Empezar' })).toBeEnabled()
+    view.unmount()
+    controls.remove()
+  })
+
   it('plays T1MER with the real target, hidden clock and local result; resets', () => {
     render(<GamePlayPreview gameType="T1MER" settings={{}} />)
     expect(screen.getByRole('timer')).toHaveTextContent('00:00.0')
@@ -176,7 +190,12 @@ describe('isolated playable previews', () => {
 
   it.each([{}, undefined])('runs the local BASKET preview with settings %j and disposes its scene', settings => {
     vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
-    const view = render(<GamePlayPreview gameType="BASKET" settings={settings} />)
+    const gameStyle = settings ? { scenario: 'arena', assets: 'ball-hoop' } : undefined
+    const view = render(<GamePlayPreview gameType="BASKET" settings={settings} frame={{ gameStyle }} />)
+    const host = view.container.querySelector<HTMLElement>('.overlay-game-host')
+    expect(host).toHaveAttribute('data-scenario', 'arena')
+    expect(host).toHaveAttribute('data-assets', 'ball-hoop')
+    expect(host?.style.getPropertyValue('--game-backdrop')).toContain('/games/basket/basket-backdrop.webp')
     expect(previewConfigurationError('BASKET', {})).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'EMPEZAR' }))
     act(() => vi.advanceTimersByTime(32_100))

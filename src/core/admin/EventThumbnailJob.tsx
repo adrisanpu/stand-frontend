@@ -6,6 +6,7 @@ import {
 } from '../../api/operatorGames'
 import { normalizeGameType } from '../gameTypeMap'
 import { getGameById } from '../../games'
+import { loadingSceneAssets } from '../../games/sceneAssets'
 import { resolveParticipantPalette } from '../theme/theme'
 import ParticipantPhonePreview from '../participant/ParticipantPhonePreview'
 import { OperatorLanguageProvider } from '../shell/operatorLanguage'
@@ -28,15 +29,17 @@ function hasFrame(source: HTMLCanvasElement) {
   return pixels.some(value => value !== pixels[0])
 }
 
-async function capturePhone(root: HTMLElement, type: string, signal: AbortSignal) {
+async function capturePhone(root: HTMLElement, data: OperatorGameConfiguration, signal: AbortSignal) {
   const { toCanvas } = await import('html-to-image')
+  const type = normalizeGameType(data.game.gameType)
   await document.fonts.ready
   while (!signal.aborted) {
     await new Promise(requestAnimationFrame)
     if (root.querySelector('[role="alert"]')) throw new Error('Game scene unavailable')
     const scene = root.querySelector<HTMLCanvasElement>('canvas:not(.cross-stage__background)')
     if (scene?.dataset.logoStatus === 'error') throw new Error('Logo unavailable')
-    if (!scene || scene.dataset.logoStatus === 'loading' || (type === 'T1MER' && !scene.dataset.modelLoaded) || !hasFrame(scene)) continue
+    if (!scene || loadingSceneAssets(data.visualAssets) || scene.dataset.logoStatus === 'loading'
+      || (type === 'T1MER' && !scene.dataset.modelLoaded) || !hasFrame(scene)) continue
     await Promise.all(Array.from(root.querySelectorAll('img'), img => img.decode()))
     signal.throwIfAborted()
     const image = await toCanvas(root, {
@@ -83,7 +86,7 @@ export default function EventThumbnailJob({ gameId, onComplete }: Props) {
         return
       }
       if (!root.current || !data.thumbnail) throw new Error('Missing capture surface')
-      const png = await capturePhone(root.current, normalizeGameType(data.game.gameType), signal)
+      const png = await capturePhone(root.current, data, signal)
       signal.throwIfAborted()
       finish(await publishThumbnail(gameId, data.thumbnail.revision, png))
     }
@@ -103,7 +106,7 @@ export default function EventThumbnailJob({ gameId, onComplete }: Props) {
       <SceneBoundary onError={() => callback.current(null)}>
         <OperatorLanguageProvider initialLanguage={language}>
           {error ? <p role="alert">{error}</p> :
-            <ParticipantPhonePreview screen="play" mode="stage" gameType={gameType} language={language}
+            <ParticipantPhonePreview screen="play" mode="stage" gameType={gameType} gameStyle={data.gameStyle} visualScenario={data.visualScenario} visualAssets={data.visualAssets} language={language}
               appearance={data.formConfig?.appearance} logoUrl={data.formLogoUrl} bannerUrl={data.formBannerUrl}
               prizeCatalog={data.prizeCatalog} stageSettings={settings}>
               <PlayableGamePreview gameType={gameType} settings={settings} theme={{

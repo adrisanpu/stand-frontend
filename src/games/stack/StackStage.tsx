@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { VisualAssetsContext } from '../visualScenario'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import {
   createStackSceneSession,
@@ -39,12 +40,14 @@ export default function StackStage({
   onRetrySubmit,
   onStageError,
 }: StackStageProps) {
+  const assets = useContext(VisualAssetsContext)
   const stackConfig: StackConfig = useMemo(
     () => (isStackConfig(config?.stackConfig) ? config.stackConfig : DEFAULT_STACK_CONFIG),
     [config?.stackConfig]
   )
   const skin = stackConfig.skin ?? 'blocks'
-  const backdropUrl = config?.backdropUrl ?? STACK_BACKDROPS[skin]
+  const scenario = stackConfig.scenario ?? skin
+  const backdropUrl = config?.backdropUrl ?? STACK_BACKDROPS[scenario]
   const labels = config?.labels
   const resetNonce = config?.resetNonce ?? 0
   const canStart = config?.canStart ?? true
@@ -57,6 +60,7 @@ export default function StackStage({
   const sceneRef = useRef<StackSceneController | null>(null)
   const sessionRef = useRef<StackSceneSession>(createStackSceneSession(stackConfig))
   const completedRef = useRef(false)
+  const autoStartRequestedRef = useRef(false)
   const configKeyRef = useRef(`${resetNonce}:${JSON.stringify(stackConfig)}`)
 
   const [snapshot, setSnapshot] = useState<StackSnapshot>(INITIAL_SNAPSHOT)
@@ -71,6 +75,13 @@ export default function StackStage({
   onCompleteRef.current = onComplete
   const onStageErrorRef = useRef(onStageError)
   onStageErrorRef.current = onStageError
+
+  useEffect(() => {
+    if (!config?.autoStart || phase !== 'ready' || paused || !canStart || statusMessage
+      || sceneStatus !== 'ready' || !onStart || autoStartRequestedRef.current) return
+    autoStartRequestedRef.current = true
+    onStart()
+  }, [config?.autoStart, phase, paused, canStart, statusMessage, sceneStatus, onStart])
 
   // Recreate in-memory session only on explicit resetNonce or pre-play config change (e.g. skin switch in preview).
   // Never reset sessionRef during a WebGL retry so mid-attempt progress is preserved intact.
@@ -105,6 +116,7 @@ export default function StackStage({
 
     try {
       controller = createStackScene(canvas, {
+        assets,
         config: stackConfig,
         session: sessionRef.current,
         reducedMotion,
@@ -152,7 +164,7 @@ export default function StackStage({
     }
     // Intentionally excludes stackConfig during active attempt so mid-play retries keep the exact session & skin.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webglRetryKey, sessionEpoch, skin, reducedMotion])
+  }, [webglRetryKey, sessionEpoch, skin, reducedMotion, assets])
 
   // Start the Three.js StackEngine when the host/controller enters 'playing' and WebGL is ready.
   useEffect(() => {
@@ -167,7 +179,7 @@ export default function StackStage({
   const effectivePaused = paused || manualPause || phase === 'overlay_locked'
   useEffect(() => {
     sceneRef.current?.setPaused?.(effectivePaused)
-  }, [effectivePaused, sceneStatus])
+  }, [effectivePaused, sceneStatus, assets])
 
   // Notify host once when the attempt reaches GAME_OVER.
   useEffect(() => {
@@ -245,7 +257,7 @@ export default function StackStage({
 
   const stageClassName = [
     'stack-stage',
-    `stack-stage--${skin}`,
+    `stack-stage--${scenario}`,
     reducedMotion ? 'stack-stage--reduced' : '',
     prizeOutcome === 'won' ? 'stack-stage--won' : '',
     prizeOutcome === 'pending' && phase === 'finished' ? 'stack-stage--pending' : '',
@@ -258,9 +270,10 @@ export default function StackStage({
       className={stageClassName}
       data-testid="stack-stage"
       data-skin={skin}
+      data-scenario={scenario}
       data-phase={phase}
       data-prize-outcome={prizeOutcome}
-      style={{ backgroundImage: `url(${backdropUrl})` }}
+      style={{ backgroundImage: `var(--custom-game-backdrop, url(${JSON.stringify(backdropUrl)}))` }}
     >
       <div className="stack-stage__vignette" aria-hidden="true" />
 
@@ -395,14 +408,14 @@ export default function StackStage({
               <p className="stack-stage__hint">
                 {labels?.readyHint ?? 'Toca la pantalla, pulsa COLOCAR o usa Espacio para apilar.'}
               </p>
-              <button
+              {!config?.autoStart && <button
                 type="button"
                 className="stack-stage__action-btn"
                 disabled={!canStart || sceneStatus !== 'ready'}
                 onClick={() => onStart?.()}
               >
                 {startLabel}
-              </button>
+              </button>}
             </>
           )}
 

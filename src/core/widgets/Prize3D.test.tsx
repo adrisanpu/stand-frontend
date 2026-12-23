@@ -56,28 +56,34 @@ describe('PrizeModelViewer', () => {
 })
 
 describe('PrizeModelPicker', () => {
-  it('lists Sin modelo and all 5 models and emits selection changes', () => {
+  it('shows only the chosen original model without selectors or import actions', () => {
     const onChange = vi.fn()
     render(
       <OperatorLanguageProvider>
-        <PrizeModelPicker value="entrada" onChange={onChange} showPreview />
+        <PrizeModelPicker name="Entrada VIP" value={{ modelId: 'entrada' }} onChange={onChange} showPreview />
       </OperatorLanguageProvider>,
     )
-    expect(screen.getByRole('button', { name: 'Sin modelo' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'Entrada' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Chupito' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Cubata' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Camiseta' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Vale descuento' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Camiseta' }))
-    expect(onChange).toHaveBeenCalledWith('camiseta')
-    fireEvent.click(screen.getByRole('button', { name: 'Sin modelo' }))
-    expect(onChange).toHaveBeenCalledWith(null)
+    expect(screen.getByRole('group', { name: 'Estilo del premio' })).toHaveTextContent('Entrada')
+    expect(screen.getByRole('img', { name: 'Entrada VIP' })).toHaveAttribute('src', '/prizes/previews/entrada.png')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Importar/ })).not.toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
   })
 })
 
 describe('PrizeSpotlightCarousel', () => {
+  it('ignores stale private visuals and uses only the configured original model', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const image = { id: 'i', contentType: 'image/png' as const, url: 'https://media/photo.png' }
+    const model = { id: 'm', contentType: 'model/gltf-binary' as const, url: 'https://media/model.glb' }
+    render(<ParticipantLanguageProvider><PrizeSpotlightCarousel items={[
+      { id: 'one', name: 'Trofeo', heading: '', limit: 2, modelId: 'chupito', visualAsset: model, previewAsset: image },
+      { id: 'two', name: 'Medalla', heading: '', limit: 1, visualAsset: image, imageUrl: '/old.png' },
+    ]} /></ParticipantLanguageProvider>)
+    expect(screen.getByTestId('prize-model-viewer')).toHaveAttribute('data-model-id', 'chupito')
+    expect(screen.getByRole('img', { name: 'Trofeo' })).toHaveAttribute('src', '/prizes/previews/chupito.png')
+    expect(screen.queryByRole('img', { name: 'Medalla' })).not.toBeInTheDocument()
+  })
   it('highlights one prize at a time, navigates between prizes, and renders legacy prizes name-only', () => {
     render(
       <ParticipantLanguageProvider>

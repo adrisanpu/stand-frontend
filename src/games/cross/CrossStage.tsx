@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import { CrossAudio } from './crossAudio'
 import { GAMEPLAY_CONFIG as rules } from './crossRules'
 import { createCrossScene } from './crossScene'
+import { VisualAssetsContext, VisualScenarioContext } from '../visualScenario'
 import { classifyPointerGesture, CrossSimulation, type MoveDirection } from './crossSimulation'
 import type { CrossResult, CrossStageConfig } from './crossTypes'
 import './CrossStage.css'
@@ -38,6 +39,8 @@ export default function CrossStage(props: GameStageProps<CrossStageConfig, Cross
 
 function CrossRun(props: Props) {
   const { phase, paused, config, submissionError, result, onRetrySubmit } = props
+  const visualScenario = useContext(VisualScenarioContext)
+  const assets = useContext(VisualAssetsContext)
   const t = labels[config.language]
   const latest = useRef(props)
   useLayoutEffect(() => { latest.current = props })
@@ -82,7 +85,7 @@ function CrossRun(props: Props) {
     }
     canvas.addEventListener('webglcontextlost', lost)
     try {
-      view = createCrossScene(canvas, background.current!, config.character, config.scenario)
+      view = createCrossScene(canvas, background.current!, config.character, config.scenario, visualScenario, assets)
       view.render(sim, 0, latest.current.reducedMotion)
       scene.current = view
       setGraphics('ready')
@@ -96,7 +99,7 @@ function CrossRun(props: Props) {
       view?.dispose()
       canvas.remove()
     }
-  }, [config.character, config.scenario, retry, fail, sim])
+  }, [config.character, config.scenario, retry, fail, sim, visualScenario, assets])
 
   useEffect(() => () => audio.dispose(), [audio])
   useEffect(() => {

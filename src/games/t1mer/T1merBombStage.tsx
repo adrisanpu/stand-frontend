@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { VisualAssetsContext } from '../visualScenario'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
 import TimerDisplay from './TimerDisplay'
@@ -15,6 +16,7 @@ import './t1merStage.css'
 export interface T1merStageConfig {
   startLabel?: string
   stopLabel?: string
+  autoStart?: boolean
   [key: string]: unknown
 }
 
@@ -39,6 +41,7 @@ export default function T1merBombStage({
   onStageError,
 }: T1merStageProps) {
   const { t } = useParticipantLanguage()
+  const assets = useContext(VisualAssetsContext)
   const [runState, setRunState] = useState<T1merRunState>(() =>
     phase === 'finished' || phase === 'submitting' ? 'finished' : 'preparing',
   )
@@ -46,6 +49,7 @@ export default function T1merBombStage({
   const [webglFailed, setWebglFailed] = useState(false)
 
   const startTimeRef = useRef(0)
+  const autoStartRequestedRef = useRef(false)
   const intervalRef = useRef<number | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<T1merBombSceneController | null>(null)
@@ -87,6 +91,7 @@ export default function T1merBombStage({
     const canvas = canvasRef.current
     if (!canvas) return
     const controller = createT1merBombScene(canvas, {
+      assets,
       onLoaded: () => onReady?.(),
       onError: (err) => {
         setWebglFailed(true)
@@ -104,7 +109,7 @@ export default function T1merBombStage({
       controller.dispose()
       sceneRef.current = null
     }
-  }, [onReady, onStageError])
+  }, [onReady, onStageError, assets])
 
   const effectiveResult: T1merAttemptResult | null = result
     ? { ...result, rank: null }
@@ -126,7 +131,7 @@ export default function T1merBombStage({
       paused,
       reducedMotion,
     })
-  }, [clock.displayValue, clock.countingHidden, runState, phase, prizeOutcome, paused, reducedMotion])
+  }, [clock.displayValue, clock.countingHidden, runState, phase, prizeOutcome, paused, reducedMotion, assets])
 
   const handleStart = () => {
     if (phase !== 'ready' || runState !== 'preparing') return
@@ -135,6 +140,15 @@ export default function T1merBombStage({
     setRunState('playing')
     onStart?.()
   }
+
+  useEffect(() => {
+    if (!config?.autoStart || phase !== 'ready' || paused || runState !== 'preparing' || autoStartRequestedRef.current) return
+    autoStartRequestedRef.current = true
+    startTimeRef.current = Date.now()
+    setElapsed(0)
+    setRunState('playing')
+    onStart?.()
+  }, [config?.autoStart, phase, paused, runState, onStart])
 
   const handleStop = () => {
     if (runState !== 'playing' && runState !== 'hidden') return
@@ -195,7 +209,7 @@ export default function T1merBombStage({
       </div>
 
       <div className="t1mer-stage__controls">
-        {phase === 'ready' && runState === 'preparing' && (
+        {phase === 'ready' && runState === 'preparing' && !config?.autoStart && (
           <>
             <p className="text-sm text-textSub">
               {t('Detén el cronómetro lo más cerca posible de 10 segundos. Se oculta a los 5 s. Solo un intento.')}

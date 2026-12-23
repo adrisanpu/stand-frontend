@@ -213,7 +213,9 @@ describe('GameGate – create/join view', () => {
       <GameGate createOnly onGameCreated={vi.fn()} />
     </OperatorLanguageProvider>)
     fireEvent.click(screen.getByText('T1MER'))
-    expect(screen.getByText('Selected game')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Selected game' })).toContainElement(
+      screen.getByRole('heading', { name: 'T1MER' }),
+    )
     expect(screen.getByLabelText('Game name')).toHaveAccessibleDescription(
       'Up to 40 characters: letters, numbers, _ - . Saved in uppercase.',
     )

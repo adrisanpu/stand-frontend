@@ -11,6 +11,8 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three'
+import { createSceneAssets } from '../sceneAssets'
+import type { VisualAssets } from '../visualScenario'
 import {
   createStackSceneSession,
   followStackHeight,
@@ -28,6 +30,7 @@ export { createStackSceneSession }
 export type { StackPlacedEntry, StackSceneSession }
 
 export type StackSceneOptions = {
+  assets?: VisualAssets
   config: StackConfig
   /** Optional persistent in-memory attempt state so WebGL retry never resets progress. */
   session?: StackSceneSession
@@ -183,8 +186,11 @@ export function createStackScene(canvas: HTMLCanvasElement, options: StackSceneO
   let appliedRatio = 0
 
   function acquire(layer: StackLayer, source: StackRectangle = layer): Group {
-    const pizza = pool.pop() ?? visuals.create()
+    const pooled = pool.pop()
+    const pizza = pooled ?? visuals.create()
     visuals.update(pizza, layer, source, engine.config.layerHeight)
+    // Register after the slice has bounds, once per pooled mesh. Its parent scales every cut.
+    if (!pooled) art.model('piece', pizza.children[0])
     scene.add(pizza)
     return pizza
   }
@@ -461,6 +467,7 @@ export function createStackScene(canvas: HTMLCanvasElement, options: StackSceneO
   const onResize = () => {
     try { render() } catch (cause) { fail(cause) }
   }
+  const art = createSceneAssets(options.assets ?? {}, onResize)
   const onVisibility = () => { hidden = document.hidden; refreshPause() }
   const onBlur = () => { blurred = true; refreshPause() }
   const onFocus = () => { blurred = false; hidden = document.hidden; refreshPause() }
@@ -501,6 +508,7 @@ export function createStackScene(canvas: HTMLCanvasElement, options: StackSceneO
     document.removeEventListener('visibilitychange', onVisibility)
     canvas.removeEventListener('webglcontextlost', onLost)
     canvas.removeEventListener('webglcontextrestored', onRestored)
+    art.dispose()
     scene.clear()
     layers.length = 0
     fragments.length = 0

@@ -3,6 +3,13 @@ import { canPlaceHomeItem, findHomeSpace, initialHomeCanvas, validateHomeCanvas,
 
 const item: HomeItem = { id: 'a', type: 'text', x: 0, y: 0, w: 2, h: 1 }
 describe('home canvas grid', () => {
+  it('accepts a boolean phone frame option only on demos', () => {
+    const config = initialHomeCanvas(false, false)
+    config.landscape.items = [{ id: 'demo', type: 'demo', x: 0, y: 0, w: 6, h: 6, showPhoneFrame: false }]
+    expect(validateHomeCanvas(config)).toBe(true)
+    expect(validateHomeCanvas({ ...config, landscape: { ...config.landscape, items: [{ ...config.landscape.items[0], showPhoneFrame: 'false' }] } })).toBe(false)
+    expect(validateHomeCanvas({ ...config, landscape: { ...config.landscape, items: [{ ...item, showPhoneFrame: false }] } })).toBe(false)
+  })
   it('validates optional canvas and widget styles without changing legacy designs', () => {
     const config = initialHomeCanvas(true, true)
     const legacy = JSON.stringify(config)

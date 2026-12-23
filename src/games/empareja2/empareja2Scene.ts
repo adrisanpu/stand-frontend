@@ -21,6 +21,9 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { BufferGeometry, Material } from 'three'
+import { createSceneAssets } from '../sceneAssets'
+import type { DefaultAssetSource } from '../defaultAssetSource'
+import type { VisualAssets } from '../visualScenario'
 import type {
   Empareja2AssignmentState,
   Empareja2CardSide,
@@ -49,6 +52,8 @@ export interface Empareja2SceneState {
 }
 
 export interface Empareja2SceneOptions {
+  demoImages?: ReadonlyMap<string, HTMLImageElement>
+  assets?: VisualAssets
   canvas: HTMLCanvasElement
   container: HTMLElement
   initialState: Empareja2SceneState
@@ -154,6 +159,8 @@ function drawCardFace(
   isFocused: boolean,
   isAssigned: boolean,
   loadingLabel: string,
+  surface?: HTMLImageElement,
+  surfaceOnly = false,
 ) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -166,6 +173,14 @@ function drawCardFace(
   roundedPath(ctx, 0, 0, w, h, 38)
   ctx.fillStyle = '#FFFFFF'
   ctx.fill()
+  if (surface) {
+    ctx.save()
+    ctx.clip()
+    ctx.drawImage(surface, 0, 0, w, h)
+    ctx.fillStyle = 'rgba(255,255,255,.85)'
+    ctx.fillRect(36, 518, w - 72, h - 544)
+    ctx.restore()
+  }
 
   ctx.save()
   roundedPath(ctx, 14, 14, w - 28, h - 28, 28)
@@ -173,6 +188,8 @@ function drawCardFace(
   ctx.lineWidth = isFocused ? 3 : 2
   ctx.stroke()
   ctx.restore()
+
+  if (surfaceOnly) return
 
   // Top role pill
   const pillY = 40
@@ -244,6 +261,7 @@ function drawCardFace(
       ctx.font = '500 18px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
       ctx.fillText(loadingLabel, cx, frameY + frameH - 34)
     }
+
   }
   ctx.restore()
 
@@ -271,6 +289,14 @@ function drawCardFace(
     ctx.font = '600 17px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     ctx.fillText(hintLabel, w / 2, h - 42)
   }
+}
+
+export function collectEmpareja2Defaults(defaults: DefaultAssetSource) {
+  const canvas = document.createElement('canvas')
+  canvas.width = FACE_CANVAS_W
+  canvas.height = FACE_CANVAS_H
+  drawCardFace(canvas, null, '', '', null, false, false, '', undefined, true)
+  defaults.image('card', canvas)
 }
 
 export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2SceneController {
@@ -454,6 +480,7 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
 
   function requestImage(url: string | null | undefined): HTMLImageElement | null {
     if (!url) return null
+    if (options.demoImages) return options.demoImages.get(url) ?? null
     const existing = imageCache.get(url)
     if (existing) {
       return existing.status === 'loaded' ? existing.image : null
@@ -502,6 +529,10 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
     return [null, null]
   }
 
+  let surface: HTMLImageElement | undefined
+  const art = createSceneAssets(options.assets)
+  art.image('card', image => { surface = image; refreshTextures(true) })
+
   function refreshTextures(force = false) {
     const [leftCard, rightCard] = getDisplayedCards()
     const isAssigned = state.assignment !== null
@@ -537,6 +568,7 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
         isFocused,
         isAssigned,
         state.labels.loadingCharacter,
+        surface,
       )
       item.rig.texture.needsUpdate = true
     }
@@ -561,6 +593,11 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
     const distForHeight = (2.35 / 2) / Math.tan(vFovRad / 2)
     const distForWidth = targetHalfWidth / (Math.tan(vFovRad / 2) * Math.max(0.45, aspect))
     camera.position.z = Math.max(4.6, Math.min(9.2, Math.max(distForHeight, distForWidth)))
+    if (options.demoImages) {
+      // Home widgets can be narrower than a phone or too short for the full zoom.
+      camera.position.z = Math.max(camera.position.z, 1.96 / (Math.tan(vFovRad / 2) * aspect), 6.05)
+      camera.far = camera.position.z + 30
+    }
     camera.position.y = isPortrait && state.assignment && state.interactive && !state.focusedCard ? -0.45 : 0.04
     camera.updateProjectionMatrix()
   }
@@ -744,6 +781,9 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
         state.assignment?.partnerCharacter.name !== next.assignment?.partnerCharacter.name
       const focusChanged = state.focusedCard !== next.focusedCard
       const pairsChanged = state.catalogPairs !== next.catalogPairs
+      if (options.demoImages && (assignmentChanged || state.catalogPairs[0]?.characters[0].name !== next.catalogPairs[0]?.characters[0].name)) {
+        swapPulse = 1
+      }
 
       state = next
       if (pairsChanged && cycleIndex >= Math.max(1, state.catalogPairs.length)) {
@@ -755,6 +795,7 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
       refreshTextures(assignmentChanged || focusChanged || pairsChanged)
     },
     dispose() {
+      art.dispose()
       if (disposed) return
       disposed = true
       if (rafId !== null) {

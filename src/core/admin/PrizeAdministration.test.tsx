@@ -23,7 +23,28 @@ beforeEach(() => {
   })
   vi.mocked(api.put).mockResolvedValue({ ok: true, revision: 2 })
 })
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+it('keeps the original prize model fixed while editing its private catalog entry', async () => {
+  const get = vi.mocked(api.get).getMockImplementation()!
+  vi.mocked(api.get).mockImplementation(url => url === '/v2/prizes/catalog'
+    ? Promise.resolve({ ok: true, revision: 1, catalog: [{
+      id: 'welcome', name: 'Premio bienvenida', imageKey: null, modelId: 'entrada',
+      visualAsset: { id: 'a'.repeat(32), contentType: 'image/png', url: 'https://media/custom.png' },
+    }] }) : get(url))
+  render(<MemoryRouter><OperatorLanguageProvider><PrizeAdministration /></OperatorLanguageProvider></MemoryRouter>)
+  await selectPrize()
+  fireEvent.click(screen.getByRole('button', { name: 'Editar' }))
+  expect(screen.getByRole('group', { name: 'Estilo del premio' })).toHaveTextContent('Entrada')
+  expect(screen.queryByRole('combobox', { name: 'Estilo del premio' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Importar/ })).not.toBeInTheDocument()
+  expect(vi.mocked(api.get).mock.calls.some(([url]) => url.includes('action=asset'))).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  await screen.findByText('Premio guardado en el catálogo general.')
+  expect(api.put).toHaveBeenCalledWith('/v2/prizes/catalog', {
+    catalog: [{ id: 'welcome', name: 'Premio bienvenida', imageKey: null, modelId: 'entrada' }], expectedRevision: 1,
+  })
+})
 
 it('allows deleting an uninitialized STAND prize without any event', async () => {
   let removed = false

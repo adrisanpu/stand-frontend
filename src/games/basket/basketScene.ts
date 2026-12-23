@@ -1,15 +1,21 @@
 import * as THREE from 'three'
+import { createSceneAssets } from '../sceneAssets'
+import type { DefaultAssetSource } from '../defaultAssetSource'
+import type { VisualAssets } from '../visualScenario'
 import { BASKET_PHYSICS, hoopXAt, simulateBasketShotDetailed } from './basketLogic'
 import type { BasketShot, BasketShotSimulation } from './basketLogic'
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 export type BasketSceneOptions = {
+  defaults?: DefaultAssetSource
+  assets?: VisualAssets
   onContextLost?: () => void
   onContextRestored?: () => void
   onScoreCelebration?: () => void
   reducedMotion?: boolean
   paused?: boolean
+  transparentBackground?: boolean
 }
 
 type CelebrationSpark = {
@@ -252,6 +258,7 @@ function createBleacherSeatsTexture(
 
 export class BasketSceneController {
   private readonly renderer: THREE.WebGLRenderer
+  private readonly art: ReturnType<typeof createSceneAssets>
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100)
   private readonly hoop = new THREE.Group()
@@ -283,12 +290,15 @@ export class BasketSceneController {
   constructor(private readonly canvas: HTMLCanvasElement, private readonly options: BasketSceneOptions = {}) {
     this.reducedMotionOverride = options.reducedMotion
     this.paused = Boolean(options.paused)
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power',
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: !!options.transparentBackground, powerPreference: 'low-power',
       preserveDrawingBuffer: !!canvas.closest?.('[data-mobile-snapshot]') })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
-    this.renderer.setClearColor(0x0c0913, 1)
+    this.renderer.setClearColor(0x0c0913, options.transparentBackground ? 0 : 1)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.maxAnisotropy = Math.min(8, this.renderer.capabilities?.getMaxAnisotropy?.() ?? 4)
+    this.art = createSceneAssets(options.assets ?? {}, () => {
+      if (this.paused) this.renderStaticFrame()
+    }, options.defaults)
 
     // Atmospheric depth haze so distant upper stands and ceiling rafters recede naturally
     this.scene.fog = new THREE.FogExp2(0x110d17, 0.021)
@@ -400,6 +410,7 @@ export class BasketSceneController {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     document.removeEventListener('visibilitychange', this.onVisibilityChange)
+    this.art.dispose()
     const disposedGeometries = new Set<THREE.BufferGeometry>()
     const disposedMaterials = new Set<THREE.Material>()
     const disposedTextures = new Set<THREE.Texture>()
@@ -476,6 +487,7 @@ export class BasketSceneController {
       metalness: 0.06,
     })
     const court = new THREE.Mesh(new THREE.PlaneGeometry(14.4, 16.8), courtMat)
+    this.art.texture('court', courtMat)
     court.rotation.x = -Math.PI / 2
     court.position.set(0, 0, 2.2)
     courtGroup.add(court)
@@ -503,6 +515,8 @@ export class BasketSceneController {
     const treadMat = new THREE.MeshStandardMaterial({ color: 0x16141e, roughness: 0.86, metalness: 0.08 })
     const structureMat = new THREE.MeshStandardMaterial({ color: 0x171822, roughness: 0.65, metalness: 0.22 })
     const boardMat = new THREE.MeshStandardMaterial({ color: 0x141722, roughness: 0.45, metalness: 0.2 })
+    this.art.texture('stands', [lowerFrontMat, upperFrontMat])
+    this.art.texture('barrier', boardMat)
     const amberStripMat = new THREE.MeshBasicMaterial({ color: 0xf5a64a })
     const softStripMat = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0.72 })
 
@@ -590,6 +604,7 @@ export class BasketSceneController {
       new THREE.MeshBasicMaterial({ color: 0x0b0812 }),
     )
     backWall.position.set(0, 10, -24.5)
+    backWall.visible = !this.options.transparentBackground
     arena.add(backWall)
 
     const trussMat = new THREE.MeshStandardMaterial({ color: 0x13141d, roughness: 0.7, metalness: 0.3 })
@@ -641,6 +656,7 @@ export class BasketSceneController {
     const board = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.38, 0.06), glassMat)
     board.position.set(0, 3.34, BASKET_PHYSICS.boardZ)
     this.hoop.add(board)
+    this.art.model('backboard', board)
 
     // Subtle glass specular highlight band across acrylic backboard
     const sheen = new THREE.Mesh(
@@ -697,12 +713,12 @@ export class BasketSceneController {
       emissiveIntensity: 0,
     })
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(BASKET_PHYSICS.rimRadius, BASKET_PHYSICS.rimTubeRadius, 12, 44),
+      new THREE.TorusGeometry(BASKET_PHYSICS.rimRadius, BASKET_PHYSICS.rimTubeRadius, 12, 44).rotateX(Math.PI / 2),
       rimMaterial,
     )
-    ring.rotation.x = Math.PI / 2
     ring.position.set(0, BASKET_PHYSICS.hoopY, BASKET_PHYSICS.hoopZ)
     this.hoopRing.add(ring)
+    this.art.model('hoop', ring)
 
     // Warm celebratory light halo around the rim (hidden until basket scored)
     const halo = new THREE.Mesh(
@@ -746,36 +762,73 @@ export class BasketSceneController {
       ))
     }
     this.net.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(bottom), netMaterial))
+    this.art.image('net', (image) => {
+      // Wrap a transparent weave around an open sleeve, retaining the lines on load failure.
+      const map = new THREE.Texture(image)
+      map.colorSpace = THREE.SRGBColorSpace
+      map.needsUpdate = true
+      const sleeve = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.54, 0.31, 0.52, 32, 1, true),
+        new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, transparent: true, depthWrite: false }),
+      )
+      sleeve.position.set(0, 2.08, BASKET_PHYSICS.hoopZ)
+      for (const line of this.net.children) line.visible = false
+      this.net.add(sleeve)
+    }, () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1024
+      canvas.height = 205
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Canvas unavailable')
+      ctx.strokeStyle = '#f7f5ec'
+      ctx.lineWidth = 3
+      for (let i = -1; i <= strands; i++) {
+        const x = i * canvas.width / strands
+        const next = (i + 1) * canvas.width / strands
+        ctx.beginPath()
+        ctx.moveTo(x, 0)
+        ctx.lineTo((x + next) / 2, canvas.height / 2)
+        ctx.lineTo(next, 0)
+        ctx.moveTo((x + next) / 2, canvas.height / 2)
+        ctx.lineTo(next, canvas.height)
+        ctx.lineTo((next * 3 - x) / 2, canvas.height / 2)
+        ctx.stroke()
+      }
+      return canvas
+    })
 
     // Pro arena hydraulic stanchion & padded base gliding across the hardwood baseline
+    const support = new THREE.Group()
+    this.hoop.add(support)
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x262c3a, roughness: 0.42, metalness: 0.44 })
     const accentMat = new THREE.MeshStandardMaterial({ color: 0xe66524, roughness: 0.45, metalness: 0.2 })
 
     // Rear steel H-brace behind backboard
     const rearBar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.08), steelMat)
     rearBar.position.set(0, 3.16, -4.02)
-    this.hoop.add(rearBar)
+    support.add(rearBar)
 
     // Forward-cantilevered hydraulic boom arm
     const boom = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 1.18), steelMat)
     boom.position.set(0, 3.04, -4.52)
     boom.rotation.x = 0.22
-    this.hoop.add(boom)
+    support.add(boom)
 
     // Padded vertical-angled stanchion mast
     const mast = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.55, 0.34), padMat)
     mast.position.set(0, 1.68, -5.04)
     mast.rotation.x = -0.06
-    this.hoop.add(mast)
+    support.add(mast)
 
     // Weighted pro stanchion base gliding right above the parquet baseline
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.62, 1.15), padMat)
     base.position.set(0, 0.34, -5.12)
-    this.hoop.add(base)
+    support.add(base)
 
     const baseStripe = new THREE.Mesh(new THREE.BoxGeometry(0.99, 0.08, 1.17), accentMat)
     baseStripe.position.set(0, 0.5, -5.12)
-    this.hoop.add(baseStripe)
+    support.add(baseStripe)
+    this.art.model('support', support)
 
     // Ground contact shadows gliding over the hardwood parquet directly beneath hoop & stanchion
     const hoopFloorShadow = new THREE.Mesh(
@@ -825,6 +878,7 @@ export class BasketSceneController {
       this.ball.add(seam)
     }
     this.ball.add(sphere)
+    this.art.model('ball', this.ball)
 
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(0.62, 0.62),

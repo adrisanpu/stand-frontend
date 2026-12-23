@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
+import { VisualAssetsContext } from '../visualScenario'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
 import { DEFAULT_RULETA_CONFIG, ruletaSegments } from './ruletaLogic'
@@ -40,6 +41,7 @@ export function RuletaStage({
   onStageError,
 }: GameStageProps<RuletaStageConfig, RuletaResult>) {
   const { language } = useParticipantLanguage()
+  const assets = useContext(VisualAssetsContext)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const frameRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<RuletaSceneController | null>(null)
@@ -118,6 +120,7 @@ export function RuletaStage({
     let controller: RuletaSceneController | null = null
     try {
       controller = createRuletaScene(canvas, {
+        assets,
         segments: segmentsRef.current,
         accent: theme.accent || theme.primary || '#FACC15',
         reducedMotion,
@@ -138,6 +141,7 @@ export function RuletaStage({
         },
       })
       controllerRef.current = controller
+      lastTriggeredKeyRef.current = null
     } catch (cause) {
       controllerRef.current = null
       setSceneStatus('error')
@@ -147,7 +151,7 @@ export function RuletaStage({
       controller?.dispose()
       if (controllerRef.current === controller) controllerRef.current = null
     }
-  }, [segmentsKey, theme.accent, theme.primary, reducedMotion, sceneRetryKey])
+  }, [segmentsKey, theme.accent, theme.primary, reducedMotion, sceneRetryKey, assets])
 
   // Drive 3D scene deterministically from host-provided phase + confirmed result.
   useEffect(() => {
@@ -163,7 +167,7 @@ export function RuletaStage({
         return
       }
       if (!controller || sceneStatus !== 'ready') return
-      if (lastTriggeredKeyRef.current === key) return
+      if (lastTriggeredKeyRef.current === key || completedKeyRef.current === key) return
       lastTriggeredKeyRef.current = key
       controller.spin(result.index)
       return
@@ -184,7 +188,7 @@ export function RuletaStage({
         controller.reset()
       }
     }
-  }, [phase, result, sceneStatus])
+  }, [phase, result, sceneStatus, assets])
 
   const canInteract = phase === 'ready' && !paused && sceneStatus === 'ready'
 

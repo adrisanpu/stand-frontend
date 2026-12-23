@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api/api'
 import { usePolling } from '../../hooks/usePolling'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
-import { resolvePrizeModelId } from '../prizeModels'
-import type { GamePrize, PrizeSlot } from '../prizes'
+import { prizePreviewUrl, type GamePrize, type PrizeSlot } from '../prizes'
 import { PrizeImage } from './PrizePresentation'
 
 export type HomePrize = GamePrize & { id: string; heading: string; slot?: PrizeSlot }
@@ -64,12 +63,11 @@ export default function HomePrizes({ prizes, gameId, gameName, refreshInterval =
     </div>
   }
   const prize = prizes[index % count]
-  const prizeModelId = resolvePrizeModelId(prize.modelId)
   const current = prize.slot ? counts[prize.slot] : undefined
   const sliding = count > 1
   return <div data-testid="home-prizes" className="card h-full w-full min-w-0 flex items-center gap-3 overflow-hidden rounded-2xl border-2 border-primary p-2"
     aria-roledescription={t('carrusel', 'carousel')} aria-label={t('Premios', 'Prizes')}>
-    {prizeModelId && (
+    {prizePreviewUrl(prize) && (
       <div key={`${prize.id}-image`} className={`h-full aspect-square shrink-0 overflow-hidden rounded-xl bg-primary flex items-center justify-center p-1 ${sliding ? 'prize-catalog-slide' : ''}`}>
         <PrizeImage prize={prize} animated className="h-full w-full" imgClassName="h-full w-full object-contain" />
       </div>

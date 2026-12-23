@@ -18,14 +18,13 @@ vi.mock('../shell/GameGate', () => ({
 }))
 vi.mock('./GameFormSettings', () => ({
   default: function MockGameFormSettings({ onReadyChange, onSectionDirtyChange, onSaved, section }: {
-    onReadyChange: (section: 'appearance' | 'client' | 'registration' | 'questionnaire', ready: boolean) => void
-    onSectionDirtyChange: (section: 'appearance' | 'client' | 'registration' | 'questionnaire', dirty: boolean) => void
-    onSaved: (section: 'appearance' | 'client' | 'registration' | 'questionnaire') => void
-    section: 'appearance' | 'client' | 'registration' | 'questionnaire'
+    onReadyChange: (section: 'appearance' | 'registration' | 'questionnaire', ready: boolean) => void
+    onSectionDirtyChange: (section: 'appearance' | 'registration' | 'questionnaire', dirty: boolean) => void
+    onSaved: (section: 'appearance' | 'registration' | 'questionnaire') => void
+    section: 'appearance' | 'registration' | 'questionnaire'
   }) {
     useEffect(() => {
       onReadyChange('appearance', panelState.initiallyReady)
-      onReadyChange('client', true)
       onReadyChange('registration', true)
       onReadyChange('questionnaire', true)
     }, [onReadyChange])
@@ -115,7 +114,7 @@ it('unlocks valid panels in order without changing tabs and only then allows pla
   await screen.findByRole('tab', { name: 'Home' })
   await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
   expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('id'))).toEqual([
-    'event-tab-appearance', 'event-tab-client', 'event-tab-form', 'event-tab-configuration',
+    'event-tab-appearance', 'event-tab-form', 'event-tab-configuration',
     'event-tab-questionnaire', 'event-tab-conditions', 'event-tab-prizes',
   ])
   expect(screen.getByRole('button', { name: 'Jugar' })).toBeDisabled()
@@ -134,10 +133,10 @@ it('unlocks valid panels in order without changing tabs and only then allows pla
   window.dispatchEvent(unload)
   expect(unload.defaultPrevented).toBe(true)
   expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
-  const reviewOrder = ['Home', 'Client', 'Registro', 'Juego', 'Cuestionario', 'Premios', 'Sorteo']
+  const reviewOrder = ['Home', 'Registro', 'Juego', 'Cuestionario', 'Premios', 'Sorteo']
   for (let index = 0; index < reviewOrder.length; index++) {
     expect(screen.getByRole('tab', { name: reviewOrder[index] })).toHaveAttribute('aria-selected', 'true')
-    await waitFor(() => expect(progress?.confirmedSections).toHaveLength(index + 1))
+    await waitFor(() => expect(progress?.confirmedSections).toHaveLength(index === 0 ? 1 : index + 2))
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', String(index + 1))
     expect(screen.getByRole('tab', { name: reviewOrder[index] })).toHaveTextContent(reviewOrder[index])
     expect(screen.getByRole('tab', { name: reviewOrder[index] }).textContent).toBe(reviewOrder[index])
@@ -187,6 +186,49 @@ it('resumes the first pending panel and preserves review progress across remount
   mount()
   await waitFor(() => expect(screen.getByRole('tab', { name: 'Cuestionario' })).toHaveAttribute('aria-selected', 'true'))
   expect(progress?.confirmedSections).toEqual(expect.arrayContaining(['appearance', 'client', 'form', 'configuration']))
+})
+
+it('resumes registration if only the former form section was confirmed', async () => {
+  progress!.confirmedSections = ['appearance', 'form']
+  mount()
+  expect(await screen.findByRole('tab', { name: 'Registro' })).toHaveAttribute('aria-selected', 'true')
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance', 'client', 'form']))
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
+})
+
+it('recovers when the second registration confirmation fails', async () => {
+  progress!.confirmedSections = ['appearance']
+  const originalPut = vi.mocked(api.put).getMockImplementation()!
+  vi.mocked(api.put).mockImplementation(async (path, body, token) => {
+    const result = await originalPut(path, body, token)
+    if ((body as { setupReview: { section?: string } }).setupReview.section === 'client') failWrite = true
+    return result
+  })
+  mount()
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo confirmar el panel')
+  expect(progress?.confirmedSections).toEqual(['appearance', 'client'])
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
+  expect(screen.getByRole('tab', { name: 'Juego' })).toBeDisabled()
+  failWrite = false
+  fireEvent.click(screen.getByRole('button', { name: 'Recargar progreso' }))
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance', 'client', 'form']))
+  expect(screen.getByRole('tab', { name: 'Juego' })).toBeEnabled()
+})
+
+it('invalidates and reconfirms both registration review keys after editing', async () => {
+  progress!.confirmedSections = ['appearance', 'client', 'form']
+  mount()
+  await screen.findByRole('tab', { name: 'Juego' })
+  await waitFor(() => expect(progress?.confirmedSections).toContain('configuration'))
+  await waitFor(() => expect(screen.getByRole('tab', { name: 'Registro' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit panel' }))
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance', 'configuration']))
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
+  expect(screen.getByRole('tab', { name: 'Juego' })).toBeDisabled()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save panel' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Save panel' }))
+  await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance', 'client', 'form', 'configuration']))
 })
 
 it('blocks closing a resumed setup while the server progress is still loading', () => {
@@ -281,12 +323,12 @@ it('invalidates an already confirmed panel on edit and confirms it after saving'
   fireEvent.click(screen.getByRole('tab', { name: /Home/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Edit panel' }))
   await waitFor(() => expect(progress?.confirmedSections).not.toContain('appearance'))
-  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
   expect(screen.getByRole('tab', { name: 'Home' }).textContent).toBe('Home')
   expect(screen.getByRole('tab', { name: 'Registro' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Save panel' }))
   await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance', 'client', 'form']))
-  expect(screen.getByRole('tab', { name: 'Client' })).toBeEnabled()
+  expect(screen.getByRole('tab', { name: 'Registro' })).toBeEnabled()
 })
 
 it('blocks review on load failures and recovers failed writes by reloading server progress', async () => {
@@ -307,7 +349,7 @@ it('does not unlock the next panel until its current panel loads successfully', 
   expect(progress?.confirmedSections).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Finish panel load' }))
   await waitFor(() => expect(progress?.confirmedSections).toEqual(['appearance']))
-  expect(screen.getByRole('tab', { name: 'Client' })).toBeEnabled()
+  expect(screen.getByRole('tab', { name: 'Registro' })).toBeEnabled()
 })
 
 it('allows confirming plan-limited panels without buying a plan or running a raffle', async () => {

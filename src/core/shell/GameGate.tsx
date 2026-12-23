@@ -311,14 +311,7 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
 
   // Create/Join Game View - Direct action buttons
   return (
-    <div className="game-gate w-full space-y-4">
-      {createOnly && <div className="space-y-1">
-        <p className="text-sm font-semibold text-textMain">{t('Juego seleccionado', 'Selected game')}</p>
-        <p className="text-sm text-textSub">{t(
-          'Pon nombre a la partida. Después revisarás su configuración antes de finalizar.',
-          'Name your event. You will review its settings before finishing.',
-        )}</p>
-      </div>}
+    <div className={`game-gate w-full space-y-4 ${createOnly ? 'mx-auto max-w-3xl' : ''}`}>
       {!initialGame && <button
         onClick={handleBackToCatalog}
         className="flex items-center gap-2 text-sm text-textSub hover:text-textMain transition-colors"
@@ -330,7 +323,8 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
       </button>}
 
       {/* Selected Game Info: [logo] | [description + tags] */}
-      <div className="game-gate-feature p-5 sm:p-6">
+      <div className="game-gate-feature p-5 sm:p-6" role={createOnly ? 'group' : undefined}
+        aria-label={createOnly ? t('Juego seleccionado', 'Selected game') : undefined}>
         <div className={createOnly
           ? 'grid grid-cols-1 items-center gap-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6'
           : 'grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-stretch'}>
@@ -404,7 +398,11 @@ export default function GameGate({ onGameCreated, showHeaderLogo = true, initial
 
       {/* Game ID Input with Dropdown */}
       <div className="space-y-2 relative">
-        <label htmlFor="game-id" className="text-sm font-medium text-textMain">{t('Nombre de la partida', 'Game name')}</label>
+        <label htmlFor="game-id" className={createOnly ? 'font-semibold text-textMain' : 'text-sm font-medium text-textMain'}>{t('Nombre de la partida', 'Game name')}</label>
+        {createOnly && <p className="text-sm text-textSub">{t(
+          'Pon nombre a la partida. Después revisarás su configuración antes de finalizar.',
+          'Name your event. You will review its settings before finishing.',
+        )}</p>}
         <div className="relative">
           <input
             ref={inputRef}

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { BasketSceneController } from './basketScene'
 import { hoopXAt, simulateBasketShotDetailed } from './basketLogic'
 
@@ -48,6 +49,31 @@ describe('BASKET procedural scene timing and lifecycle', () => {
     frame = undefined
     callback?.(time)
   }
+
+  it('replaces the spinning ball and woven net without removing the hoop or its score feedback', async () => {
+    const scene = new THREE.Group()
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(1), new THREE.MeshBasicMaterial()))
+    scene.name = 'custom-ball'
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF)
+    const texture = new THREE.Texture(document.createElement('img'))
+    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockResolvedValue(texture)
+    controller = new BasketSceneController(canvas, { assets: {
+      ball: { id: 'ball', url: 'ball.glb', contentType: 'model/gltf-binary' },
+      net: { id: 'net', url: 'net.png', contentType: 'image/png' },
+    } })
+    const { ball, net, hoop } = controller as unknown as SceneState
+    expect(net.children[0].visible).toBe(true)
+    await vi.waitFor(() => expect(ball.getObjectByName('custom-ball')).toBeDefined())
+    expect(net.children[0].visible).toBe(false)
+    expect(net.children.some(child => child instanceof THREE.Mesh && child.visible)).toBe(true)
+    controller.setActiveShot({ atMs: 0, vx: 1600, vy: 7800, vz: -7700 }, 0)
+    renderAt(1100)
+    expect(ball.rotation.x).not.toBe(0)
+    expect(net.rotation.z).not.toBe(0)
+    expect(hoop.position.x).toBeCloseTo(hoopXAt(1100))
+    controller.dispose()
+    expect(ball.getObjectByName('custom-ball')).toBeUndefined()
+  })
 
   it('interpolates hoop and ball every render and triggers net feedback only once at crossing', () => {
     controller = new BasketSceneController(canvas)

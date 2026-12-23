@@ -631,10 +631,7 @@ export function createXaviRuedasModel(): THREE.Group {
  * Lateral traffic light post for 50-79 m signal-controlled crossing lanes.
  * Clearly readable even without sound: bright red / amber / green lamp head.
  */
-export function createTrafficLightModel(): {
-  group: THREE.Group
-  setLight: (state: 'red' | 'amber' | 'green') => void
-} {
+export function createSignalHousing(): THREE.Group {
   const group = new THREE.Group()
   group.name = 'prop_traffic_light'
 
@@ -643,7 +640,14 @@ export function createTrafficLightModel(): {
 
   addBox(group, 0.14, 1.65, 0.14, 0, 0.825, 0, poleMat)
   addBox(group, 0.34, 0.82, 0.34, 0, 1.85, 0, housingMat)
+  return group
+}
 
+export function createTrafficLightModel(includeHousing = true): {
+  group: THREE.Group
+  setLight: (state: 'red' | 'amber' | 'green') => void
+} {
+  const group = includeHousing ? createSignalHousing() : new THREE.Group()
   const redMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 })
   const amberMat = new THREE.MeshBasicMaterial({ color: 0x4a3818 })
   const greenMat = new THREE.MeshBasicMaterial({ color: 0x164026 })

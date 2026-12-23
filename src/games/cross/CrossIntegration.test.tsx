@@ -28,7 +28,8 @@ describe('CROSS configuration and preview', () => {
     const put = vi.spyOn(api, 'patch').mockResolvedValue({ ok: true, configRevision: 5 })
     const draft = vi.fn()
     const register = vi.fn<[GameConfigSaveRegistration | null], void>()
-    render(<CrossGameConfig gameId="g" gameName="CROSS" settingsLoaded configRevision={4} settings={DEFAULT_CROSS_CONFIG}
+    const cross = { ...DEFAULT_CROSS_CONFIG, character: 'blue-cube', scenario: 'salamandra' }
+    render(<CrossGameConfig gameId="g" gameName="CROSS" settingsLoaded configRevision={4} settings={cross}
       onChange={vi.fn()} onDraftChange={draft} registerSave={register} />)
     for (const character of Object.keys(CROSS_CHARACTERS)) {
       for (const scenario of ['barcelona', 'salamandra']) {
@@ -37,12 +38,9 @@ describe('CROSS configuration and preview', () => {
     }
     expect(isCrossConfig({ ...DEFAULT_CROSS_CONFIG, character: 'constructor' })).toBe(false)
     expect(isCrossConfig({ ...DEFAULT_CROSS_CONFIG, scenario: 'unknown' })).toBe(false)
-    expect(screen.getAllByRole('radio')).toHaveLength(8)
-    fireEvent.click(screen.getByRole('radio', { name: 'Cubo azul' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Salamandra · Noche navideña' }))
-    expect(screen.getByRole('radio', { name: 'Cubo azul' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Salamandra · Noche navideña' })).toBeChecked()
-    const cross = { ...DEFAULT_CROSS_CONFIG, character: 'blue-cube', scenario: 'salamandra' }
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Elementos principales' })).toHaveTextContent('Cubo azul')
+    expect(screen.getByRole('group', { name: 'Escenario' })).toHaveTextContent('Salamandra · Noche navideña')
     expect(draft).toHaveBeenLastCalledWith(cross)
     expect(put).not.toHaveBeenCalled()
     await register.mock.calls[0][0]?.save()
@@ -74,8 +72,7 @@ describe('CROSS configuration and preview', () => {
     vi.mocked(renderConfigThumbnails).mockReturnValueOnce(['barcelona'])
     render(<CrossGameConfig gameId="g" gameName="CROSS" settingsLoaded configRevision={4} settings={DEFAULT_CROSS_CONFIG}
       onChange={vi.fn()} readOnly />)
-    expect(screen.getByRole('radio', { name: 'Sudorín' })).toBeDisabled()
-    expect(screen.getByRole('radio', { name: 'Barcelona · Atardecer voxel' })).toBeDisabled()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('Vista previa no disponible')).toBeInTheDocument())
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron mostrar algunas vistas previas.')
   })
@@ -88,7 +85,7 @@ describe('CROSS configuration and preview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     await waitFor(() => expect(screen.queryByText('Vista previa no disponible')).toBeNull())
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByRole('radio', { name: 'Barcelona · Atardecer voxel' })).toBeChecked()
+    expect(screen.getByRole('group', { name: 'Escenario' })).toHaveTextContent('Barcelona · Atardecer voxel')
   })
 })
 

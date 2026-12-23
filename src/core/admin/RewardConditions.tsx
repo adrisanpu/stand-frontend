@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { prizeVisual } from '../prizes'
+import { PrizeImage } from '../widgets/PrizePresentation'
 import { getOperatorGameConfiguration, type OperatorGameConfiguration } from '../../api/operatorGames'
 import { stackPrizeApi, type StackAutoCloseDuration, type StackPrizeItem, type StackPrizeSettingsResponse, type StackPrizeRule } from '../../api/stackPrizes'
 import { useCurrentUser } from '../../auth/useCurrentUser'
@@ -91,7 +93,7 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
         ...shared.catalog.filter(prize => !result.program.catalog.some(item => item.sharedPrizeId === prize.id))
           .map((prize): StackPrizeItem => ({
             id: `shared_${prize.id}`, source: 'stand', sharedPrizeId: prize.id, name: prize.name,
-            modelId: prize.modelId ?? null, imageKey: prize.imageKey, imageUrl: prize.imageUrl, stockTotal: null,
+            ...prizeVisual(prize), imageKey: prize.imageKey, imageUrl: prize.imageUrl, stockTotal: null,
           })),
         ...(basket ? [] : kivly.rewards.filter(reward => !result.program.catalog.some(item =>
           item.source === 'kivly' && item.rewardId === reward.id && item.locationId === kivly.locationId))
@@ -199,7 +201,7 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
   useEffect(() => {
     const assigned = new Set(rules.flatMap(rule => rule.groups.flatMap(group => group.allocations.map(item => item.prizeId))))
     const prizes: PreviewPrize[] = catalog.filter(item => assigned.has(item.id)).map(item => ({
-      id: `${item.source}:${item.id}`, source: item.source, name: item.name, modelId: item.modelId ?? null, imageUrl: item.imageUrl,
+      id: `${item.source}:${item.id}`, source: item.source, name: item.name, ...prizeVisual(item), imageUrl: item.imageUrl,
     }))
     previewCallback.current?.({ status: error ? 'error' : snapshot ? 'ready' : 'loading', prizes })
   }, [snapshot, error, rules, catalog])
@@ -326,6 +328,7 @@ function NativeConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCh
         <span className="shrink-0 text-xs text-textSub">
           {slot === 'ranking' ? t('Ranking', 'Ranking') : slot === 'validation' ? t('Validación', 'Validation') : t('Sorteo', 'Raffle')}
         </span>
+        <PrizeImage prize={prize} className="h-8 w-8" />
         <span className="min-w-0 truncate font-medium" title={prize.name}>{prize.name}</span>
       </li>)}
     </ul>}

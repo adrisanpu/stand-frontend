@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
+import { VisualAssetsContext } from '../visualScenario'
 import { DriveAudioEngine } from './driveAudio'
 import {
   DRIVE_DEFAULT_CONFIG,
@@ -8,6 +9,7 @@ import {
   stepDriveState,
 } from './driveLogic'
 import { createDriveScene, type DriveSceneController } from './driveScene'
+import SteeringWheelArt from './SteeringWheelArt'
 import type {
   DriveStageConfig,
   DriveStageResult,
@@ -54,6 +56,9 @@ export default function DriveStage({
   resetNonce: propResetNonce,
 }: DriveStageProps) {
   const wheelId = useId()
+  const assets = useContext(VisualAssetsContext)
+  const wheel = assets.wheel?.contentType === 'image/png' ? assets.wheel.url : undefined
+  const [loadedWheel, setLoadedWheel] = useState<string>()
   const effectiveConfig: DriveStageConfig = useMemo(() => ({
     ...DRIVE_DEFAULT_CONFIG,
     ...config,
@@ -76,6 +81,7 @@ export default function DriveStage({
   const lastReportedDistanceRef = useRef(-1)
   const lastHudSyncRef = useRef(0)
   const idleTimeRef = useRef(0)
+  const autoStartRequestedRef = useRef(false)
 
   const [webglStatus, setWebglStatus] = useState<'ready' | 'lost' | 'unavailable'>('ready')
   const [webglRetryKey, setWebglRetryKey] = useState(0)
@@ -148,7 +154,7 @@ export default function DriveStage({
           if (!mounted) return
           setWebglStatus('ready')
         },
-      })
+      }, assets)
       controller.setReducedMotion(reducedMotion)
       sceneRef.current = controller
       setWebglStatus('ready')
@@ -182,7 +188,7 @@ export default function DriveStage({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webglRetryKey, effectiveConfig.courseSeed, effectiveConfig.roadHalfWidth])
+  }, [webglRetryKey, effectiveConfig.courseSeed, effectiveConfig.roadHalfWidth, assets])
 
   useEffect(() => {
     sceneRef.current?.setReducedMotion(reducedMotion)
@@ -341,12 +347,26 @@ export default function DriveStage({
     onStart?.()
   }
 
+  useEffect(() => {
+    if (!effectiveConfig.autoStart || phase !== 'ready' || paused || !canStart
+      || webglStatus !== 'ready' || !sceneRef.current || statusMessage || !onStart
+      || autoStartRequestedRef.current) return
+    autoStartRequestedRef.current = true
+    stateRef.current = createInitialDriveState(effectiveConfig)
+    finishedEmittedRef.current = false
+    lastReportedDistanceRef.current = 0
+    onStart()
+  }, [effectiveConfig, phase, paused, canStart, webglStatus, statusMessage, onStart])
+
   const handleRetry3D = () => {
     setWebglRetryKey((k) => k + 1)
   }
 
   const wheelRotationDeg = Math.round(hud.wheelAngle * 56)
-  const backdropUrl = effectiveConfig.backdropUrl || '/games/drive/drive-backdrop.webp'
+  const wheelTransform = `rotate(${wheelRotationDeg}deg)`
+  const backdrop = effectiveConfig.backdropUrl
+    ? `var(--custom-game-backdrop, url(${JSON.stringify(effectiveConfig.backdropUrl)}))`
+    : 'var(--custom-game-backdrop, var(--game-backdrop, url("/games/drive/drive-backdrop.webp")))'
 
   return (
     <div
@@ -357,7 +377,7 @@ export default function DriveStage({
       data-phase={phase}
       data-webgl={webglStatus}
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(16, 10, 38, 0.25) 0%, rgba(16, 10, 38, 0.65) 100%), url("${backdropUrl}")`,
+        backgroundImage: `linear-gradient(180deg, rgba(16, 10, 38, 0.25) 0%, rgba(16, 10, 38, 0.65) 100%), ${backdrop}`,
       }}
     >
       <div ref={canvasHostRef} className="drive-stage__canvas-host" aria-hidden="true" />
@@ -397,14 +417,14 @@ export default function DriveStage({
           <p className="drive-stage__hint">
             {labels?.controlsHint ?? 'Mantén pulsado izquierda o derecha en el volante (o usa las flechas del teclado).'}
           </p>
-          <button
+          {!effectiveConfig.autoStart && <button
             type="button"
             className="drive-stage__start-btn"
             onClick={handleStartClick}
             disabled={!canStart || paused}
           >
             {startLabel ?? labels?.startLabel ?? 'Arrancar'}
-          </button>
+          </button>}
         </div>
       )}
 
@@ -446,46 +466,13 @@ export default function DriveStage({
           aria-label={labels?.steeringGroupLabel ?? 'Volante de dirección'}
         >
           <div className="drive-stage__wheel-shell">
-            <svg
-              className="drive-stage__wheel-svg"
-              viewBox="0 0 180 180"
-              aria-hidden="true"
-              style={{ transform: `rotate(${wheelRotationDeg}deg)` }}
-            >
-              <defs>
-                <linearGradient id={`${wheelId}-rim`} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#494949" />
-                  <stop offset="25%" stopColor="#151515" />
-                  <stop offset="68%" stopColor="#080808" />
-                  <stop offset="100%" stopColor="#373737" />
-                </linearGradient>
-                <linearGradient id={`${wheelId}-spoke`} x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#777a7b" />
-                  <stop offset="45%" stopColor="#343739" />
-                  <stop offset="100%" stopColor="#181a1b" />
-                </linearGradient>
-                <radialGradient id={`${wheelId}-hub`}>
-                  <stop offset="0%" stopColor="#393939" />
-                  <stop offset="80%" stopColor="#151515" />
-                  <stop offset="100%" stopColor="#080808" />
-                </radialGradient>
-              </defs>
-              <circle cx="90" cy="90" r="72" fill="none" stroke="#050505" strokeWidth="20" />
-              <circle cx="90" cy="90" r="72" fill="none" stroke={`url(#${wheelId}-rim)`} strokeWidth="16" />
-              <circle cx="90" cy="90" r="72" fill="none" stroke="#777" strokeOpacity="0.35" strokeWidth="1" />
-              <circle cx="90" cy="90" r="62" fill="none" stroke="#aaa" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="1 4" />
-              <path d="M25 79 L70 83 L77 99 L31 102 Z" fill={`url(#${wheelId}-spoke)`} stroke="#0a0a0a" strokeWidth="2" />
-              <path d="M155 79 L110 83 L103 99 L149 102 Z" fill={`url(#${wheelId}-spoke)`} stroke="#0a0a0a" strokeWidth="2" />
-              <path d="M78 102 L82 150 L98 150 L102 102 Z" fill={`url(#${wheelId}-spoke)`} stroke="#0a0a0a" strokeWidth="2" />
-              <path d="M35 86 L65 89 M145 86 L115 89 M87 121 L88 143 M93 121 L92 143" stroke="#aaa" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round" />
-              <circle cx="90" cy="90" r="23" fill={`url(#${wheelId}-hub)`} stroke="#070707" strokeWidth="3" />
-              <circle cx="90" cy="90" r="16" fill="none" stroke="#5b5b5b" strokeWidth="1" />
-              <path d="M82 92 L90 86 L98 92" fill="none" stroke="#8f8f8f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              <circle cx="90" cy="72" r="1.5" fill="#929292" />
-              <circle cx="74" cy="99" r="1.5" fill="#929292" />
-              <circle cx="106" cy="99" r="1.5" fill="#929292" />
-              <path d="M84 18 L96 18" stroke="#a5a5a5" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <SteeringWheelArt id={wheelId}
+              style={{ transform: wheelTransform, visibility: wheel && loadedWheel === wheel ? 'hidden' : 'visible' }} />
+            {wheel && (
+              <img key={wheel} src={wheel} alt="" className="drive-stage__wheel-svg"
+                style={{ position: 'absolute', transform: wheelTransform, visibility: loadedWheel === wheel ? 'visible' : 'hidden' }}
+                onLoad={() => setLoadedWheel(wheel)} onError={() => setLoadedWheel(undefined)} />
+            )}
 
             <button
               type="button"
