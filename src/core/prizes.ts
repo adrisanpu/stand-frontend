@@ -5,6 +5,7 @@ export type PrizeSlot = 'validation' | 'ranking' | 'raffle'
 export type GamePrize = {
   name: string
   limit: number | null
+  deliveryChannel?: 'web' | 'instagram'
   sharedPrizeId?: string
   topX?: number
   modelId?: PrizeModelId | null

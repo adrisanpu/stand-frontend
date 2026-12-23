@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { fetchUserMedia, resolveUserSelectedLogoUrl } from '../../api/userMedia'
 import { prizeModelPreviewUrl, resolvePrizeModelId } from '../prizeModels'
 import ParticipantPhonePreview, { type ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
@@ -42,7 +42,7 @@ function EmailPreview({ prize, logoUrl }: { prize: PreviewPrize; logoUrl?: strin
   </div>
 }
 
-export default function PrizeDeliveryPreview({ state, channels, gameType, frame, frameStatus, language, phonePreview }: {
+export default function PrizeDeliveryPreview({ state, channels, gameType, frame, frameStatus, language, phonePreview, headerAside }: {
   state: PrizePreviewState
   channels: PrizeNotification | null
   gameType: string
@@ -50,6 +50,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
   frameStatus: 'loading' | 'ready' | 'error'
   language: 'es' | 'en'
   phonePreview?: ConfigurationPhoneTargets
+  headerAside?: ReactNode
 }) {
   const { t } = useOperatorLanguage()
   const [selected, setSelected] = useState('')
@@ -77,7 +78,9 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
     })
     return () => { active = false }
   }, [channels?.email, tab, logoAttempt])
-  const controls = state.status === 'ready' && prize && <>
+  const controls = <>
+      {headerAside}
+      {state.status === 'ready' && prize && <>
       <label className="space-y-1 text-sm">
         <span className="block">{t('Premio', 'Prize')}</span>
         <select className="w-full rounded-lg border border-current/20 bg-surface p-2 text-textMain"
@@ -99,6 +102,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
               className={`min-h-11 rounded-xl px-3 py-2 text-sm ${tab === item ? 'bg-primary font-semibold text-black' : 'bg-surface text-textMain'}`}
               onClick={() => setTab(item)}>{item === 'phone' ? t('Móvil', 'Phone') : t('Email', 'Email')}</button>)}
           </div>}
+      </>}
   </>
   const content = <>
     {state.status === 'loading' && <p role="status">{t('Cargando premios…', 'Loading prizes…')}</p>}
@@ -129,7 +133,8 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
                   }`}>
                     <PrizeImage prize={prize} animated className="h-28 w-28" />
                     <h3 className="w-full break-words font-semibold">{prize.name}</h3>
-                    {channels.play ? <ExampleQr /> : <PrizeEmailNotice />}
+                    {channels.play ? <ExampleQr /> : channels.email ? <PrizeEmailNotice />
+                      : <p>{t('Sigue la cuenta y abre el chat para recibir tu premio.', 'Follow the account and open the chat to receive your prize.')}</p>}
                   </article>
                 </section>
               </ParticipantPhonePreview>}

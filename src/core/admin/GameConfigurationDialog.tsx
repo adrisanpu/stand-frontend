@@ -656,6 +656,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             aria-label={t('Vista previa en móvil', 'Phone preview')}
             className="configuration-phone-panel configuration-panel">
             <h3 className="font-semibold">{t('Vista previa', 'Preview')}</h3>
+            <div ref={setPhoneControls} className="configuration-phone-controls" />
             <div className="configuration-phone-space">
               <div className="configuration-phone">
                 <div className="configuration-phone-camera" aria-hidden="true" />
@@ -663,7 +664,6 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
                   aria-label={t('Pantalla del móvil', 'Phone screen')} tabIndex={0} ref={setPhoneScreen} />
               </div>
             </div>
-            <div ref={setPhoneControls} className="configuration-phone-controls" />
             <div ref={setPhoneFooter} className="configuration-phone-footer" />
           </aside>
           </div>

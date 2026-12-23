@@ -20,7 +20,7 @@ export function invalidStackRules(rules: StackPrizeRule[], allowedConditions?: r
 
 const interactive = (event: MouseEvent) => !!(event.target as HTMLElement).closest('input,select,button,label')
 
-export default function StackRuleEditor({ rules, catalog, available = catalog, raffles, allowedConditions, onChange, onAddPrize, stock, onStockChange, headerAside, autoClose, instagram }: {
+export default function StackRuleEditor({ rules, catalog, available = catalog, raffles, allowedConditions, onChange, onAddPrize, stock, onStockChange, headerAside, autoClose }: {
   rules: StackPrizeRule[]
   catalog: StackPrizeItem[]
   available?: StackPrizeItem[]
@@ -36,10 +36,6 @@ export default function StackRuleEditor({ rules, catalog, available = catalog, r
     duration: StackAutoCloseDuration | null
     savedAt?: number
     onChange: (duration: StackAutoCloseDuration | null) => void
-  }
-  instagram?: {
-    connected: boolean
-    username: string | null
   }
 }) {
   const { t } = useOperatorLanguage()
@@ -243,35 +239,6 @@ export default function StackRuleEditor({ rules, catalog, available = catalog, r
                   </>}
                   {!rule.condition.startsWith('top_') && rule.condition !== 'score' && <span className="text-textSub">—</span>}
                 </div>
-                {instagram && (
-                  <div className="mt-2 border-t border-current/10 pt-2 text-xs">
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(rule.requireInstagramFollow)}
-                        disabled={!instagram.connected && !rule.requireInstagramFollow}
-                        onChange={event => {
-                          const checked = event.target.checked
-                          update(index, checked
-                            ? { ...rule, requireInstagramFollow: true }
-                            : { ...rule, requireInstagramFollow: undefined })
-                        }}
-                      />
-                      <span>
-                        {t('Exigir seguir en Instagram', 'Require Instagram follow')}
-                        {instagram.username ? ` (@${instagram.username})` : ''}
-                      </span>
-                    </label>
-                    {!instagram.connected && (
-                      <p className="mt-0.5 text-textSub">
-                        {t(
-                          'Conecta Instagram en Integraciones para activar este requisito.',
-                          'Connect Instagram in Integrations to enable this requirement.',
-                        )}
-                      </p>
-                    )}
-                  </div>
-                )}
                 {index === firstFinalTopIndex && autoCloseFields}
               </td>
               <td className="p-2 text-textSub">{summary(rule)}</td>

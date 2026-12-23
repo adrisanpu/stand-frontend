@@ -253,7 +253,7 @@ async function ready() {
   fireEvent.click(screen.getByRole('tab', { name: 'Juego' }))
 }
 
-it.each(['STACK', 'T1MER'])('shows the add-rule guidance beside the event validator for %s', async gameType => {
+it.each(['STACK', 'T1MER'])('shows the event validator above the prize preview for %s', async gameType => {
   snapshot.game.gameType = gameType
   mount()
   fireEvent.click(await screen.findByRole('tab', { name: 'Premios' }))
@@ -271,8 +271,11 @@ it.each(['STACK', 'T1MER'])('shows the add-rule guidance beside the event valida
     expect(save.querySelector('svg')).toBeInTheDocument()
   }
   expect(screen.getByText('Cada condición admite un premio por participante. Solo se muestran las condiciones compatibles con este juego.')).toBeInTheDocument()
-  expect(addRule.closest('.grid')).toContainElement(link)
-  expect(addRule.closest('.grid')).toContainElement(qr)
+  expect(addRule.closest('.grid')).not.toContainElement(link)
+  expect(qr.closest('.configuration-qr')).toContainElement(link)
+  const preview = screen.getByRole('complementary', { name: 'Vista previa en móvil' })
+  expect(preview).toContainElement(qr)
+  expect(qr.compareDocumentPosition(within(preview).getByRole('region', { name: 'Pantalla del móvil' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(api.put).not.toHaveBeenCalled()
 })
 
@@ -371,8 +374,7 @@ it('previews assigned prizes and unsaved delivery channels without awarding or s
   fireEvent.change(selector, { target: { value: 'kivly:club' } })
   expect(within(preview).getByText(/vista previa de premios Kivly no está disponible/)).toBeInTheDocument()
   fireEvent.change(selector, { target: { value: 'stand:cake' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: /pantalla del juego/ }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   expect(within(preview).getByText(/Te enviamos el QR de tu premio por email/)).toBeInTheDocument()
   fireEvent.click(within(preview).getByRole('tab', { name: 'Email' }))
   expect(await within(preview).findByText('Tu premio te espera')).toBeInTheDocument()
@@ -395,7 +397,7 @@ it('saves conditions before channels and reconciles an unconfirmed channel write
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   expect(await screen.findByText(/Las condiciones se guardaron, pero no se pudo confirmar/)).toBeInTheDocument()
   expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
@@ -403,7 +405,7 @@ it('saves conditions before channels and reconciles an unconfirmed channel write
   expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Comprobar canales' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeEnabled())
-  expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
+  expect(screen.getByRole('radio', { name: 'Por email' })).toBeChecked()
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   expect(await screen.findByText('Premios guardados.')).toBeInTheDocument()
   expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
@@ -416,12 +418,12 @@ it('does not send changed channels when conditions cannot be confirmed', async (
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   expect(await screen.findByText(/Los canales no se han enviado/)).toBeInTheDocument()
   expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
   expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
-  expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
+  expect(screen.getByRole('radio', { name: 'Por email' })).toBeChecked()
 })
 
 it('uses the account-selected logo in the email example', async () => {
@@ -433,7 +435,7 @@ it('uses the account-selected logo in the email example', async () => {
   mount()
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   const preview = screen.getByRole('complementary', { name: 'Vista previa en móvil' })
   fireEvent.click(within(preview).getByRole('tab', { name: 'Email' }))
   expect(await within(preview).findByRole('img', { name: 'Logo' })).toHaveAttribute('src', logo.url)
@@ -443,7 +445,7 @@ it('warns before discarding channel changes', async () => {
   const close = mount(true)
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
   expect(screen.getByRole('alertdialog', { name: 'Descartar cambios' })).toBeInTheDocument()
   expect(close).not.toHaveBeenCalled()

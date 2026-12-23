@@ -106,7 +106,8 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
       </div>
       <div className="flex flex-col items-center gap-4">
         {!locked && award.source === 'stand' && award.state === 'available' && (
-          emailOnly && !award.instagramDmState ? <PrizeEmailNotice /> : <AwardQR award={award} />
+          (award.deliveryChannels ? award.deliveryChannels.email && !award.deliveryChannels.play : emailOnly) && !award.instagramDmState
+            ? <PrizeEmailNotice /> : <AwardQR award={award} />
         )}
         {!locked && award.state === 'available' && award.instagramDmState && award.token && (
           <p role="status" className="text-center text-sm text-textSub">
@@ -115,6 +116,16 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
               : (language === 'en' ? 'Follow verified. Show this QR to staff.' : 'Seguimiento verificado. Muestra este QR al personal.')}
           </p>
         )}
+        {award.deliveryChannels?.instagram && !award.token
+          && (award.instagramDmState === 'pending' || award.instagramDmState === 'accepted') && <p role="status" className="text-sm text-textSub">
+          {language === 'en' ? 'Check your prize in the Instagram chat.' : 'Consulta tu premio en el chat de Instagram.'}
+        </p>}
+        {award.instagramDmState === 'expired' && <p role="status" className="text-sm text-amber-300">
+          {language === 'en' ? 'The Instagram messaging window expired. Contact event staff.' : 'La ventana de mensajes de Instagram ha caducado. Consulta al equipo del evento.'}
+        </p>}
+        {award.instagramDmState === 'resolution_failed' && <p role="alert" className="text-sm text-amber-300">
+          {language === 'en' ? 'The prize link could not be prepared. Contact event staff.' : 'No se pudo preparar el enlace del premio. Consulta al equipo del evento.'}
+        </p>}
         {!(award.source === 'stand' && ['available', 'delivered'].includes(award.state))
           && <p role="status" className={`text-sm text-center ${award.state.includes('required') ? 'text-amber-300' : 'text-textSub'}`}>
             {states[award.state]}
@@ -143,7 +154,7 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
       <ParticipantInstagramFollow gameId={gameId} playerToken={playerToken} dm dmStatus={data.instagramStatus}
         username={data.instagramUsername ?? null} state={null} onChange={setInstagram} onRefresh={onRefresh} />
     )}
-    {data.awards.some(award => award.state === 'instagram_required' && (!data.instagramDm || award.source === 'kivly')) && gameId && playerToken && (
+    {data.awards.some(award => award.state === 'instagram_required' && (!data.instagramDm || (award.deliveryChannels && !award.deliveryChannels.instagram))) && gameId && playerToken && (
       <ParticipantInstagramFollow gameId={gameId} playerToken={playerToken}
         username={data.instagramUsername ?? null} state={instagram}
         onChange={next => { setInstagram(next); onRefresh?.() }} />
@@ -155,6 +166,6 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
       </p>}
     {retryError && <p role="alert" className="text-sm text-red-300">{t('No se pudo reintentar el email.')}</p>}
     {data.finalPrizesPending && <p className="text-sm text-textSub">{t('El ranking definitivo y sus premios se decidirán al cerrar el juego.')}</p>}
-    {data.state === 'closed' && <p className="text-sm text-textSub">{t('Juego cerrado. Tus premios siguen disponibles aquí.')}</p>}
+    {data.state === 'closed' && <p className="text-sm text-textSub">{t('Juego cerrado.')}</p>}
   </section>
 }

@@ -107,36 +107,20 @@ describe('Instagram integration frontend', () => {
     await waitFor(() => expect(instagramApi.disconnect).toHaveBeenCalledTimes(1))
   })
 
-  it('toggles requireInstagramFollow in StackRuleEditor when connected and disables it when disconnected', () => {
+  it('does not offer a separate delivery channel for a prize', () => {
     const onChange = vi.fn()
     const catalog = [{ id: 'p1', source: 'stand' as const, name: 'Gorra', stockTotal: 10 }]
     const rules = [{ id: 'r1', condition: 'completed' as const, groups: [{ allocations: [{ prizeId: 'p1', quantity: 1 }] }] }]
 
-    const { rerender } = render(
+    render(
       <StackRuleEditor
         rules={rules}
         catalog={catalog}
         raffles={false}
-        instagram={{ connected: false, username: null }}
         onChange={onChange}
       />,
     )
-    const checkbox = screen.getByLabelText(/Exigir seguir en Instagram/i) as HTMLInputElement
-    expect(checkbox).toBeDisabled()
-
-    rerender(
-      <StackRuleEditor
-        rules={rules}
-        catalog={catalog}
-        raffles={false}
-        instagram={{ connected: true, username: 'mi_marca' }}
-        onChange={onChange}
-      />,
-    )
-    const enabledCheckbox = screen.getByLabelText(/Exigir seguir en Instagram/i) as HTMLInputElement
-    expect(enabledCheckbox).not.toBeDisabled()
-    fireEvent.click(enabledCheckbox)
-    expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ requireInstagramFollow: true })])
+    expect(screen.queryByLabelText(/Entrega de Gorra/i)).not.toBeInTheDocument()
   })
 
   it('keeps the Instagram requirement out of participant prize promotions', () => {

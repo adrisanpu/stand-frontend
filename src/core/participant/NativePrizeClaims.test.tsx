@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { publicApi } from '../../api/publicApi'
 import NativePrizeClaims from './NativePrizeClaims'
@@ -7,6 +7,7 @@ vi.mock('../../api/publicApi', () => ({ publicApi: {
   getPlayer: vi.fn(),
   walletPassUrl: vi.fn((token: string, platform: string) => `/wallet/${platform}?token=${token}`),
   retryRewardEmail: vi.fn(),
+  createInstagramLink: vi.fn(),
 } }))
 vi.mock('../widgets/QRCode', () => ({ default: ({ data }: { data: string }) => <span>{data}</span> }))
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks() })
@@ -20,6 +21,43 @@ it('shows persisted awards immediately without repeating the initial session req
   expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
   expect(screen.queryByText(/Preparando el email/)).not.toBeInTheDocument()
   expect(publicApi.getPlayer).not.toHaveBeenCalled()
+})
+
+it('uses each award channel after the event channel changes', () => {
+  render(<NativePrizeClaims gameId="GAME" playerToken="session" initialEmailOnly initialAwards={[
+    { ...award, deliveryChannels: { play: true, email: false } },
+    { ...award, id: 'two', name: 'Voucher', token: null, deliveryChannels: { play: false, email: true } },
+  ]} />)
+  expect(screen.getByText('claim-token')).toBeInTheDocument()
+  expect(screen.getByText(/Te enviamos el QR de tu premio por email/)).toBeInTheDocument()
+})
+
+it('loads Instagram details immediately for a reserved prize and offers the DM flow', async () => {
+  vi.mocked(publicApi.getPlayer).mockResolvedValue({
+    ok: true, gameId: 'GAME', gameType: 'T1MER', playerToken: 'session', assignment: null, prizes: [],
+    nativePrizes: [{ ...award, state: 'instagram_required', token: null, deliveryChannels: { play: false, email: false, instagram: true } }],
+    instagramDm: true,
+    instagram: { required: true, username: 'brand', status: 'not_linked', isFollowing: false, linked: false,
+      igUsername: null, chatUrl: null, verifiedAt: null, checkedAt: null },
+  })
+  vi.mocked(publicApi.createInstagramLink).mockResolvedValue({
+    required: true, username: 'brand', status: 'not_linked', isFollowing: false, linked: false,
+    igUsername: null, chatUrl: 'https://ig.me/m/brand?ref=123', verifiedAt: null, checkedAt: null,
+  })
+  render(<NativePrizeClaims gameId="GAME" playerToken="session" initialAwards={[
+    { ...award, state: 'instagram_required', token: null, deliveryChannels: { play: false, email: false, instagram: true } },
+  ]} />)
+  expect(await screen.findByText(/Sigue a @brand/)).toBeInTheDocument()
+  await waitFor(() => expect(publicApi.getPlayer).toHaveBeenCalled())
+  expect(screen.queryByText(/Te enviamos el QR de tu premio por email/)).not.toBeInTheDocument()
+})
+
+it('shows a web fallback QR for an Instagram delivery failure', () => {
+  render(<NativePrizeClaims gameId="GAME" playerToken="session" initialAwards={[
+    { ...award, instagramDmState: 'failed', deliveryChannels: { play: false, email: false, instagram: true } },
+  ]} />)
+  expect(screen.getByText('claim-token')).toBeInTheDocument()
+  expect(screen.queryByText(/Te enviamos el QR de tu premio por email/)).not.toBeInTheDocument()
 })
 
 it('updates collection state and removes the consumed QR', async () => {

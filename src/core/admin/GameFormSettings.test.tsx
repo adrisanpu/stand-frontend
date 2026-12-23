@@ -297,8 +297,8 @@ it('saves the optional profile photo setting, disabled by default', async () => 
   expect(snapshot.participantFields).toMatchObject({ profilePhoto: { enabled: true } })
 })
 
-it.each(['registration', 'questionnaire'] as const)('places the %s QR above a contained preview', async section => {
-  render(<GameFormSettings gameId="EVENT" section={section} />)
+it('places the participation QR above the registration preview', async () => {
+  render(<GameFormSettings gameId="EVENT" section="registration" />)
   const preview = await screen.findByRole('region', { name: 'Vista previa' })
   const aside = screen.getByRole('complementary', { name: 'Vista previa del formulario' })
   const grid = aside.parentElement!
@@ -310,6 +310,12 @@ it.each(['registration', 'questionnaire'] as const)('places the %s QR above a co
   expect(preview.compareDocumentPosition(qr) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
   expect(aside).toHaveClass('lg:h-full', 'lg:overflow-hidden')
   expect(preview).toHaveClass('flex-1', 'overflow-y-auto')
+})
+
+it('does not show the participation QR above the questionnaire preview', async () => {
+  render(<GameFormSettings gameId="EVENT" section="questionnaire" />)
+  await screen.findByRole('region', { name: 'Vista previa' })
+  expect(screen.queryByTestId('qr')).not.toBeInTheDocument()
 })
 
 it('keeps unsaved changes on failure and requires explicit reload before retry', async () => {

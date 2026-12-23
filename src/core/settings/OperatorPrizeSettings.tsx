@@ -50,6 +50,7 @@ function draftsFrom(catalog: PrizeCatalog): Record<PrizeSlot, Draft> {
     return [slot, {
       name: prize?.name ?? '', limit: prize?.limit == null ? '' : String(prize.limit),
       topX: String(prize?.topX ?? 3), modelId: prize?.modelId ?? null,
+      deliveryChannel: prize?.deliveryChannel ?? 'web',
       imageKey: prize?.imageKey ?? null,
       imageUrl: prize?.imageUrl ?? null, sharedPrizeId: prize?.sharedPrizeId ?? '',
     }]
@@ -69,6 +70,7 @@ function legacyCatalog(settings: Props['settings'], slots: Record<PrizeSlot, boo
     catalog[slot] = {
       name: typeof name === 'string' ? name : '',
       limit: limits[slot] ?? null,
+      deliveryChannel: 'web',
       ...(slot === 'ranking' ? { topX: typeof settings?.topX === 'number' ? settings.topX : 3 } : {}),
     }
   }
@@ -200,6 +202,7 @@ export function LegacyPrizeSettings({
         const prize: GamePrize = {
           name: draft.name.trim(), limit: draft.limit.trim() === '' ? null : Number(draft.limit),
           sharedPrizeId: draft.sharedPrizeId || undefined, modelId: draft.modelId ?? null,
+          deliveryChannel: draft.deliveryChannel,
           imageKey: draft.imageKey,
           imageUrl: draft.imageUrl,
           ...(slot === 'ranking' ? { topX: Number(draft.topX) } : {}),
@@ -302,7 +305,7 @@ export function LegacyPrizeSettings({
           onRulesChange={setActiveRules}
           onMove={(from, to) => {
             setDrafts(current => ({ ...current, [to]: { ...current[from] },
-              [from]: { name: '', limit: '', topX: '3', modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '' } }))
+              [from]: { name: '', limit: '', topX: '3', deliveryChannel: 'web', modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '' } }))
             setSaved(false)
             onDirtyChange?.(true)
           }} /> : slotNames.filter(slot => slots[slot]).map(slot => {

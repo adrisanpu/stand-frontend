@@ -70,6 +70,16 @@ it('does not request Instagram without a prize waiting to be claimed', () => {
   render(<StackAwardList gameId="GAME" playerToken="token" data={{ ...data, awards: [] }} />)
   expect(screen.queryByLabelText('Verificación de Instagram')).not.toBeInTheDocument()
 })
+
+it('directs Instagram recipients to the chat without showing an email notice or web QR', () => {
+  render(<StackAwardList data={{ ...data, awards: [{
+    ...data.awards[0], token: null, deliveryChannels: { play: false, email: false, instagram: true },
+    instagramDmState: 'accepted',
+  }] }} />)
+  expect(screen.getByText('Consulta tu premio en el chat de Instagram.')).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: 'QR Pizza' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/Te enviamos el QR de tu premio por email/)).not.toBeInTheDocument()
+})
 it('explains omitted prizes compactly using backend inventory reasons in both languages', () => {
   render(<ParticipantLanguageProvider><ParticipantLanguageSelector /><StackAwardList data={{
     walletUrl: null, state: 'closed', finalPrizesPending: false, awards: [],
@@ -109,6 +119,15 @@ it('shows an email notice instead of the QR when prizes are delivered by email o
   render(<StackAwardList emailOnly data={{ ...data, awards: data.awards.map(award => ({ ...award, token: null })) }} />)
   expect(screen.queryByRole('img', { name: /^QR / })).not.toBeInTheDocument()
   expect(screen.getAllByText(/Te enviamos el QR de tu premio por email/).length).toBeGreaterThan(0)
+})
+
+it('uses the channel saved on each award instead of the current event channel', () => {
+  render(<StackAwardList emailOnly data={{ ...data, awards: [
+    { ...data.awards[0], deliveryChannels: { play: true, email: false } },
+    { ...data.awards[1], token: null, deliveryChannels: { play: false, email: true } },
+  ] }} />)
+  expect(screen.getAllByRole('img', { name: 'QR Pizza' })).toHaveLength(1)
+  expect(screen.getByText(/Te enviamos el QR de tu premio por email/)).toBeInTheDocument()
 })
 
 it('shows separate locally generated QR codes for two units of the same STAND prize', () => {

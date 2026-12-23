@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../../api/api'
+import { instagramApi } from '../../api/instagramApi'
 import { useEventConfiguration } from '../../api/eventConfiguration'
 import { getOperatorGameConfiguration, type OperatorGameConfiguration } from '../../api/operatorGames'
 import type { ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
@@ -15,12 +16,16 @@ import type { ConfigurationPhoneTargets } from './ConfigurationPhonePreview'
 function readChannels(response: { ok?: boolean; game?: { prizeNotification?: PrizeNotification } }): PrizeNotification {
   if (response?.ok !== true || !response.game) throw new Error('Invalid game response')
   const value = response.game.prizeNotification ?? DEFAULT_PRIZE_NOTIFICATION
-  if (typeof value.play !== 'boolean' || typeof value.email !== 'boolean' || (!value.play && !value.email))
+  if (typeof value.play !== 'boolean' || typeof value.email !== 'boolean'
+    || (value.instagram !== undefined && typeof value.instagram !== 'boolean')
+    || (!value.play && !value.email && !value.instagram)
+    || (value.instagram && (value.play || value.email)))
     throw new Error('Invalid notification channels')
-  return { play: value.play, email: value.email }
+  return { play: value.play, email: value.email && !value.play, ...(value.instagram ? { instagram: true } : {}) }
 }
 
-const sameChannels = (a: PrizeNotification, b: PrizeNotification) => a.play === b.play && a.email === b.email
+const sameChannels = (a: PrizeNotification, b: PrizeNotification) =>
+  a.play === b.play && a.email === b.email && (a.instagram === true) === (b.instagram === true)
 
 export default function PrizeConditionsPanel({ data, readOnly, headerAside, frame, frameStatus, language, onBusyChange, onDirtyChange, onReadyChange, onSaved, phonePreview }: {
   data: OperatorGameConfiguration
@@ -41,6 +46,8 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
   const [channelError, setChannelError] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [instagramCapability, setInstagramCapability] = useState(false)
+  const [instagramConnection, setInstagramConnection] = useState<'loading' | 'ready' | 'disconnected' | 'error'>('loading')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const [preview, setPreview] = useState<PrizePreviewState>({ status: 'loading', prizes: [] })
@@ -67,12 +74,13 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
     setLoading(true)
     setChannelError(false)
     try {
-      const response = await api.get<{ ok?: boolean; configRevision: number; game?: { prizeNotification?: PrizeNotification } }>(
+      const response = await api.get<{ ok?: boolean; configRevision: number; game?: { prizeNotification?: PrizeNotification; instagramDmAvailable?: boolean } }>(
         `/v2/events/${encodeURIComponent(gameId)}/configuration`)
       const value = readChannels(response)
       if (!alive.current || request !== requestId.current) return
       loadRevision(response)
       setConfirmed(value)
+      setInstagramCapability(response.game?.instagramDmAvailable === true)
       if (!preserveDraft) setDraft(value)
       setUncertain(false)
       if (preserveDraft && draftRef.current) setMessage({
@@ -96,6 +104,15 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
     void loadChannels(false)
     return () => { alive.current = false; requestId.current += 1 }
   }, [loadChannels])
+  useEffect(() => {
+    if (!instagramCapability) return
+    let active = true
+    setInstagramConnection('loading')
+    instagramApi.getConnection().then(connection => {
+      if (active) setInstagramConnection(connection.connected && connection.webhookSubscribed ? 'ready' : 'disconnected')
+    }).catch(() => { if (active) setInstagramConnection('error') })
+    return () => { active = false }
+  }, [gameId, instagramCapability])
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
   useEffect(() => {
     onReadyChange(conditionReady && !dirty && !!confirmed && !loading && !channelError && !saving)
@@ -168,13 +185,22 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
       {(channelError || uncertain) && <button type="button" className="underline" disabled={saving}
         onClick={() => void loadChannels(!!draft)}>{t('Comprobar canales', 'Check channels')}</button>}
       {draft && <PrizeNotificationSettings value={draft} readOnly={readOnly || loading || saving || uncertain || channelError}
+        instagramAvailable={instagramCapability && instagramConnection === 'ready'}
         onChange={value => { setDraft(value); setMessage(null) }} />}
+      {!loading && draft && !instagramCapability && <p className="text-xs text-textSub">
+        {t('La entrega por Instagram no está habilitada en este entorno.', 'Instagram delivery is not enabled in this environment.')}
+      </p>}
+      {instagramCapability && instagramConnection !== 'ready' && <p role={instagramConnection === 'error' ? 'alert' : 'status'} className="text-xs text-textSub">
+        {instagramConnection === 'loading' ? t('Comprobando conexión de Instagram…', 'Checking Instagram connection…')
+          : instagramConnection === 'error' ? t('No se pudo comprobar la conexión de Instagram.', 'Could not check the Instagram connection.')
+          : t('Conecta Instagram y activa el webhook para usar esta vía.', 'Connect Instagram and activate the webhook to use this channel.')}
+      </p>}
       {conditionUncertain && <button type="button" className="underline" disabled={saving || reloadingConditions} onClick={() => {
         if (!window.confirm(t('Se descartarán los cambios de condiciones sin guardar.', 'Unsaved condition changes will be discarded.'))) return
         setReloadingConditions(true)
         setConditionReload(value => value + 1)
       }}>{t('Recargar condiciones', 'Reload conditions')}</button>}
-      <RewardConditions data={data} readOnly={readOnly || conditionUncertain} headerAside={headerAside}
+      <RewardConditions data={data} readOnly={readOnly || conditionUncertain}
         onBusyChange={conditionsBusy} onDirtyChange={setConditionDirty} onReadyChange={setConditionReady}
         onPreviewChange={setPreview} onSaveControllerChange={setController} reloadToken={conditionReload}
         onReloadComplete={success => {
@@ -193,7 +219,7 @@ export default function PrizeConditionsPanel({ data, readOnly, headerAside, fram
           || (!conditionDirty && !channelDirty) || (conditionDirty ? !controller.canSave : !conditionReady)}
         onClick={() => void save()}>{t('Guardar premios', 'Save prizes')}</SaveButton></ConfigurationActions>}
     </div>
-    <PrizeDeliveryPreview state={preview} channels={draft} gameType={data.game.gameType}
+    <PrizeDeliveryPreview state={preview} channels={draft} gameType={data.game.gameType} headerAside={headerAside}
       frame={frame} frameStatus={frameStatus} language={language} phonePreview={phonePreview} />
   </div>
 }

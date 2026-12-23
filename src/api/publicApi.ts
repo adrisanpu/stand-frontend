@@ -515,7 +515,7 @@ export type PlayerPrize = {
   delivered: boolean
 }
 
-export type PrizeNotification = { play: boolean; email: boolean }
+export type PrizeNotification = { play: boolean; email: boolean; instagram?: boolean }
 
 export type PrizeOutcome = 'pending' | 'won' | 'lost' | 'not_applicable'
 
@@ -524,8 +524,10 @@ export type NativePrizeAward = {
   name: string
   modelId?: import('../core/prizeModels').PrizeModelId | null
   imageUrl?: string | null
-  state: 'available' | 'delivered'
+  state: 'available' | 'delivered' | 'instagram_required'
   token?: string | null
+  deliveryChannels?: PrizeNotification
+  instagramDmState?: 'pending' | 'accepted' | 'expired' | 'resolution_failed' | 'failed' | 'uncertain'
   emailState?: 'pending' | 'sending' | 'accepted' | 'failed' | 'reconciliation_required' | null
   emailError?: string | null
 }
@@ -566,6 +568,7 @@ export type PlayerResponse = {
   prizeUnavailable?: { condition: string; reason: string }[]
   quiz?: ParticipantQuizState
   instagram?: ParticipantInstagramState
+  instagramDm?: boolean
 }
 
 export type RedeemResponse = {
