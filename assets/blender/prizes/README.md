@@ -2,11 +2,11 @@
 
 Los premios de STAND utilizan un catálogo cerrado de cinco modelos 3D reutilizables con identificadores estables:
 
-- `chupito` — Chupito
-- `cubata` — Cubata
-- `camiseta` — Camiseta
-- `vale_descuento` — Vale descuento
-- `entrada` — Entrada
+- `chupito` — Vaso corto con borde de sal y rodaja de lima.
+- `cubata` — Vaso alto con hielo, burbujas, pajita a rayas y lima.
+- `camiseta` — Camiseta deportiva con cuello de polo, botones y estampado.
+- `vale_descuento` — Vale troquelado con sello de porcentaje y texto en relieve.
+- `entrada` — Entrada perforada con estrella dorada, banda metalizada y código de barras decorativo.
 
 ## Salidas generadas
 
@@ -16,6 +16,8 @@ Los premios de STAND utilizan un catálogo cerrado de cinco modelos 3D reutiliza
 - Imágenes estáticas empaquetadas en backend para correos (adjunto inline `cid:prize-photo` sin URL temporales): `stand-backend/layers/stand_common/python/stand_common/prize_models/<id>.png`
 
 ## Regeneración
+
+`camiseta.png` en esta carpeta es la textura de la camiseta, no la miniatura generada. Blender la incrusta en el `.blend` y el `.glb`.
 
 Con Blender 4.2 LTS instalado (o portable sin permisos de administrador):
 
