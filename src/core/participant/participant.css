@@ -180,3 +180,7 @@ html.light-mode .play-shell:not(.participant-preview *) .participant-form :is(in
   background: #fff;
   color: #000;
 }
+
+[data-mobile-snapshot] [data-simulation-controls] {
+  display: none !important;
+}

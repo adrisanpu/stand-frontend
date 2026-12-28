@@ -72,8 +72,9 @@ it('does not load cards under reduced motion and keeps artwork for other collect
 })
 
 const page = {
-  ok: true, demo: 'home' as const, total: 2, offset: 0, limit: 6, hasMore: false, expiresIn: 60,
-  pairs: [['A', 'B'], ['C', 'D']].map(names => ({ characters: names.map(name => ({ name, imageUrl: `${name}.png` })) })),
+  ok: true, demo: 'home' as const, total: 5, offset: 0, limit: 6, hasMore: false, expiresIn: 60,
+  pairs: [['A', 'B'], ['C', 'D'], ['E', 'F'], ['G', 'H'], ['I', 'J']]
+    .map(names => ({ characters: names.map(name => ({ name, imageUrl: `${name}.png` })) })),
 }
 
 it('cycles for three seconds, assigns, zooms both cards and loops without a prize', async () => {
@@ -84,10 +85,13 @@ it('cycles for three seconds, assigns, zooms both cards and loops without a priz
   expect(publicApi.getEmpareja2Catalog).toHaveBeenCalledWith('ABC123', { demo: 'home' })
   const current = () => cards.updateState.mock.lastCall![0]
   await act(async () => { await vi.advanceTimersByTimeAsync(2999) })
-  expect(cards.updateState.mock.calls.map(([s]) => s.catalogPairs[0].characters[0].name)).toEqual(['C', 'A', 'C', 'A'])
+  expect(cards.updateState.mock.calls.map(([s]) => s.catalogPairs[0].characters[0].name)).toEqual(['C', 'E', 'G', 'I'])
+  const initialPair = vi.mocked(createEmpareja2Scene).mock.calls[0][0].initialState.catalogPairs[0]
+  expect([initialPair.characters[0].name, ...cards.updateState.mock.calls.map(([s]) => s.catalogPairs[0].characters[0].name)])
+    .toEqual(['A', 'C', 'E', 'G', 'I'])
   expect(current().assignment).toBeNull()
   await act(async () => { await vi.advanceTimersByTimeAsync(1) })
-  expect(current().assignment).toMatchObject({ yourCharacter: { name: 'C' }, partnerCharacter: { name: 'D' } })
+  expect(current().assignment).toMatchObject({ yourCharacter: { name: 'A' }, partnerCharacter: { name: 'B' } })
   view.rerender(<HomeDemo gameType="EMPAREJA2" gameId="ABC123" active data={{}} />)
   await act(async () => { await vi.advanceTimersByTimeAsync(6250) })
   expect(cards.updateState.mock.calls.slice(5).map(([s]) => s.focusedCard)).toEqual(['self', null, 'partner', null, null])
@@ -101,8 +105,37 @@ it('cycles for three seconds, assigns, zooms both cards and loops without a priz
   expect(vi.getTimerCount()).toBe(0)
 })
 
+it('keeps animating when a demo thumbnail cannot be decoded', async () => {
+  vi.mocked(publicApi.getEmpareja2Catalog).mockResolvedValue(page)
+  vi.stubGlobal('Image', class {
+    src = ''
+    decode = async () => {
+      if (this.src === 'A.png') throw new Error('Image decode failed')
+    }
+  })
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const view = render(<HomeDemo gameType="EMPAREJA2" gameId="ABC123" active />)
+  await act(async () => { await vi.dynamicImportSettled() })
+  expect(warning).toHaveBeenCalledWith('EMPAREJA2 home demo thumbnail unavailable for A')
+  expect(createEmpareja2Scene).toHaveBeenCalledOnce()
+  expect(vi.mocked(createEmpareja2Scene).mock.calls[0][0].demoImages?.size).toBe(9)
+  await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+  expect(cards.updateState).toHaveBeenCalledOnce()
+  view.unmount()
+})
+
 it('keeps artwork if the server returns a regular event catalog instead of demo pairs', async () => {
   vi.mocked(publicApi.getEmpareja2Catalog).mockResolvedValue({ ...page, demo: undefined })
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const view = render(<HomeDemo gameType="EMPAREJA2" gameId="ABC123" active />)
+  await act(async () => { await vi.dynamicImportSettled() })
+  expect(error).toHaveBeenCalled()
+  expect(createEmpareja2Scene).not.toHaveBeenCalled()
+  expect(view.container.querySelector('.home-demo-art')).not.toBeNull()
+})
+
+it('keeps artwork when the home demo catalog has fewer than five pairs', async () => {
+  vi.mocked(publicApi.getEmpareja2Catalog).mockResolvedValue({ ...page, pairs: page.pairs.slice(0, 4) })
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   const view = render(<HomeDemo gameType="EMPAREJA2" gameId="ABC123" active />)
   await act(async () => { await vi.dynamicImportSettled() })

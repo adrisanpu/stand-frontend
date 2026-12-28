@@ -23,6 +23,7 @@ export interface BackendUser {
 
 export interface User {
   id: string
+  empareja2StylesEnabled?: boolean
   email?: string
   name?: string
   profilePhotoKey?: string | null
@@ -97,6 +98,7 @@ export function useCurrentUser(): UseCurrentUserReturn {
         // Convert backend user format to frontend format
         const frontendUser: User = {
           id: backendUser.userId,
+          empareja2StylesEnabled: backendUser.empareja2StylesEnabled === true,
           email: backendUser.email,
           name: backendUser.name,
           profilePhotoKey: backendUser.profilePhotoKey,

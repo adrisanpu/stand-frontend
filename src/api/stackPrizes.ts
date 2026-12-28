@@ -20,7 +20,7 @@ export type StackPrizeItem = PrizeVisual & {
 export type StackPrizeRule = {
   id: string
   condition: StackPrizeCondition
-  groups: { allocations: { prizeId: string; quantity: number }[] }[]
+  groups: { allocations: { prizeId: string; quantity: number; deliveryChannel?: 'web' | 'instagram' }[] }[]
   topX?: number
   scoreOperator?: StackPrizeScoreOperator
   scoreValue?: number
@@ -51,8 +51,9 @@ export type StackAward = PrizeVisual & {
   imageUrl?: string | null
   condition: StackPrizeCondition
   state: 'available' | 'delivered' | 'queued' | 'sending' | 'confirmed' | 'reconciliation_required' | 'connection_required' | 'instagram_required'
-  instagramDmState?: 'pending' | 'accepted' | 'failed' | 'uncertain'
+  instagramDmState?: 'pending' | 'accepted' | 'expired' | 'resolution_failed' | 'failed' | 'uncertain'
   token?: string | null
+  deliveryChannels?: import('./publicApi').PrizeNotification
   lastError?: string | null
   lastErrorStage?: string | null
   lastErrorHttpStatus?: number | null

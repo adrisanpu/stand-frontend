@@ -124,8 +124,8 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
               `If you don’t follow ${handle} yet, tap the chat name, follow the account and return to tap “Ya sigo”.`,
             )}</p>
             <p className="text-xs text-textSub">{tr(
-              'Verificaremos el seguimiento automáticamente. Recibirás el QR en el chat y también podrás verlo aquí.',
-              'We’ll verify your follow automatically. Your QR will be available in the chat and here.',
+              'Verificaremos el seguimiento automáticamente y enviaremos tu premio por el chat.',
+              'We’ll verify your follow automatically and send your prize in the chat.',
             )}</p>
           </div> : <p className="text-xs text-textSub">
             {tr(

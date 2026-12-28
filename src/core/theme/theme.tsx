@@ -92,10 +92,12 @@ export function resolveParticipantPalette(
 export function ThemeProvider({
   game,
   appearance,
+  themeMode,
   children
 }: {
   game: GameDefinition | null
   appearance?: ParticipantAppearance
+  themeMode?: 'light' | 'dark'
   children: ReactNode
 }) {
   const [themeRevision, setThemeRevision] = useState(0)
@@ -115,12 +117,12 @@ export function ThemeProvider({
       // Invalid saved data, ignore
     }
     const palette = resolveParticipantPalette(game, appearance,
-      { colors: customColors, themeMode: localStorage.getItem(STORAGE_KEY_THEME_MODE) })
+      { colors: customColors, themeMode: themeMode ?? localStorage.getItem(STORAGE_KEY_THEME_MODE) })
     const root = document.documentElement
     for (const [name, value] of Object.entries(palette.variables)) root.style.setProperty(name, value)
     root.classList.toggle('light-mode', !palette.dark)
     root.classList.toggle('dark-mode', palette.dark)
-  }, [game, appearance, themeRevision])
+  }, [game, appearance, themeMode, themeRevision])
 
   return (
     <ThemeContext.Provider value={{ game }}>

@@ -6,7 +6,7 @@ import { useParticipantLanguage } from '../../core/participant/participantLangua
 import StackAwardList, { StackWallet } from '../stack/StackAwardList'
 import Gachapon from './Gachapon'
 
-type PrizeData = Pick<PlayerResponse, 'rewardSummary' | 'nativePrizes' | 'prizeUnavailable' | 'prizeNotification' | 'prizeOutcome'>
+type PrizeData = Pick<PlayerResponse, 'rewardSummary' | 'nativePrizes' | 'prizeUnavailable' | 'prizeNotification' | 'prizeOutcome' | 'instagram' | 'instagramDm'>
 
 export function confirmedAwardIds(data: PrizeData) {
   const shared = data.rewardSummary?.awards ?? []
@@ -61,8 +61,8 @@ export default function CrossPrizePanel({ gameId, playerId, playerToken, onOutco
         || player.assignment.gameType !== 'CROSS' || player.assignment.playerId !== playerId) {
         throw new Error('Invalid CROSS player response')
       }
-      const { rewardSummary, nativePrizes, prizeNotification, prizeUnavailable, prizeOutcome } = player
-      setData({ rewardSummary, nativePrizes, prizeNotification, prizeUnavailable, prizeOutcome })
+      const { rewardSummary, nativePrizes, prizeNotification, prizeUnavailable, prizeOutcome, instagram, instagramDm } = player
+      setData({ rewardSummary, nativePrizes, prizeNotification, prizeUnavailable, prizeOutcome, instagram, instagramDm })
       if (prizeOutcome) onOutcomeChange(prizeOutcome)
       setFailed(false)
     } catch {
@@ -97,6 +97,8 @@ export default function CrossPrizePanel({ gameId, playerId, playerToken, onOutco
       <StackAwardList data={shared} gameId={gameId} playerToken={playerToken} emailOnly={emailOnly} onRefresh={refresh} />
     </>}
     <NativeAwardList awards={data.nativePrizes?.filter(award => !sharedIds.has(award.id)) ?? []}
-      unavailable={data.prizeUnavailable} emailOnly={emailOnly} />
+      unavailable={data.prizeUnavailable} emailOnly={emailOnly} gameId={gameId} playerToken={playerToken}
+      instagram={data.instagram} instagramDm={data.instagramDm} onRefresh={refresh}
+      onInstagramChange={instagram => setData(previous => previous ? { ...previous, instagram } : previous)} />
   </CapsuleReveal>
 }

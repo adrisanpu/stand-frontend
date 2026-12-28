@@ -38,7 +38,7 @@ async function capturePhone(root: HTMLElement, data: OperatorGameConfiguration, 
     if (root.querySelector('[role="alert"]')) throw new Error('Game scene unavailable')
     const scene = root.querySelector<HTMLCanvasElement>('canvas:not(.cross-stage__background)')
     if (scene?.dataset.logoStatus === 'error') throw new Error('Logo unavailable')
-    if (!scene || loadingSceneAssets(data.visualAssets) || scene.dataset.logoStatus === 'loading'
+    if (!scene || loadingSceneAssets(data.visualAssets, data.visualScenario) || scene.dataset.logoStatus === 'loading'
       || (type === 'T1MER' && !scene.dataset.modelLoaded) || !hasFrame(scene)) continue
     await Promise.all(Array.from(root.querySelectorAll('img'), img => img.decode()))
     signal.throwIfAborted()

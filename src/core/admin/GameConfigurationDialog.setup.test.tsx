@@ -118,6 +118,7 @@ it('unlocks valid panels in order without changing tabs and only then allows pla
     'event-tab-questionnaire', 'event-tab-conditions', 'event-tab-prizes',
   ])
   expect(screen.getByRole('button', { name: 'Jugar' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Accesos y códigos QR' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Cerrar configuración' }).closest('header')).toContainElement(screen.getByRole('button', { name: 'Jugar' }))
   expect(screen.getByRole('button', { name: 'Jugar' }).querySelector('path')).toHaveAttribute('d', adminIconPaths.open)
   expect(screen.queryByText('Revisión inicial')).not.toBeInTheDocument()

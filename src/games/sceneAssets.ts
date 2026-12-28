@@ -1,17 +1,22 @@
 import { Box3, Color, Group, Material, Matrix4, Mesh, Object3D, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import type { VisualAsset, VisualAssets } from './visualScenario'
+import type { VisualAsset, VisualAssets, VisualScenario } from './visualScenario'
 import type { DefaultAssetSource } from './defaultAssetSource'
 
-const loading = new WeakMap<VisualAsset, number>()
+const loading = new Map<string, number>()
 
 function track<T>(asset: VisualAsset, request: Promise<T>) {
-  loading.set(asset, (loading.get(asset) ?? 0) + 1)
-  return request.finally(() => loading.set(asset, (loading.get(asset) ?? 1) - 1))
+  loading.set(asset.id, (loading.get(asset.id) ?? 0) + 1)
+  return request.finally(() => {
+    const remaining = (loading.get(asset.id) ?? 1) - 1
+    if (remaining > 0) loading.set(asset.id, remaining)
+    else loading.delete(asset.id)
+  })
 }
 
-export function loadingSceneAssets(assets?: VisualAssets) {
-  return Object.values(assets ?? {}).some(asset => asset && loading.get(asset))
+export function loadingSceneAssets(assets?: VisualAssets, scenario?: VisualScenario) {
+  return Object.values(assets ?? {}).some(asset => asset && loading.has(asset.id))
+    || (!!scenario && loading.has(scenario.id))
 }
 
 export function releaseModel(root: Object3D) {

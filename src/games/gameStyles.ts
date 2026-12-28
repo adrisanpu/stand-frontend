@@ -56,14 +56,15 @@ export function gameVisuals(gameType: string, style?: GameStyle) {
   return { scenario, assets, backgroundImage, backdrop, thumbnail: assets.image ?? `/games/${folder}/elements.webp` }
 }
 
-export function stageStyleProps(type: string, style?: GameStyle, _custom?: VisualScenario) {
+export function stageStyleProps(type: string, style?: GameStyle, custom?: VisualScenario) {
   const visuals = gameVisuals(type, style)
   if (!visuals) return {}
   return {
     'data-scenario': visuals?.scenario.id,
     'data-assets': visuals?.assets.id,
     style: {
-      '--game-backdrop': visuals.backdrop,
+      '--game-backdrop': normalizeGameType(type) === 'EMPAREJA2' && custom
+        ? `url(${JSON.stringify(custom.url)}) center / cover no-repeat` : visuals.backdrop,
     } as CSSProperties,
   }
 }

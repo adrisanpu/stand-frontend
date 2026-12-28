@@ -69,21 +69,32 @@ export default function Empareja2Demo({ gameId, assets }: { gameId: string; asse
         import('../../games/empareja2/empareja2Scene'),
       ])
       if (stopped) return
-      if (!page.ok || page.demo !== 'home' || page.pairs.length < 2 || !(page.expiresIn > 0)) {
+      if (!page.ok || page.demo !== 'home' || page.pairs.length < 5 || !(page.expiresIn > 0)) {
         throw new Error('Invalid EMPAREJA2 demo catalog')
       }
       const nextImages = new Map<string, HTMLImageElement>()
       const nextPairs = await Promise.all(page.pairs.map(async ({ characters }): Promise<Empareja2CatalogPair> => {
         if (characters.length !== 2) throw new Error('Incomplete demo pair')
-        await Promise.all(characters.map(async ({ imageUrl }) => {
-          if (!imageUrl) throw new Error('Missing demo image')
+        const pairCharacters = characters.map(character => ({
+          ...character,
+          imageUrl: character.imageUrl?.trim() || null,
+        }))
+        await Promise.all(pairCharacters.map(async ({ name, imageUrl }) => {
+          if (!imageUrl) {
+            console.warn(`EMPAREJA2 home demo thumbnail missing for ${name}`)
+            return
+          }
           const image = new Image()
           image.crossOrigin = 'anonymous'
           image.src = imageUrl
-          await image.decode()
-          nextImages.set(imageUrl, image)
+          try {
+            await image.decode()
+            nextImages.set(imageUrl, image)
+          } catch {
+            console.warn(`EMPAREJA2 home demo thumbnail unavailable for ${name}`)
+          }
         }))
-        return { characters: [characters[0], characters[1]] }
+        return { characters: [pairCharacters[0], pairCharacters[1]] }
       }))
       if (stopped) return
       pairs = nextPairs

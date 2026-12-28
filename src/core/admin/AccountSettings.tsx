@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { BackendUser, User } from '../../auth/useCurrentUser'
 import { MAX_PROFILE_PHOTO_SIZE, PROFILE_PHOTO_TYPES, saveAccountProfile, uploadProfilePhoto } from '../../api/accountProfile'
-import { useOperatorLanguage } from '../shell/operatorLanguage'
+import { OperatorLanguageSelector, useOperatorLanguage } from '../shell/operatorLanguage'
 import ProfileAvatar from '../widgets/ProfileAvatar'
 import AccountInformation from '../settings/AccountInformation'
+import Empareja2Styles from '../../games/empareja2/Empareja2Styles'
 import SaveButton from '../ui/SaveButton'
 
 type Props = {
@@ -62,11 +63,10 @@ export default function AccountSettings({ user, onSaved }: Props) {
       <fieldset disabled={saving} className="min-w-0 space-y-5">
         <legend className="sr-only">{t('Perfil de cuenta', 'Account profile')}</legend>
         <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#faf8f4] p-4">
-          <ProfileAvatar size="lg" username={name || user.email} profilePicUrl={preview ?? (removePhoto ? null : user.profilePicUrl)} />
+          <ProfileAvatar size="lg" className="!h-24 !w-24 !text-3xl" username={name || user.email} profilePicUrl={preview ?? (removePhoto ? null : user.profilePicUrl)} />
           <div className="min-w-0 flex-[1_1_11rem] space-y-2">
-            <label htmlFor="account-photo" className="block text-sm font-medium">{t('Foto de perfil', 'Profile photo')}</label>
             <input ref={fileInput} id="account-photo" type="file" accept={PROFILE_PHOTO_TYPES.join(',')}
-              aria-describedby="account-photo-help" className="block w-full text-sm file:mr-2 file:cursor-pointer file:rounded-xl file:border-0 file:bg-white file:px-3 file:py-2 file:font-medium hover:file:bg-[#ffe4c4]"
+              aria-label={t('Foto de perfil', 'Profile photo')} aria-describedby="account-photo-help" className="peer sr-only"
               onChange={event => {
                 const next = event.target.files?.[0]
                 if (!next) return
@@ -80,6 +80,9 @@ export default function AccountSettings({ user, onSaved }: Props) {
                 setFile(next)
                 setRemovePhoto(false)
               }} />
+            <label htmlFor="account-photo" className="inline-block cursor-pointer rounded-xl bg-white px-3 py-2 text-sm font-medium hover:bg-[#ffe4c4] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-primary">
+              {t('Cambiar foto', 'Change photo')}
+            </label>
             <p id="account-photo-help" className="text-xs text-textSub">{t('JPG, PNG o WebP. Máximo 5 MB.', 'JPG, PNG or WebP. Maximum 5 MB.')}</p>
             {(file || (user.profilePhotoKey && !removePhoto)) && (
               <button type="button" className="text-sm underline" onClick={() => {
@@ -102,6 +105,7 @@ export default function AccountSettings({ user, onSaved }: Props) {
           <input readOnly value={user.email ?? ''} autoComplete="email"
             aria-label="Email" className="w-full !bg-[#faf8f4]" />
         </label>
+        <OperatorLanguageSelector />
       </fieldset>
       {error && <p role="alert" className="text-red-400">{error === 'photo'
         ? t('Elige una imagen JPG, PNG o WebP de hasta 5 MB.', 'Choose a JPG, PNG or WebP image up to 5 MB.')
@@ -117,6 +121,7 @@ export default function AccountSettings({ user, onSaved }: Props) {
       <h2>{t('Cuenta y plan', 'Account and plan')}</h2>
       <AccountInformation user={user} showEmail={false} />
     </div>
+    {user.empareja2StylesEnabled && <Empareja2Styles key={user.id} />}
     </div>
   )
 }

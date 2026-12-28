@@ -24,6 +24,7 @@ export function missingPrizePreview(prize: PrizeVisual) {
 export type GamePrize = PrizeVisual & {
   name: string
   limit: number | null
+  deliveryChannel?: 'web' | 'instagram'
   sharedPrizeId?: string
   topX?: number
   imageKey?: string | null

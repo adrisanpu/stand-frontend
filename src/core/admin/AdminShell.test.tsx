@@ -67,8 +67,7 @@ it('opens account settings from the sidebar identity block', async () => {
   expect(within(gameToolbar).getByRole('button', { name: 'Crear partida' })).toBeInTheDocument()
   expect(screen.queryByRole('group', { name: 'Acciones de NEW_EVENT' })).not.toBeInTheDocument()
   expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
-  const pageTitle = screen.getByRole('heading', { level: 1, name: '¿A qué jugamos hoy?' })
-  expect(pageTitle.closest('header')).toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
+  expect(screen.queryByRole('combobox', { name: 'Idioma' })).not.toBeInTheDocument()
   expect(screen.getByText('Ana')).toBeInTheDocument()
   expect(screen.getByText('ana@example.com')).toBeInTheDocument()
   for (const name of ['Configurar cuenta', 'Cerrar sesión']) {
@@ -82,6 +81,7 @@ it('opens account settings from the sidebar identity block', async () => {
   await waitFor(() => expect(screen.getByRole('link', { name: 'Configurar cuenta' })).toHaveAttribute('aria-current', 'page'))
   expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Ana')
   expect(screen.getByRole('textbox', { name: 'Email' })).toHaveAttribute('readonly')
+  expect(screen.getByRole('form', { name: 'Perfil' })).toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
 })
 
 it('signs out from the avatar actions', async () => {
@@ -95,8 +95,8 @@ it('opens the selected event independently of a stale browser selection', async 
   localStorage.setItem('gameId', 'OLD')
   mount()
   await openEvent()
-  fireEvent.click(await screen.findByRole('link', { name: 'Entrar en la partida NEW_EVENT' }))
-  expect(screen.getByText('/home?gameId=NEW')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'Accesos y códigos QR' }))
+  expect(screen.getByRole('link', { name: /\/home\?gameId=NEW/ })).toHaveAttribute('href', `${window.location.origin}/home?gameId=NEW`)
   expect(localStorage.getItem('gameId')).toBe('OLD')
 })
 
@@ -194,17 +194,19 @@ it('refreshes the event list when finishing setup after creation', async () => {
   expect(api.delete).not.toHaveBeenCalled()
 })
 
-it('retains the list while changing language and exposes only functional sections', async () => {
+it('applies the account language to other admin pages without displaying the selector', async () => {
   mount()
   await screen.findByText('NEW_EVENT')
+  fireEvent.click(screen.getByRole('link', { name: 'Configurar cuenta' }))
   fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
+  fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+  expect(await screen.findByRole('button', { name: 'Configure event NEW_EVENT' })).toBeInTheDocument()
   expect(screen.getByRole('combobox', { name: 'Game' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Configure event NEW_EVENT' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Prizes' })).toBeInTheDocument()
-  expect(api.get).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument()
 })
 
-it('keeps the library and account light and restores the saved theme in the event editor', async () => {
+it('keeps admin and the event editor light without changing the saved theme', async () => {
   localStorage.setItem(STORAGE_KEY_THEME_MODE, 'dark')
   mount()
   await screen.findByText('NEW_EVENT')
@@ -217,27 +219,17 @@ it('keeps the library and account light and restores the saved theme in the even
   expect(screen.getByRole('link', { name: 'Juegos' }).querySelector('svg')).toBeInTheDocument()
   expect(document.querySelector('.admin-sidebar img')).toHaveAttribute('src', '/images/stand-logo-dark.png')
   expect(screen.queryByRole('switch', { name: 'Modo oscuro' })).not.toBeInTheDocument()
-  expect(screen.getByRole('heading', { level: 1, name: 'Configurar cuenta' }).closest('header'))
-    .toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
+  expect(screen.getByRole('form', { name: 'Perfil' })).toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
   expect(localStorage.getItem(STORAGE_KEY_THEME_MODE)).toBe('dark')
   fireEvent.click(screen.getByRole('link', { name: 'Juegos' }))
   await openEvent()
   expect(document.querySelector('.admin-workspace')).not.toBeInTheDocument()
-  const themeToggle = screen.getByRole('switch', { name: 'Modo oscuro' })
-  expect(screen.getAllByRole('heading', { level: 1 })).toEqual([
-    within(themeToggle.closest('header')!).getByRole('heading', { name: 'NEW_EVENT' }),
-  ])
-  expect(themeToggle.closest('header')).toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
-  expect(themeToggle).toHaveAttribute('aria-checked', 'true')
-  expect(document.documentElement.style.getPropertyValue('--color-background')).toBe('#0B0A12')
-  fireEvent.click(themeToggle)
-  expect(localStorage.getItem(STORAGE_KEY_THEME_MODE)).toBe('light')
+  expect(screen.getByRole('heading', { level: 1, name: 'NEW_EVENT' })).toBeInTheDocument()
+  expect(screen.queryByRole('switch', { name: 'Modo oscuro' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: 'Idioma' })).not.toBeInTheDocument()
+  expect(localStorage.getItem(STORAGE_KEY_THEME_MODE)).toBe('dark')
   expect(document.documentElement).toHaveClass('light-mode')
   expect(document.documentElement.style.getPropertyValue('--color-background')).toBe('#F5F5F7')
-  expect(themeToggle).toHaveAttribute('aria-checked', 'false')
-
-  fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
-  expect(screen.getByRole('switch', { name: 'Dark mode' })).toBeInTheDocument()
 })
 
 it('offers a collapsible mobile navigation with state and active location', async () => {
@@ -286,6 +278,10 @@ it('uses icon-only actions with accessible names and hover titles', async () => 
   const create = screen.getByRole('button', { name: 'Crear partida' })
   expect(create.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   await openEvent()
+  const heading = screen.getByRole('heading', { name: 'NEW_EVENT' })
+  expect(within(heading.parentElement!).getByText('Activa')).toBeInTheDocument()
+  expect(heading.parentElement).toContainElement(screen.getByRole('button', { name: 'Pausar' }))
+  expect(screen.getByRole('button', { name: 'Pausar' })).toHaveClass('opacity-60')
   for (const name of ['Pausar']) {
     const button = screen.getByRole('button', { name })
     expect(button).toHaveAttribute('title', name)
@@ -293,9 +289,7 @@ it('uses icon-only actions with accessible names and hover titles', async () => 
     expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(button.textContent).toBe('')
   }
-  const open = screen.getByRole('link', { name: 'Entrar en la partida NEW_EVENT' })
-  expect(open).toHaveAttribute('title', 'Entrar')
-  expect(open.textContent).toBe('')
+  const open = screen.getByRole('button', { name: 'Accesos y códigos QR' })
   expect(open.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   expect(screen.getByRole('region', { name: 'NEW_EVENT' })).toContainElement(open)
   expect(screen.queryByRole('button', { name: 'Archivar' })).not.toBeInTheDocument()
@@ -480,8 +474,11 @@ it('confirms deactivation, then reactivates without resetting the event', async 
   fireEvent.click(await screen.findByRole('button', { name: 'Pausar' }))
   expect(api.post).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar desactivación' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Reanudar' }))
+  const resume = await screen.findByRole('button', { name: 'Reanudar' })
+  expect(screen.getByText('Partida pausada')).toBeInTheDocument()
+  fireEvent.click(resume)
   await screen.findByRole('button', { name: 'Pausar' })
+  expect(within(screen.getByRole('heading', { name: 'NEW_EVENT' }).parentElement!).getByText('Activa')).toBeInTheDocument()
   expect(api.post).toHaveBeenNthCalledWith(1, '/v2/events/NEW/close', { gameId: 'NEW' })
   expect(api.post).toHaveBeenNthCalledWith(2, '/v2/events/NEW/reopen', { gameId: 'NEW' })
 })

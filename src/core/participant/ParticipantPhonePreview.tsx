@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { getGameById } from '../../games'
 import { stageStyleProps, type GameStyle } from '../../games/gameStyles'
-import type { VisualAssets, VisualScenario } from '../../games/visualScenario'
+import { VisualAssetsContext, VisualScenarioContext, useSceneAssets, type VisualAssets, type VisualScenario } from '../../games/visualScenario'
 import { isStackConfig } from '../../games/stack/stackLogic'
 import { DEFAULT_CROSS_CONFIG, isCrossConfig } from '../../games/cross/crossTypes'
 import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS } from '../../games/empareja2/empareja2Types'
@@ -84,16 +84,19 @@ function PhoneShell({
   const { language, t } = useParticipantLanguage()
   const game = getGameById(gameType)
   const registeredModule = getGameModule(gameType)
+  const stableAssets = useSceneAssets(visualAssets)
   const logo = logoUrl || game?.assets?.logo
   const showLogo = !!logo && !(screen === 'form' && logoUrl)
 
   if (registeredModule) {
     if (mode === 'stage') {
-      return (
-        <div lang={language} {...stageStyleProps(gameType, gameStyle)} className="play-shell overlay-game-host overlay-game-host--contained font-sans">
-          {children}
-        </div>
-      )
+      return <VisualScenarioContext.Provider value={visualScenario}>
+        <VisualAssetsContext.Provider value={stableAssets}>
+          <div lang={language} {...stageStyleProps(gameType, gameStyle, visualAssets?.card && visualScenario)} className="play-shell overlay-game-host overlay-game-host--contained font-sans">
+            {children}
+          </div>
+        </VisualAssetsContext.Provider>
+      </VisualScenarioContext.Provider>
     }
     return (
       <OverlayGameHost

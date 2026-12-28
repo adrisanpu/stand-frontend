@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   getOperatorGameConfiguration, savedGameSettings, updateSetupReview, finishSetupReview, SETUP_REVIEW_SECTIONS,
   getOperatorGame, setOperatorGameActive, archiveOperatorGame, deleteOperatorGamePermanently, operatorGameHomeUrl,
-  type OperatorGameConfiguration, type SetupReviewProgress, type SetupReviewSection,
+  type OperatorGame, type OperatorGameConfiguration, type SetupReviewProgress, type SetupReviewSection,
 } from '../../api/operatorGames'
 import { useCurrentUser } from '../../auth/useCurrentUser'
 import { getGameById } from '../../games'
@@ -22,11 +22,10 @@ import { inputManager } from '../input/inputManager'
 import GamePlayPreview from './GamePlayPreview'
 import EventThumbnailJob from './EventThumbnailJob'
 import type { ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
-import QRCode from '../widgets/QRCode'
-import { getRedeemUrl } from '../lib/joinUrl'
 import { ConfigurationActionsContext } from '../ui/ConfigurationActions'
 import { AdminIcon } from './AdminIcon'
 import ConfigurationPhonePreview from './ConfigurationPhonePreview'
+import EventAccessDialog from './EventAccessDialog'
 
 type VisibleReviewSection = Exclude<SetupReviewSection, 'client'>
 const VISIBLE_REVIEW_SECTIONS: readonly VisibleReviewSection[] = SETUP_REVIEW_SECTIONS.filter(id => id !== 'client')
@@ -35,7 +34,7 @@ const reviewKeys = (id: VisibleReviewSection): readonly SetupReviewSection[] =>
 const reviewConfirmed = (progress: SetupReviewProgress, id: VisibleReviewSection) =>
   reviewKeys(id).every(key => progress.confirmedSections.includes(key))
 
-export default function GameConfigurationDialog({ gameId: existingId, gameType, onClose, onCreated, requireSetup = false, initialSection = 'appearance', embedded = false, returnFocusRef, preferences, eventActions, activityVersion = 0 }: {
+export default function GameConfigurationDialog({ gameId: existingId, gameType, onClose, onCreated, requireSetup = false, initialSection = 'appearance', embedded = false, returnFocusRef, preferences, eventActions, eventStatus, activityVersion = 0 }: {
   gameId?: string; gameType?: string; onClose: (created?: boolean) => void
   onCreated?: (gameId: string) => void
   requireSetup?: boolean
@@ -44,6 +43,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   returnFocusRef?: RefObject<HTMLElement>
   preferences?: ReactNode
   eventActions?: ReactNode
+  eventStatus?: Pick<OperatorGame, 'isActive' | 'lifecycleState' | 'rewardState'>
   activityVersion?: number
 }) {
   const [createdId, setCreatedId] = useState<string | null>(null)
@@ -86,6 +86,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   const [formSection, setFormSection] = useState<'appearance' | 'registration' | 'questionnaire'>(
     initialSection === 'questionnaire' ? 'questionnaire' : initialSection === 'form' ? 'registration' : 'appearance')
   const [discard, setDiscard] = useState(false)
+  const [accessOpen, setAccessOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const [deleteUncertain, setDeleteUncertain] = useState(false)
@@ -189,6 +190,18 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
     deleteDialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
     return () => background.forEach(element => element.removeAttribute('inert'))
   }, [deleteConfirm])
+  useEffect(() => {
+    if (!accessOpen) return
+    const container = dialog.current
+    const background = container?.querySelectorAll<HTMLElement>('[data-setup-background]') ?? []
+    background.forEach(element => element.setAttribute('inert', ''))
+    return () => {
+      background.forEach(element => element.removeAttribute('inert'))
+      const trigger = container?.querySelector<HTMLButtonElement>('[data-access-button]')
+      if (trigger && !trigger.disabled) trigger.focus()
+      else container?.focus()
+    }
+  }, [accessOpen])
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -248,6 +261,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   }, [gameId, reload, activityVersion])
   const close = () => {
     if (busyRef.current) return
+    if (accessOpen) { setAccessOpen(false); return }
     if (deleteConfirm && !deleteUncertain) {
       setDeleteConfirm(false)
       window.requestAnimationFrame(() => dialog.current?.querySelector<HTMLButtonElement>('[data-delete-setup]')?.focus())
@@ -414,6 +428,12 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
     } finally { sourceBusy('deletion', false) }
   }
   const Title = embedded ? 'h1' : 'h2'
+  const statusGame = eventStatus ?? data?.game
+  const eventState = statusGame?.lifecycleState === 'closing' || (!statusGame?.lifecycleState && statusGame?.rewardState === 'closing')
+    ? 'closing' : statusGame?.isActive === true ? 'active' : statusGame?.isActive === false ? 'paused' : 'unknown'
+  const eventStateLabel = eventState === 'active' ? t('Activa', 'Active')
+    : eventState === 'closing' ? t('Partida cerrándose', 'Event closing')
+      : eventState === 'paused' ? t('Partida pausada', 'Event paused') : t('Estado no disponible', 'Status unavailable')
   const phoneTargets = { controls: phoneControls, screen: phoneScreen, footer: phoneFooter }
   const showPhone = section === 'form' || section === 'configuration' || section === 'questionnaire' || section === 'conditions'
   const content = <div ref={dialog} lang={language} role={embedded ? 'region' : 'dialog'} aria-modal={embedded ? undefined : true} aria-labelledby="event-config-title" tabIndex={-1}
@@ -434,16 +454,23 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
           event.preventDefault(); first?.focus()
         }
       }}>
+      {accessOpen && gameId && <EventAccessDialog gameId={gameId} onClose={() => setAccessOpen(false)} />}
       <header data-setup-background className="configuration-header">
+        <div className="configuration-heading">
         <Title id="event-config-title">{!gameId
           ? `${t('Crear partida', 'Create event')}${gameType ? ` · ${getGameById(gameType)?.name ?? gameType}` : ''}`
           : data ? data.game.gameName : t('Cargando configuración…', 'Loading settings…')}</Title>
+        {statusGame && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${eventState === 'active'
+          ? 'bg-[#e2f4eb] text-[#205e50]' : eventState === 'closing' ? 'bg-amber-100 text-amber-900' : 'bg-stone-100 text-stone-700'}`}>
+          {eventStateLabel}
+        </span>}
+        {eventActions && <div {...(!data || busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? { inert: '' } : {})}
+          className={!data || busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? 'opacity-50' : ''}>
+          {eventActions}
+        </div>}
+        </div>
         {preferences}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {eventActions && <div {...(!data || busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? { inert: '' } : {})}
-            className={!data || busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? 'opacity-50' : ''}>
-            {eventActions}
-          </div>}
           {(reviewRequired || missingSetup || awaitingSetup) && <button type="button"
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-[#101011] disabled:opacity-50"
             disabled={reviewActionDisabled}
@@ -569,6 +596,10 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
           </nav>
           <div ref={setActionsTarget} role="group" aria-label={t('Acciones de configuración', 'Settings actions')}
             className="ml-auto flex shrink-0 items-center gap-2 empty:hidden">
+            <IconButton icon="qr" label={t('Accesos y códigos QR', 'Access links and QR codes')}
+              data-access-button className="!h-11 !w-11"
+              disabled={busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup}
+              onClick={() => setAccessOpen(true)} />
             {section === 'configuration' && mechanicsDirty && <span role="status">{t('Sin guardar', 'Unsaved')}</span>}
             {section === 'configuration' && !readOnly && <SaveButton iconOnly
               disabled={busy || saveUncertain || !mechanicsDirty || discard || deleteConfirm || deleteUncertain} onClick={() => void save()}>
@@ -581,7 +612,12 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             hidden={section !== 'configuration'} tabIndex={0} className="min-h-0 flex-1">
             <div className="configuration-panel h-full space-y-4 lg:overflow-y-auto">
             <h3 className="font-semibold">{t('Ajustes del juego', 'Game settings')}</h3>
-            <DefaultStyleChoices gameType={data.game.gameType} style={data.gameStyle} />
+            {data.game.gameType === 'EMPAREJA2' && data.visualScenario && data.visualAssets?.card
+              ? <div className="grid grid-cols-2 gap-3">
+                <img className="h-32 w-full object-contain" alt={t('Escenario', 'Scene')} src={data.visualScenario.url} />
+                <img className="h-32 w-full object-contain" alt={t('Carta', 'Card')} src={data.visualAssets.card.url} />
+              </div>
+              : <DefaultStyleChoices gameType={data.game.gameType} style={data.gameStyle} />}
             {Component ? <>
               <fieldset className="min-w-0" disabled={readOnly || busy || saveUncertain || discard || deleteConfirm || deleteUncertain}
                 onChangeCapture={() => { markMechanicsDirty(true); setMessage('') }}
@@ -602,7 +638,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
                 {!Component || mechanicsDraft
                   ? <GamePlayPreview gameType={data.game.gameType} settings={Component ? mechanicsDraft! : settings} gameId={gameId}
                     controlsTarget={phoneControls}
-                    frame={{ ...phoneFrame, gameStyle: data.gameStyle, prizeCatalog: data.prizeCatalog }} />
+                    frame={{ ...phoneFrame, gameStyle: data.gameStyle, visualScenario: data.visualScenario, visualAssets: data.visualAssets, prizeCatalog: data.prizeCatalog }} />
                   : <p role="status">{t('Esperando una configuración del juego cargada correctamente.', 'Waiting for successfully loaded game settings.')}</p>}
               </div>
             </ConfigurationPhonePreview>
@@ -618,6 +654,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
               <GameFormSettings gameId={gameId} gameName={data.game.gameName} readOnly={readOnly} section={formSection} prizeCatalog={data.prizeCatalog} onFrameChange={setPhoneFrame} onFrameStatusChange={setPhoneFrameStatus}
                 phonePreview={{ ...phoneTargets, active: section === 'form' || section === 'questionnaire' }}
                 stageSettings={mechanicsDraft ?? settings} gameStyle={data.gameStyle}
+                visualScenario={data.visualScenario} visualAssets={data.visualAssets}
                 onBusyChange={formBusy} onDirtyChange={setFormDirty} onReadyChange={formReady} onSectionDirtyChange={formSectionDirty}
                 onSaved={id => {
                   sectionsNeedingSave.current.delete(id === 'registration' ? 'form' : id)
@@ -630,15 +667,8 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             hidden={section !== 'conditions'} tabIndex={0} className="min-h-0 flex-1">
             <ConfigurationActionsContext.Provider value={{ target: actionsTarget, active: section === 'conditions', disabled: busy || discard || deleteConfirm || deleteUncertain }}>
             <fieldset disabled={busy || discard || deleteConfirm || deleteUncertain} className="h-full min-h-0 min-w-0">
-              <PrizeConditionsPanel data={data} readOnly={readOnly} frame={{ ...phoneFrame, gameStyle: data.gameStyle, stageSettings: mechanicsDraft ?? settings }} frameStatus={phoneFrameStatus} language={language}
+              <PrizeConditionsPanel data={data} readOnly={readOnly} frame={{ ...phoneFrame, gameStyle: data.gameStyle, visualScenario: data.visualScenario, visualAssets: data.visualAssets, stageSettings: mechanicsDraft ?? settings }} frameStatus={phoneFrameStatus} language={language}
                 phonePreview={{ ...phoneTargets, active: section === 'conditions' }}
-                headerAside={<div className="configuration-qr">
-                  <QRCode data={getRedeemUrl(gameId)} size={80} margin={4}
-                    alt={t('QR validador de premios', 'Prize validator QR code')} className="!bg-white !p-1" />
-                  <a className="min-w-0 text-sm underline" href={getRedeemUrl(gameId)} target="_blank" rel="noreferrer">
-                    {t('Abrir validador de premios', 'Open prize validator')}
-                  </a>
-                </div>}
                 onBusyChange={conditionsBusy} onDirtyChange={markConditionsDirty} onReadyChange={conditionsReady}
                 onSaved={data.thumbnail ? refreshThumbnail : undefined} />
             </fieldset>
@@ -665,6 +695,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             aria-label={t('Vista previa en móvil', 'Phone preview')}
             className="configuration-phone-panel configuration-panel">
             <h3 className="font-semibold">{t('Vista previa', 'Preview')}</h3>
+            <div ref={setPhoneControls} className="configuration-phone-controls" />
             <div className="configuration-phone-space">
               <div className="configuration-phone">
                 <div className="configuration-phone-camera" aria-hidden="true" />
@@ -672,7 +703,6 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
                   aria-label={t('Pantalla del móvil', 'Phone screen')} tabIndex={0} ref={setPhoneScreen} />
               </div>
             </div>
-            <div ref={setPhoneControls} className="configuration-phone-controls" />
             <div ref={setPhoneFooter} className="configuration-phone-footer" />
           </aside>
           </div>

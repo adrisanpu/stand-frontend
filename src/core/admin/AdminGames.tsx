@@ -1,38 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useSearchParams } from 'react-router-dom'
-import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, listOperatorGames, operatorGameHomeUrl, setOperatorGameActive, unarchiveOperatorGame, type EventThumbnail, type OperatorGame } from '../../api/operatorGames'
+import { useSearchParams } from 'react-router-dom'
+import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, listOperatorGames, setOperatorGameActive, unarchiveOperatorGame, type EventThumbnail, type OperatorGame } from '../../api/operatorGames'
 import { games as catalog } from '../../games'
 import { normalizeGameType } from '../gameTypeMap'
 import EventThumbnailJob from './EventThumbnailJob'
-import { OperatorLanguageSelector, useOperatorLanguage } from '../shell/operatorLanguage'
-import { STORAGE_KEY_THEME_MODE } from '../storageKeys'
-import { useAppThemeIsDark } from '../theme'
+import { useOperatorLanguage } from '../shell/operatorLanguage'
 import GameConfigurationDialog from './GameConfigurationDialog'
 import GameShowcase from './GameShowcase'
 import { AdminIcon as ActionIcon } from './AdminIcon'
-
-function EditorPreferences() {
-  const { t } = useOperatorLanguage()
-  const isDarkMode = useAppThemeIsDark()
-  return <div className="flex items-center gap-2">
-    <OperatorLanguageSelector />
-    <button type="button" role="switch" aria-checked={isDarkMode}
-      aria-label={t('Modo oscuro', 'Dark mode')} title={t('Modo oscuro', 'Dark mode')}
-      onClick={() => {
-        localStorage.setItem(STORAGE_KEY_THEME_MODE, isDarkMode ? 'light' : 'dark')
-        window.dispatchEvent(new Event('app-theme-mode-changed'))
-      }}
-      className="flex h-11 w-11 items-center justify-center rounded-xl border border-current/20 hover:bg-surface">
-      <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-        {isDarkMode ? <>
-          <circle cx="12" cy="12" r="4" />
-          <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-        </> : <path strokeLinecap="round" strokeLinejoin="round" d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />}
-      </svg>
-    </button>
-  </div>
-}
 
 export default function AdminGames({ onConfigurationChange }: { onConfigurationChange?: (open: boolean) => void } = {}) {
   const { language, t } = useOperatorLanguage()
@@ -219,15 +195,9 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
             <ActionIcon name="delete" />
           </button>
         </> : <>
-          {canEnter ? <Link to={operatorGameHomeUrl(game.gameId)} className="rounded-xl border border-current/20 bg-primary/20 p-3"
-            title={t('Entrar', 'Open')}
-            aria-label={t(`Entrar en la partida ${game.gameName}`, `Open event ${game.gameName}`)}>
-            <ActionIcon name="open" />
-          </Link> : <button type="button" disabled className="rounded-xl border border-current/20 p-3 opacity-50"
-            aria-label={t('Entrar', 'Open')} title={t('Entrar', 'Open')}><ActionIcon name="open" /></button>}
           <button type="button" disabled={blocked || isClosing || game.isActive === undefined}
             aria-label={activityLabel} title={activityLabel}
-            className="rounded-xl border border-current/20 p-3 disabled:opacity-50"
+            className={`rounded-xl border border-current/20 p-3 disabled:opacity-50 ${game.isActive ? 'opacity-60 hover:opacity-100 focus-visible:opacity-100' : ''}`}
             onClick={() => {
               if (game.isActive) setConfirm({ gameId: game.gameId, action: 'deactivate' })
               else void runAction(game, 'toggle')
@@ -425,7 +395,6 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
       {configuring && archived && configuredGame ? <section aria-label={configuredGame.gameName} className="admin-dialog game-configuration flex-1 space-y-4 overflow-y-auto">
         <header className="configuration-header">
           <h1>{configuredGame.gameName}</h1>
-          <EditorPreferences />
           <button type="button" className="rounded-xl border border-current/20 px-4 py-2" onClick={() => setConfigureId(null)}>
             {t('Atrás', 'Back')}
           </button>
@@ -436,8 +405,8 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
         </div>
       </section> : configuring && <GameConfigurationDialog
         embedded
-        preferences={<EditorPreferences />}
         activityVersion={activityVersion}
+        eventStatus={configuredGame}
         eventActions={configuredGame && <div role="group" aria-label={t(`Acciones de ${configuredGame.gameName}`, `Actions for ${configuredGame.gameName}`)}>
           {renderActions(configuredGame)}
         </div>}

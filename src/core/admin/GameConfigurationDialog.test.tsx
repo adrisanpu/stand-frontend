@@ -65,6 +65,31 @@ function mount(embedded = false) {
   return onClose
 }
 
+it('shows locally generated QR links for each event destination and returns focus on close', async () => {
+  const closeEditor = mount(true)
+  const trigger = await screen.findByRole('button', { name: 'Accesos y códigos QR' })
+  trigger.focus()
+  fireEvent.click(trigger)
+  const modal = screen.getByRole('dialog', { name: 'Acceder a la partida' })
+  const cases = [
+    ['Home', `${window.location.origin}/home?gameId=SELECTED`],
+    ['Formulario móvil', `${window.location.origin}/play/SELECTED`],
+    ['Validador de premios', `${window.location.origin}/redeem/SELECTED`],
+  ]
+  for (const [label, url] of cases) {
+    fireEvent.click(within(modal).getByRole('button', { name: label }))
+    const qr = within(modal).getByRole('img', { name: `QR de ${label}` })
+    expect(qr).toHaveAttribute('data-qr-value', url)
+    expect(qr.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
+    expect(within(modal).getByRole('link', { name: url })).toHaveAttribute('href', url)
+  }
+  await waitFor(() => expect(trigger).toBeEnabled())
+  fireEvent.keyDown(modal, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Acceder a la partida' })).not.toBeInTheDocument()
+  expect(trigger).toHaveFocus()
+  expect(closeEditor).not.toHaveBeenCalled()
+})
+
 it('asks before discarding unsaved changes when returning from the embedded editor', async () => {
   const close = mount(true)
   fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
@@ -95,12 +120,14 @@ it('keeps the settings navigation sticky and shows only the current panel action
     expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument()
     expect(within(screen.getByRole('tabpanel', { name: 'Home' })).queryByRole('button', { name })).not.toBeInTheDocument()
   }
+  expect(within(toolbar).getByRole('button', { name: 'Accesos y códigos QR' })).toBeEnabled()
   expect(within(screen.getByRole('tabpanel', { name: 'Home' })).getByRole('button', { name: 'Descargar snapshot del lienzo' })).toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'Guardar lienzo' })).toBeDisabled()
   expect(within(toolbar).queryByText('Sin guardar')).not.toBeInTheDocument()
   fireEvent.click(await screen.findByRole('button', { name: 'Mover Logo / nombre' }))
   fireEvent.click(screen.getByRole('button', { name: 'Eliminar componente' }))
   expect(within(toolbar).getByRole('button', { name: 'Guardar lienzo' })).toBeEnabled()
+  expect(within(toolbar).getByRole('button', { name: 'Accesos y códigos QR' })).toBeDisabled()
   expect(within(toolbar).getByRole('button', { name: 'Recargar lienzo' }).previousElementSibling).toHaveTextContent('Sin guardar')
   fireEvent.click(within(toolbar).getByRole('button', { name: 'Recargar lienzo' }))
   expect(screen.getByRole('alertdialog', { name: 'Descartar cambios del lienzo' })).toBeInTheDocument()
@@ -108,6 +135,8 @@ it('keeps the settings navigation sticky and shows only the current panel action
   fireEvent.click(screen.getByRole('tab', { name: 'Registro' }))
   expect(within(toolbar).getByRole('button', { name: 'Recargar formulario' })).toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'Guardar formulario' })).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: 'QR de participación' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Abrir enlace de participación' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
   expect(within(toolbar).getByRole('button', { name: 'Recargar formulario' }).previousElementSibling).toHaveTextContent('Sin guardar')
   fireEvent.click(screen.getByRole('checkbox', { name: 'Dirección (opcional)' }))
@@ -286,26 +315,21 @@ async function ready() {
   fireEvent.click(screen.getByRole('tab', { name: 'Juego' }))
 }
 
-it.each(['STACK', 'T1MER'])('shows the add-rule guidance beside the event validator for %s', async gameType => {
+it.each(['STACK', 'T1MER'])('keeps access QR codes out of the prize preview for %s', async gameType => {
   snapshot.game.gameType = gameType
   mount()
   fireEvent.click(await screen.findByRole('tab', { name: 'Premios' }))
-  const link = screen.getByRole('link', { name: 'Abrir validador de premios' })
-  const url = `${window.location.origin}/redeem/SELECTED`
-  expect(link).toHaveAttribute('href', url)
-  expect(link).toHaveAttribute('target', '_blank')
-  expect(link).toHaveAttribute('rel', 'noreferrer')
-  const qr = screen.getByRole('img', { name: 'QR validador de premios' })
-  expect(qr).toHaveAttribute('data-qr-value', url)
-  const addRule = await screen.findByRole('button', { name: 'Añadir regla' })
+  expect(screen.queryByRole('link', { name: 'Abrir validador de premios' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: 'QR validador de premios' })).not.toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Añadir regla' })).toBeInTheDocument()
   if (gameType === 'T1MER') {
     const save = within(screen.getByRole('group', { name: 'Acciones de configuración' })).getByRole('button', { name: 'Guardar premios' })
     expect(save).toHaveTextContent('')
     expect(save.querySelector('svg')).toBeInTheDocument()
   }
   expect(screen.getByText('Cada condición admite un premio por participante. Solo se muestran las condiciones compatibles con este juego.')).toBeInTheDocument()
-  expect(addRule.closest('.grid')).toContainElement(link)
-  expect(addRule.closest('.grid')).toContainElement(qr)
+  const preview = screen.getByRole('complementary', { name: 'Vista previa en móvil' })
+  expect(within(preview).getByRole('region', { name: 'Pantalla del móvil' })).toBeInTheDocument()
   expect(api.put).not.toHaveBeenCalled()
 })
 
@@ -404,8 +428,7 @@ it('previews assigned prizes and unsaved delivery channels without awarding or s
   fireEvent.change(selector, { target: { value: 'kivly:club' } })
   expect(within(preview).getByText(/vista previa de premios Kivly no está disponible/)).toBeInTheDocument()
   fireEvent.change(selector, { target: { value: 'stand:cake' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: /pantalla del juego/ }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   expect(within(preview).getByText(/Te enviamos el QR de tu premio por email/)).toBeInTheDocument()
   fireEvent.click(within(preview).getByRole('tab', { name: 'Email' }))
   expect(await within(preview).findByText('Tu premio te espera')).toBeInTheDocument()
@@ -428,7 +451,7 @@ it('saves conditions before channels and reconciles an unconfirmed channel write
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   expect(await screen.findByText(/Las condiciones se guardaron, pero no se pudo confirmar/)).toBeInTheDocument()
   expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
@@ -436,7 +459,7 @@ it('saves conditions before channels and reconciles an unconfirmed channel write
   expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Comprobar canales' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeEnabled())
-  expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
+  expect(screen.getByRole('radio', { name: 'Por email' })).toBeChecked()
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   expect(await screen.findByText('Premios guardados.')).toBeInTheDocument()
   expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
@@ -449,12 +472,12 @@ it('does not send changed channels when conditions cannot be confirmed', async (
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
   fireEvent.change(screen.getByLabelText('Cantidad de Pizza · 1.1'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   fireEvent.click(screen.getByRole('button', { name: 'Guardar premios' }))
   expect(await screen.findByText(/Los canales no se han enviado/)).toBeInTheDocument()
   expect(vi.mocked(api.put).mock.calls.map(call => call[0])).toEqual(['/v2/events/SELECTED/rewards'])
   expect(screen.getByRole('button', { name: 'Guardar premios' })).toBeDisabled()
-  expect(screen.getByRole('checkbox', { name: 'Por email' })).toBeChecked()
+  expect(screen.getByRole('radio', { name: 'Por email' })).toBeChecked()
 })
 
 it('uses the account-selected logo in the email example', async () => {
@@ -466,7 +489,7 @@ it('uses the account-selected logo in the email example', async () => {
   mount()
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   const preview = screen.getByRole('complementary', { name: 'Vista previa en móvil' })
   fireEvent.click(within(preview).getByRole('tab', { name: 'Email' }))
   expect(await within(preview).findByRole('img', { name: 'Logo' })).toHaveAttribute('src', logo.url)
@@ -476,7 +499,7 @@ it('warns before discarding channel changes', async () => {
   const close = mount(true)
   await ready()
   fireEvent.click(screen.getByRole('tab', { name: 'Premios' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Por email' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Por email' }))
   fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
   expect(screen.getByRole('alertdialog', { name: 'Descartar cambios' })).toBeInTheDocument()
   expect(close).not.toHaveBeenCalled()

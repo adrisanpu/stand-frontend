@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { PublicGameResponse, PublicRankingEntry } from '../../api/publicApi'
 import { stageStyleProps, type GameStyle } from '../../games/gameStyles'
-import type { VisualAssets, VisualScenario } from '../../games/visualScenario'
+import { VisualAssetsContext, useSceneAssets, type VisualAssets, type VisualScenario } from '../../games/visualScenario'
 import { ParticipantLanguageSelector, useParticipantLanguage } from '../participant/participantLanguage'
 import ProfileAvatar from '../widgets/ProfileAvatar'
 import {
@@ -156,6 +156,8 @@ export function OverlayPreplayCard({
 export default function OverlayGameHost<TConfig = Record<string, unknown>, TResult = unknown>({
   module,
   gameStyle,
+  visualScenario,
+  visualAssets,
   viewportRef,
   language,
   quizActive = false,
@@ -188,6 +190,8 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
   }, [])
 
   const Stage = module.StageComponent
+  const privateCards = module.gameType === 'EMPAREJA2' && visualAssets?.card && visualScenario
+  const assets = useSceneAssets(privateCards ? visualAssets : undefined)
   const isBlocked = Boolean(graphicsBlocked)
   const overlayVisible = overlayMode !== 'hidden'
   const effectivePhase: GameStagePhase = overlayMode === 'modal' ? 'overlay_locked' : stagePhase
@@ -195,7 +199,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
   return (
     <div
       ref={viewportRef}
-      {...stageStyleProps(module.gameType, gameStyle)}
+      {...stageStyleProps(module.gameType, gameStyle, privateCards || undefined)}
       lang={language}
       className={`play-shell overlay-game-host${contained ? ' overlay-game-host--contained' : ''}${isBlocked ? ' overlay-game-host--graphics-blocked' : ''} font-sans`}
       data-quiz-active={quizActive ? 'true' : undefined}
@@ -207,6 +211,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
         className={`overlay-game-host__stage${overlayVisible && overlayMode === 'modal' ? ' overlay-game-host__stage--locked' : ''}`}
         aria-hidden={isBlocked || (overlayVisible && overlayMode === 'modal') ? true : undefined}
       >
+        <VisualAssetsContext.Provider value={assets}>
         <Stage
           contractVersion={GAME_MODULE_CONTRACT_VERSION}
           phase={effectivePhase}
@@ -224,6 +229,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
           onRetrySubmit={onRetrySubmit}
           onStageError={onStageError}
         />
+        </VisualAssetsContext.Provider>
       </div>
 
       {!overlayVisible && !isBlocked && (

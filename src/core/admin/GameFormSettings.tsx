@@ -279,10 +279,10 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
     ? selectedQuestionId : draft.questions[0]?.id
 
   const previewControls = <>
-    <div className={section ? 'configuration-qr' : 'flex shrink-0 items-center gap-2 rounded-lg border border-current/15 p-3'}>
+    {preview === 'registration' && !phonePreview && <div className={section ? 'configuration-qr' : 'flex shrink-0 items-center gap-2 rounded-lg border border-current/15 p-3'}>
       <QRCode data={confirmed.joinUrl} size={80} margin={4} alt={t('QR de participación', 'Participant QR code')} className="!bg-white !p-1" />
       <a className="min-w-0 text-sm underline" href={confirmed.joinUrl} target="_blank" rel="noreferrer">{t('Abrir enlace de participación', 'Open participant link')}</a>
-    </div>
+    </div>}
     {!section && <div role="tablist" aria-label={t('Vista previa', 'Preview')} className="flex gap-2 text-sm">
       {(['registration', 'quiz'] as const).map(item => <button key={item} type="button" role="tab"
         id={`form-preview-tab-${item}`} aria-controls="form-preview-panel" aria-selected={preview === item}
@@ -310,7 +310,9 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
         onChange={(id, value) => setAnswers(current => ({ ...current, [id]: value }))} />}
     </ParticipantPhonePreview>
   </article>
-  const previewFooter = <p className="text-xs">{t('La vista previa no registra participantes ni envía respuestas. El enlace muestra la versión guardada.', 'Preview does not register participants or submit answers. The link shows the saved version.')}</p>
+  const previewFooter = <p className="text-xs">{phonePreview
+    ? t('La vista previa no registra participantes ni envía respuestas.', 'Preview does not register participants or submit answers.')
+    : t('La vista previa no registra participantes ni envía respuestas. El enlace muestra la versión guardada.', 'Preview does not register participants or submit answers. The link shows the saved version.')}</p>
   return <div className={section ? 'flex h-full min-h-0 flex-col gap-3' : 'space-y-4'}>
     {section !== 'appearance' && !features.playerForms && <p role="status">{t('El cuestionario está disponible en el plan Event 24h. Puedes editar los textos y los campos opcionales del registro.', 'Questionnaires are available on the Event 24h plan. You can edit registration text and optional fields.')}</p>}
     {(readOnly || confirmed.readOnly) && <p role="status">{t('Formulario en modo solo lectura.', 'This form is read only.')}</p>}

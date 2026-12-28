@@ -479,6 +479,10 @@ de EMPAREJA2 mantienen su editor tradicional de nombres e imágenes. La importac
 visual completa queda separada en `feat/external-asset-packs`; no está activa en
 `dev`. Los visuales externos antiguos no se presentan en juegos, demos ni premios.
 
+Excepción: en **Cuenta → Estilos privados de EMPAREJA2**, las cuentas habilitadas
+pueden previsualizar y guardar un fondo y una carta como paquete, elegir otro o
+volver al original. Solo afecta a partidas nuevas. El editor de parejas es independiente.
+
 ### STACK: textual prize rules
 
 `Settings > Premios` starts with **Catálogo de premios**: name search,

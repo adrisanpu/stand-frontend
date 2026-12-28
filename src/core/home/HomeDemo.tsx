@@ -116,7 +116,8 @@ export default function HomeDemo({ gameId, gameType, data = {}, active }: {
   }, [])
   const visuals = gameVisuals(type, data.gameStyle)
   const stack = isStackConfig(data.settings) ? data.settings : DEFAULT_STACK_CONFIG
-  const backdrop = type === 'STACK' ? STACK_BACKDROPS[stack.scenario ?? stack.skin ?? 'blocks']
+  const backdrop = type === 'EMPAREJA2' && data.visualAssets?.card && data.visualScenario ? data.visualScenario.url
+    : type === 'STACK' ? STACK_BACKDROPS[stack.scenario ?? stack.skin ?? 'blocks']
     : visuals ? visuals.backgroundImage : homeDefaultImage(type)
   const playing = active && motion
   // Polling refreshes the object even when the event and its prize list haven't changed.
@@ -127,7 +128,7 @@ export default function HomeDemo({ gameId, gameType, data = {}, active }: {
     style={visuals && !backdrop ? { background: visuals.backdrop } : undefined}>
     {backdrop && <img alt="" className="home-demo-backdrop" src={backdrop} />}
     {visuals && <img alt="" className="home-demo-art" src={visuals.thumbnail} />}
-    {playing && type === 'EMPAREJA2' && gameId && <Empareja2Demo gameId={gameId} />}
+    {playing && type === 'EMPAREJA2' && gameId && <Empareja2Demo gameId={gameId} assets={stable.current.data.visualAssets} />}
     {playing && animated.has(type) && <Playback type={type} data={stable.current.data} />}
   </div>
 }

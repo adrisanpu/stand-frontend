@@ -11,6 +11,7 @@ export type NativePrizeDraft = PrizeVisual & {
   name: string
   limit: string
   topX: string
+  deliveryChannel: 'web' | 'instagram'
   imageKey: string | null
   imageUrl: string | null
   sharedPrizeId: string
@@ -19,7 +20,7 @@ export type NativePrizeDraft = PrizeVisual & {
 const field = 'h-9 min-w-0 rounded-md border border-current/20 bg-surface px-2 text-sm text-textMain'
 const slotOrder: PrizeSlot[] = ['validation', 'ranking', 'raffle']
 const emptyPrize = (): NativePrizeDraft => ({
-  name: '', limit: '', topX: '3', modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '',
+  name: '', limit: '', topX: '3', deliveryChannel: 'web', modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '',
 })
 
 export default function NativePrizeRuleEditor({ slots, drafts, available, inventory, onChange, onMove, errors, onValidityChange, onRulesChange, headerAside }: {

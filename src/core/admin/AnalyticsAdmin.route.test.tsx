@@ -29,7 +29,7 @@ it.each([
   const header = screen.getByRole('heading', { level: 1, name: title }).closest('header')
   expect(header).toHaveClass('library-header')
   expect(header?.closest('.admin-workspace')).toBeInTheDocument()
-  expect(header).toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
+  expect(header?.querySelector('select')).toBeNull()
   expect(screen.queryByRole('switch', { name: 'Modo oscuro' })).not.toBeInTheDocument()
 })
 

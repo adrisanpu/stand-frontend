@@ -891,9 +891,17 @@ html .admin-shell.admin-workspace {
   gap: .75rem;
   padding: 1rem clamp(.75rem, 2vw, 1.5rem);
 }
-.configuration-header > :is(h1, h2) {
+.configuration-header > :is(h1, h2), .configuration-heading {
   flex: 1 1 12rem;
   min-width: 0;
+}
+.configuration-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .625rem;
+}
+.configuration-header > :is(h1, h2), .configuration-heading > :is(h1, h2) {
   font: 650 clamp(1.4rem, 2.5vw, 2rem)/1.15 "Space Grotesk", sans-serif;
   letter-spacing: -.04em;
   overflow-wrap: anywhere;
@@ -1119,7 +1127,7 @@ html.dark-mode .configuration-header {
     gap: .5rem;
     padding: .625rem;
   }
-  .configuration-header > :is(h1, h2) { flex-basis: 100%; }
+  .configuration-header > :is(h1, h2), .configuration-heading { flex-basis: 100%; }
   .configuration-header > div:last-child { margin-left: auto; }
   .configuration-toolbar { padding-inline: .25rem; }
   .configuration-toolbar [role="tab"] { padding-inline: .625rem; }

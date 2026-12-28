@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import IntegrationsSettings from '../settings/IntegrationsSettings'
-import { OperatorLanguageProvider, OperatorLanguageSelector, useOperatorLanguage } from '../shell/operatorLanguage'
+import { OperatorLanguageProvider, useOperatorLanguage } from '../shell/operatorLanguage'
 import { ThemeProvider } from '../theme'
 import AdminGames from './AdminGames'
 import { AdminIcon } from './AdminIcon'
@@ -15,7 +15,7 @@ import AnalyticsAdmin from './AnalyticsAdmin'
 export default function AdminShell() {
   return (
     <OperatorLanguageProvider>
-      <ThemeProvider game={null}>
+      <ThemeProvider game={null} themeMode="light">
         <AdminContent />
       </ThemeProvider>
     </OperatorLanguageProvider>
@@ -109,7 +109,6 @@ function AdminContent() {
       </aside>
       <div className={`flex min-w-0 flex-col ${configuringGame ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-dvh'}`}>
         {(library || workspace) && <header className="library-header">
-          <div className="flex justify-end"><OperatorLanguageSelector /></div>
           <h1>{library ? t('¿A qué jugamos hoy?', 'What shall we play today?') : pageTitle}</h1>
           <p>{library ? t('Elige un juego para crear una partida.', 'Choose a game to create an event.') : pageDescription}</p>
         </header>}

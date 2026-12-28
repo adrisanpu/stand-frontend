@@ -50,6 +50,7 @@ function draftsFrom(catalog: PrizeCatalog): Record<PrizeSlot, Draft> {
     return [slot, {
       name: prize?.name ?? '', limit: prize?.limit == null ? '' : String(prize.limit),
       topX: String(prize?.topX ?? 3), ...prizeVisual(prize),
+      deliveryChannel: prize?.deliveryChannel ?? 'web',
       imageKey: prize?.imageKey ?? null,
       imageUrl: prize?.imageUrl ?? null, sharedPrizeId: prize?.sharedPrizeId ?? '',
     }]
@@ -69,6 +70,7 @@ function legacyCatalog(settings: Props['settings'], slots: Record<PrizeSlot, boo
     catalog[slot] = {
       name: typeof name === 'string' ? name : '',
       limit: limits[slot] ?? null,
+      deliveryChannel: 'web',
       ...(slot === 'ranking' ? { topX: typeof settings?.topX === 'number' ? settings.topX : 3 } : {}),
     }
   }
@@ -199,6 +201,7 @@ export function LegacyPrizeSettings({
         const draft = drafts[slot]
         const prize: GamePrize = {
           name: draft.name.trim(), limit: draft.limit.trim() === '' ? null : Number(draft.limit),
+          deliveryChannel: draft.deliveryChannel,
           sharedPrizeId: draft.sharedPrizeId || undefined, ...prizeVisual(draft),
           imageKey: draft.imageKey,
           imageUrl: draft.imageUrl,
