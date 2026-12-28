@@ -30,7 +30,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
   const [configureId, setConfigureId] = useState<string | null>(null)
   const [activityVersion, setActivityVersion] = useState(0)
   const actionDialog = useRef<HTMLDivElement>(null)
-  const createButton = useRef<HTMLButtonElement>(null)
+  const listHeading = useRef<HTMLHeadingElement>(null)
   const configuring = params.get('create') === '1' || !!params.get('setup') || !!params.get('form') || !!configureId
 
   useEffect(() => {
@@ -161,8 +161,8 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
     setParams(next, { replace: true })
   }
   const ready = status === 'ready' && loadedArchive === archived
-  const pending = ready && !archived && !configuring && filtered.find(game =>
-    game.thumbnail && !game.thumbnail.url && !game.thumbnail.unavailable && !failedImages.has(game.gameId))
+  const pending = ready && !configuring && filtered.find(game =>
+    game.thumbnail && !game.thumbnail.url && !game.thumbnail.unavailable && !game.deletionStartedAt && !failedImages.has(game.gameId))
   const failImage = (id: string) => setFailedImages(current => new Set(current).add(id))
   const confirmingGame = confirm ? games.find(game => game.gameId === confirm.gameId) : undefined
   const configuredGame = games.find(game => game.gameId === configureId)
@@ -227,7 +227,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
       <div hidden={configuring} className="space-y-5">
       <GameShowcase onCreate={openCatalog} disabled={busyId !== null} />
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-2xl font-semibold tracking-tight">
+        <h2 ref={listHeading} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
           {archived ? t('Partidas archivadas', 'Archived events') : t('Mis partidas', 'My events')}
         </h2>
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -248,7 +248,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
             </select>
           </label>}
         </div>
-        <div role="group" aria-label={t('Acciones de partidas', 'Event list actions')} className="flex items-center gap-2">
+        <div role="group" aria-label={t('Acciones de partidas', 'Event list actions')} className="ml-auto flex items-center gap-2">
           <button type="button" disabled={busyId !== null} aria-pressed={archived}
             aria-label={archived ? t('Volver a partidas', 'Back to events') : t('Ver partidas archivadas', 'View archived events')}
             onClick={() => {
@@ -259,11 +259,6 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
             }} className="flex min-h-11 items-center gap-2 rounded-xl border border-current/20 px-3 text-sm">
             <ActionIcon name={archived ? 'restore' : 'archive'} className="h-5 w-5" />
             {archived ? t('Volver', 'Back') : t('Archivadas', 'Archived')}
-          </button>
-          <button ref={createButton} type="button" disabled={busyId !== null} onClick={() => openCatalog()}
-            aria-label={t('Crear partida', 'Create event')} title={t('Crear partida', 'Create event')}
-            className="rounded-full bg-primary p-2.5 text-black disabled:opacity-50">
-            <ActionIcon name="create" />
           </button>
         </div>
       </div>
@@ -332,7 +327,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
         <h2 className="text-xl font-semibold">{archived ? t('No tienes partidas archivadas', 'No archived events') : t('Todavía no tienes partidas', 'No events yet')}</h2>
         <p className="text-textSub">{archived
           ? t('Aquí aparecerán las partidas que archives. Desarchivarlas no las activa.', 'Archived events appear here. Restoring them does not activate them.')
-          : t('Pulsa Crear partida para elegir un juego del catálogo.', 'Select Create event to choose a game from the catalog.')}</p>
+          : t('Elige un juego del catálogo para crear una partida.', 'Choose a game from the catalog to create an event.')}</p>
       </div>}
       {ready && games.length > 0 && filtered.length === 0 && <p role="status">
         {t('No hay partidas que coincidan con los filtros.', 'No events match the filters.')}
@@ -410,7 +405,7 @@ export default function AdminGames({ onConfigurationChange }: { onConfigurationC
         eventActions={configuredGame && <div role="group" aria-label={t(`Acciones de ${configuredGame.gameName}`, `Actions for ${configuredGame.gameName}`)}>
           {renderActions(configuredGame)}
         </div>}
-        returnFocusRef={createButton}
+        returnFocusRef={listHeading}
         key={params.get('create') === '1' || params.get('setup') ? 'setup' : params.get('form') || configureId!}
         gameType={params.get('create') === '1' ? selectedType : undefined}
         gameId={params.get('setup') || params.get('form') || configureId || undefined}

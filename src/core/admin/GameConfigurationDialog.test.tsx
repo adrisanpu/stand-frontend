@@ -12,9 +12,33 @@ import { initialHomeCanvas } from '../home/canvasModel'
 vi.mock('../../api/api', () => ({ api: { get: vi.fn(), patch: vi.fn(), put: vi.fn(), post: vi.fn() } }))
 vi.mock('../../api/kivlyApi', () => ({ kivlyApi: { getAccountConnection: async () => ({ connected: false, locationId: null, locations: [] }) } }))
 const userPlan = vi.hoisted(() => ({ plan: 'event' }))
-vi.mock('../../auth/useCurrentUser', () => ({ useCurrentUser: () => ({ plan: userPlan.plan, loading: false }) }))
+const thumbnailJobs = vi.hoisted(() => ({ start: vi.fn() }))
+vi.mock('../../auth/useCurrentUser', () => ({
+  useCurrentUser: () => ({ plan: userPlan.plan, loading: false, user: { empareja2StylesEnabled: true } }),
+}))
+vi.mock('./EventThumbnailJob', async () => {
+  const { useEffect, useRef } = await import('react')
+  function ThumbnailJobMock({ gameId, force, onComplete }: {
+    gameId: string; force?: boolean; onComplete: (image: null) => void
+  }) {
+    const callback = useRef(onComplete)
+    callback.current = onComplete
+    useEffect(() => {
+      thumbnailJobs.start(gameId, force)
+      callback.current(null)
+    }, [gameId, force])
+    return null
+  }
+  return {
+    default: ThumbnailJobMock,
+  }
+})
 vi.mock('../../games/stack/BlockPreview', () => ({ default: () => <div /> }))
-vi.mock('./GamePlayPreview', () => ({ default: () => <p>Local trial</p> }))
+vi.mock('./GamePlayPreview', () => ({
+  default: ({ frame }: { frame?: { visualScenario?: { url: string }; visualAssets?: { card?: { url: string } } } }) => (
+    <p data-preview-scene={frame?.visualScenario?.url} data-preview-elements={frame?.visualAssets?.card?.url}>Local trial</p>
+  ),
+}))
 let snapshot: OperatorGameConfiguration
 let prizes: StackPrizeSettingsResponse
 beforeEach(() => {
@@ -35,6 +59,14 @@ beforeEach(() => {
   vi.mocked(api.get).mockImplementation(async url => structuredClone(
     url === '/v2/prizes/catalog' ? { ok: true, catalog: [], revision: 1 }
       : url === '/v2/prizes/inventory' ? { ok: true, mode: 'reservations', catalog: [], imports: {}, unresolved: 0 }
+    : url.startsWith('/v2/user/media?action=empareja2-styles') ? {
+      items: [
+        { id: 'a'.repeat(32), name: 'Navidad', scenario: { url: 'https://example.com/bg' },
+          assets: { card: { url: 'https://example.com/card' } } },
+        { id: 'b'.repeat(32), name: 'Verano', scenario: { url: 'https://example.com/summer' },
+          assets: { card: { url: 'https://example.com/summer-card' } } },
+      ], nextCursor: null,
+    }
       : url === '/v2/user/media' ? { ok: true, logo: { items: [], selectedId: null, selected: null } }
       : url === '/v2/user/media?action=assets' || url.startsWith('/v2/user/media?action=asset-packs&') ? { ok: true, items: [], nextCursor: null }
       : url.endsWith('/rewards') ? prizes
@@ -49,8 +81,14 @@ beforeEach(() => {
         participantFields: { email: { required: true }, phone: { enabled: true, required: true } }, questions: [],
       } : snapshot))
   vi.mocked(api.patch).mockImplementation(async (_, body) => {
-    const request = body as { settings: { stack: Record<string, unknown> } }
-    snapshot.configuration = { ...snapshot.configuration, ...request.settings.stack }
+    const request = body as {
+      settings?: { stack?: Record<string, unknown> }
+      empareja2ScenarioPackId?: string | null
+      empareja2ElementsPackId?: string | null
+    }
+    if (request.settings?.stack) snapshot.configuration = { ...snapshot.configuration, ...request.settings.stack }
+    if ('empareja2ScenarioPackId' in request) snapshot.empareja2ScenarioPackId = request.empareja2ScenarioPackId
+    if ('empareja2ElementsPackId' in request) snapshot.empareja2ElementsPackId = request.empareja2ElementsPackId
     return { ok: true, game: snapshot.game, configRevision: ++snapshot.configRevision }
   })
   vi.mocked(api.put).mockImplementation(async (_, body) => {
@@ -165,7 +203,12 @@ it.each(['STACK', 'BASKET', 'DRIVE', 'T1MER', 'EMPAREJA2', 'RULETA', 'LETRAS', '
     expect(preview.parentElement).toHaveClass('configuration-content--phone')
     expect(within(preview).getByRole('region', { name: 'Pantalla del móvil' })).toBeInTheDocument()
     expect(screen.getByRole('tabpanel', { name: 'Juego' })).not.toContainElement(preview)
-    if (gameType !== 'STACK') {
+    if (gameType === 'EMPAREJA2') {
+      const sceneStyle = await screen.findByRole('combobox', { name: 'Escenario' })
+      const elementsStyle = screen.getByRole('combobox', { name: 'Elementos' })
+      expect(within(sceneStyle).getByRole('option', { name: 'Original' })).toBeInTheDocument()
+      expect(within(elementsStyle).getByRole('option', { name: 'Original' })).toBeInTheDocument()
+    } else if (gameType !== 'STACK') {
       const scene = within(screen.getByRole('group', { name: 'Escenario' }))
       const assets = within(screen.getByRole('group', { name: 'Elementos principales' }))
       expect(scene.queryByRole('combobox')).not.toBeInTheDocument()
@@ -208,6 +251,41 @@ it('saves mechanics without visual fields and preserves the chosen built-in vari
   expect(api.patch).toHaveBeenCalledTimes(1)
   expect(api.patch).toHaveBeenCalledWith('/v2/events/SELECTED/configuration',
     { gameId: 'SELECTED', settings: { stack: expect.objectContaining({ initialSpeed: 2.5, skin: 'pizza', scenario: 'baklava' }) } }, { 'If-Match': '4' })
+})
+
+it('saves independent private EMPAREJA2 scene and element styles on the selected game', async () => {
+  snapshot.game.gameType = 'EMPAREJA2'
+  snapshot.game.type = {}
+  snapshot.thumbnail = { revision: 'c'.repeat(64), url: 'https://media.example/old-thumbnail' }
+  snapshot.empareja2PackId = null
+  snapshot.empareja2ScenarioPackId = null
+  snapshot.empareja2ElementsPackId = null
+  mount()
+  const sceneStyle = await screen.findByRole('combobox', { name: 'Escenario' })
+  const elementStyle = screen.getByRole('combobox', { name: 'Elementos' })
+  await waitFor(() => expect(screen.getAllByRole('option', { name: 'Navidad' })).toHaveLength(2))
+  const preview = await screen.findByText('Local trial')
+  const save = screen.getByRole('button', { name: 'Guardar configuración' })
+  expect(save).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Guardar estilos' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Estilos del juego')).not.toBeInTheDocument()
+  expect(screen.queryByText('Crear estilo privado')).not.toBeInTheDocument()
+  expect(screen.queryByText('Guarda estos cambios con el botón naranja de la configuración.')).not.toBeInTheDocument()
+  fireEvent.change(sceneStyle, { target: { value: 'a'.repeat(32) } })
+  await waitFor(() => expect(preview).toHaveAttribute('data-preview-scene', 'https://example.com/bg'))
+  expect(preview).not.toHaveAttribute('data-preview-elements')
+  fireEvent.change(elementStyle, { target: { value: 'b'.repeat(32) } })
+  await waitFor(() => expect(preview).toHaveAttribute('data-preview-elements', 'https://example.com/summer-card'))
+  expect(save).toBeEnabled()
+  fireEvent.click(save)
+  await waitFor(() => expect(api.patch).toHaveBeenCalled())
+  expect(await screen.findByText('Configuración guardada.')).toBeInTheDocument()
+  expect(api.patch).toHaveBeenCalledWith('/v2/events/SELECTED/configuration',
+    { gameId: 'SELECTED', empareja2ScenarioPackId: 'a'.repeat(32), empareja2ElementsPackId: 'b'.repeat(32) }, { 'If-Match': '4' })
+  expect(snapshot.empareja2ScenarioPackId).toBe('a'.repeat(32))
+  expect(snapshot.empareja2ElementsPackId).toBe('b'.repeat(32))
+  expect(thumbnailJobs.start).toHaveBeenCalledWith('SELECTED', true)
+  expect(api.put).not.toHaveBeenCalledWith('/v2/user/media?action=empareja2-styles', expect.anything())
 })
 
 it('keeps one phone frame while switching between registration, game, questionnaire and prizes', async () => {

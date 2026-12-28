@@ -4,7 +4,6 @@ import { MAX_PROFILE_PHOTO_SIZE, PROFILE_PHOTO_TYPES, saveAccountProfile, upload
 import { OperatorLanguageSelector, useOperatorLanguage } from '../shell/operatorLanguage'
 import ProfileAvatar from '../widgets/ProfileAvatar'
 import AccountInformation from '../settings/AccountInformation'
-import Empareja2Styles from '../../games/empareja2/Empareja2Styles'
 import SaveButton from '../ui/SaveButton'
 
 type Props = {
@@ -121,7 +120,6 @@ export default function AccountSettings({ user, onSaved }: Props) {
       <h2>{t('Cuenta y plan', 'Account and plan')}</h2>
       <AccountInformation user={user} showEmail={false} />
     </div>
-    {user.empareja2StylesEnabled && <Empareja2Styles key={user.id} />}
     </div>
   )
 }

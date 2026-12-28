@@ -116,7 +116,7 @@ export default function HomeDemo({ gameId, gameType, data = {}, active }: {
   }, [])
   const visuals = gameVisuals(type, data.gameStyle)
   const stack = isStackConfig(data.settings) ? data.settings : DEFAULT_STACK_CONFIG
-  const backdrop = type === 'EMPAREJA2' && data.visualAssets?.card && data.visualScenario ? data.visualScenario.url
+  const backdrop = type === 'EMPAREJA2' && data.visualScenario ? data.visualScenario.url
     : type === 'STACK' ? STACK_BACKDROPS[stack.scenario ?? stack.skin ?? 'blocks']
     : visuals ? visuals.backgroundImage : homeDefaultImage(type)
   const playing = active && motion

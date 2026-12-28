@@ -7,6 +7,8 @@ import {
 import { normalizeGameType } from '../gameTypeMap'
 import { getGameById } from '../../games'
 import { loadingSceneAssets } from '../../games/sceneAssets'
+import { api } from '../../api/api'
+import type { Empareja2CatalogPair } from '../../games/empareja2/empareja2Types'
 import { resolveParticipantPalette } from '../theme/theme'
 import ParticipantPhonePreview from '../participant/ParticipantPhonePreview'
 import { OperatorLanguageProvider } from '../shell/operatorLanguage'
@@ -14,6 +16,7 @@ import PlayableGamePreview, { previewConfigurationError } from './PlayableGamePr
 
 type Props = {
   gameId: string
+  force?: boolean
   onComplete: (result: EventThumbnail | null) => void
 }
 
@@ -37,8 +40,9 @@ async function capturePhone(root: HTMLElement, data: OperatorGameConfiguration, 
     await new Promise(requestAnimationFrame)
     if (root.querySelector('[role="alert"]')) throw new Error('Game scene unavailable')
     const scene = root.querySelector<HTMLCanvasElement>('canvas:not(.cross-stage__background)')
-    if (scene?.dataset.logoStatus === 'error') throw new Error('Logo unavailable')
+    if (scene?.dataset.logoStatus === 'error' || scene?.dataset.charactersStatus === 'error') throw new Error('Game image unavailable')
     if (!scene || loadingSceneAssets(data.visualAssets, data.visualScenario) || scene.dataset.logoStatus === 'loading'
+      || (type === 'EMPAREJA2' && scene.dataset.charactersStatus !== 'ready')
       || (type === 'T1MER' && !scene.dataset.modelLoaded) || !hasFrame(scene)) continue
     await Promise.all(Array.from(root.querySelectorAll('img'), img => img.decode()))
     signal.throwIfAborted()
@@ -62,8 +66,9 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: () => void
   render() { return this.state.failed ? null : this.props.children }
 }
 
-export default function EventThumbnailJob({ gameId, onComplete }: Props) {
+export default function EventThumbnailJob({ gameId, force = false, onComplete }: Props) {
   const [data, setData] = useState<OperatorGameConfiguration>()
+  const [pairs, setPairs] = useState<Empareja2CatalogPair[]>()
   const root = useRef<HTMLDivElement>(null)
   const callback = useRef(onComplete)
   callback.current = onComplete
@@ -79,10 +84,25 @@ export default function EventThumbnailJob({ gameId, onComplete }: Props) {
     const timeout = window.setTimeout(() => finish(null), 30000)
     async function run() {
       if (!data) {
-        const saved = await getOperatorGameConfiguration(gameId)
+        const saved = await getOperatorGameConfiguration(gameId, true)
         if (!saved.thumbnail || saved.thumbnail.unavailable || !saved.formConfig) throw new Error('Missing thumbnail configuration')
-        if (saved.thumbnail.url) finish(saved.thumbnail)
-        else if (!signal.aborted) setData(saved)
+        if (saved.thumbnail.url && !force) finish(saved.thumbnail)
+        else if (!signal.aborted) {
+          if (saved.game.gameType === 'EMPAREJA2') {
+            type Pair = { id: string; characters: Empareja2CatalogPair['characters'] }
+            const catalog = await api.get<{ ok: boolean; pairs: Pair[]; privatePairs?: Pair[] }>(
+              `/v2/events/${encodeURIComponent(gameId)}/catalog?includePrivate=true`)
+            if (!catalog.ok || !Array.isArray(catalog.pairs)) throw new Error('Catalog unavailable')
+            const selected = savedGameSettings(saved).selectedPairIds
+            const available = [...catalog.pairs, ...(catalog.privatePairs ?? [])]
+            const chosen = Array.isArray(selected)
+              ? selected.map(id => available.find(pair => pair.id === id)).filter((pair): pair is Pair => !!pair)
+              : catalog.pairs.filter(pair => pair.characters.length >= 2)
+            if (Array.isArray(selected) && chosen.length !== selected.length) throw new Error('Selected pairs unavailable')
+            if (!signal.aborted) setPairs(chosen.map(pair => ({ characters: pair.characters })))
+          }
+          if (!signal.aborted) setData(saved)
+        }
         return
       }
       if (!root.current || !data.thumbnail) throw new Error('Missing capture surface')
@@ -90,15 +110,15 @@ export default function EventThumbnailJob({ gameId, onComplete }: Props) {
       signal.throwIfAborted()
       finish(await publishThumbnail(gameId, data.thumbnail.revision, png))
     }
-    void run().catch(() => finish(null))
+    void run().catch(error => { console.error('Thumbnail generation failed', gameId, error); finish(null) })
     return () => { window.clearTimeout(timeout); controller.abort() }
-  }, [data, gameId])
+  }, [data, force, gameId])
 
   if (!data) return null
   const gameType = normalizeGameType(data.game.gameType)
   const game = getGameById(gameType)
   const { variables, dark } = resolveParticipantPalette(game ?? null, data.formConfig?.appearance)
-  const settings = savedGameSettings(data)
+  const settings = { ...savedGameSettings(data), ...(pairs ? { catalogPairs: pairs } : {}) }
   const language = data.formConfig?.defaultLanguage ?? 'es'
   const error = previewConfigurationError(gameType, settings)
   return createPortal(<div aria-hidden="true" {...{ inert: '' }} className="fixed top-0 left-[-10000px] pointer-events-none">

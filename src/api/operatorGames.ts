@@ -7,6 +7,7 @@ import { isVisualAssets, isVisualScenario, type VisualAssets, type VisualScenari
 import type { PrizeCatalog } from '../core/prizes'
 import type { GameFormConfig } from '../core/formConfig'
 import { uploadPresignedFile } from './presignedUpload'
+import { DEFAULT_LETRAS_WORD } from '../games/letras/letrasTypes'
 
 export const SETUP_REVIEW_SECTIONS = ['appearance', 'client', 'form', 'configuration', 'questionnaire', 'conditions', 'prizes'] as const
 export type SetupReviewSection = typeof SETUP_REVIEW_SECTIONS[number]
@@ -151,6 +152,9 @@ export type OperatorGameConfiguration = {
   gameStyle?: GameStyle
   visualScenario?: VisualScenario
   visualAssets?: VisualAssets
+  empareja2PackId?: string | null
+  empareja2ScenarioPackId?: string | null
+  empareja2ElementsPackId?: string | null
   configRevision: number
   game: OperatorGame & { type?: Record<string, unknown>; maxPlayers?: number }
   configuration: Record<string, unknown>
@@ -166,15 +170,23 @@ export type OperatorGameConfiguration = {
 export function savedGameSettings(data: OperatorGameConfiguration): Record<string, unknown> {
   const typed = data.game.type?.[data.game.gameType]
   if (data.game.gameType === 'CROSS' && typed && typeof typed === 'object') return { ...typed }
+  const defaults: Record<string, unknown> = data.game.gameType === 'LETRAS'
+    ? { objectiveWord: DEFAULT_LETRAS_WORD }
+    : data.game.gameType === 'IMPOSTOR'
+      ? { maxPlayers: 8, words: ['playa', 'montana', 'pizza', 'cine', 'futbol', 'musica'] }
+      : data.game.gameType === 'EMPAREJA2'
+        ? { numPairs: data.empareja2CatalogPairCount && data.empareja2CatalogPairCount > 0 ? data.empareja2CatalogPairCount : 1 }
+        : {}
   return {
+    ...defaults,
     ...data.configuration, ...(typeof typed === 'object' && typed !== null && !Array.isArray(typed) ? typed : {}),
-    ...(data.game.gameType === 'IMPOSTOR' && data.game.maxPlayers != null ? { maxPlayers: data.game.maxPlayers } : {}),
-    ...(data.game.gameType === 'EMPAREJA2' ? { catalogPairCount: data.empareja2CatalogPairCount } : {}),
+    ...(data.game.gameType === 'EMPAREJA2' && data.empareja2CatalogPairCount
+      ? { catalogPairCount: data.empareja2CatalogPairCount } : {}),
   }
 }
 
-export async function getOperatorGameConfiguration(gameId: string): Promise<OperatorGameConfiguration> {
-  const data = await api.get<OperatorGameConfiguration>(`/v2/events/${encodeURIComponent(gameId)}/configuration?reviewVersion=2`)
+export async function getOperatorGameConfiguration(gameId: string, thumbnailPreview = false): Promise<OperatorGameConfiguration> {
+  const data = await api.get<OperatorGameConfiguration>(`/v2/events/${encodeURIComponent(gameId)}/configuration?reviewVersion=2${thumbnailPreview ? '&thumbnailPreview=true' : ''}`)
   if (data?.ok !== true || !isOperatorGame(data.game) || data.game.gameId !== gameId
     || (data.thumbnail !== undefined && !isThumbnail(data.thumbnail))
     || !Number.isSafeInteger(data.configRevision) || data.configRevision < 0
@@ -186,6 +198,10 @@ export async function getOperatorGameConfiguration(gameId: string): Promise<Oper
   if (data.gameStyle !== undefined) gameVisuals(data.game.gameType, data.gameStyle)
   if (data.visualScenario !== undefined && !isVisualScenario(data.visualScenario)) throw new Error('Invalid visual scenario')
   if (data.visualAssets !== undefined && !isVisualAssets(data.visualAssets)) throw new Error('Invalid visual assets')
+  if (data.empareja2PackId != null && !/^[0-9a-f]{32}$/.test(data.empareja2PackId)) throw new Error('Invalid style pack')
+  if ([data.empareja2ScenarioPackId, data.empareja2ElementsPackId].some(
+    packId => packId != null && !/^[0-9a-f]{32}$/.test(packId),
+  )) throw new Error('Invalid style pack')
   return { ...data, game: normalizeGame(data.game) }
 }
 

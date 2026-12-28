@@ -190,8 +190,9 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
   }, [])
 
   const Stage = module.StageComponent
-  const privateCards = module.gameType === 'EMPAREJA2' && visualAssets?.card && visualScenario
-  const assets = useSceneAssets(privateCards ? visualAssets : undefined)
+  const empareja2 = module.gameType === 'EMPAREJA2'
+  const privateCards = empareja2 && visualAssets?.card ? visualAssets : undefined
+  const assets = useSceneAssets(privateCards)
   const isBlocked = Boolean(graphicsBlocked)
   const overlayVisible = overlayMode !== 'hidden'
   const effectivePhase: GameStagePhase = overlayMode === 'modal' ? 'overlay_locked' : stagePhase
@@ -199,7 +200,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
   return (
     <div
       ref={viewportRef}
-      {...stageStyleProps(module.gameType, gameStyle, privateCards || undefined)}
+      {...stageStyleProps(module.gameType, gameStyle, empareja2 ? visualScenario : undefined)}
       lang={language}
       className={`play-shell overlay-game-host${contained ? ' overlay-game-host--contained' : ''}${isBlocked ? ' overlay-game-host--graphics-blocked' : ''} font-sans`}
       data-quiz-active={quizActive ? 'true' : undefined}

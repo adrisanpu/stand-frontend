@@ -52,7 +52,9 @@ export function previewConfigurationError(gameType: string, settings: PreviewSet
         ? null : t('Revisa la palabra (A-Z, 1 a 40 letras) de LETRAS antes de probar.', 'Check the LETRAS word (A-Z, 1 to 40 letters) before playing.')
     case 'EMPAREJA2':
       return integer(settings.numPairs, 1, 10000)
-        && (settings.catalogPairCount == null || (typeof settings.catalogPairCount === 'number' && Number(settings.numPairs) <= settings.catalogPairCount))
+        && (Array.isArray(settings.selectedPairIds)
+          ? settings.selectedPairIds.length === settings.numPairs
+          : settings.catalogPairCount == null || (typeof settings.catalogPairCount === 'number' && Number(settings.numPairs) <= settings.catalogPairCount))
         ? null : t('Revisa el número de parejas antes de probar.', 'Check the number of pairs before playing.')
     case 'IMPOSTOR':
       return integer(settings.maxPlayers, 3, 25) && Array.isArray(settings.words) && settings.words.length > 0
@@ -523,6 +525,7 @@ function LetrasPreview({ settings, theme }: { settings: PreviewSettings; theme?:
 function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; theme?: GameStageTheme }) {
   const { language, t } = useOperatorLanguage()
   const count = Math.max(1, Number(settings.numPairs) || 1)
+  const usesCatalog = Array.isArray(settings.catalogPairs) && settings.catalogPairs.length > 0
   const samplePairs = useMemo<readonly Empareja2CatalogPair[]>(() => {
     const provided = Array.isArray(settings.catalogPairs) ? (settings.catalogPairs as Empareja2CatalogPair[]) : null
     const source = provided && provided.length > 0 ? provided : EMPAREJA2_PREVIEW_SAMPLE_PAIRS
@@ -605,7 +608,9 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
       <div data-simulation-controls className="relative z-10 space-y-2 border-t border-[#e2d9c8] bg-[#faf7f0]/95 px-3 py-2.5 text-center text-[#1f1b16]">
         <p className="text-[11px] text-[#6b5f4f]">
           {count} {t('parejas simuladas. Pareja local: código', 'simulated pairs. Local partner: code')} {adapter.expectedPartnerCode}.{' '}
-          {t('Los personajes de esta prueba son de ejemplo.', 'This preview uses sample characters.')}
+          {usesCatalog
+            ? t('Los personajes de esta prueba vienen del catálogo.', 'These preview characters come from the catalog.')
+            : t('Los personajes de esta prueba son de ejemplo.', 'This preview uses sample characters.')}
         </p>
 
         <div className="flex flex-wrap justify-center gap-1.5 text-[11px]">

@@ -16,6 +16,7 @@ const ruletaScenes = vi.hoisted(() => ({ dispose: vi.fn(), complete: null as nul
 const empareja2Scenes = vi.hoisted(() => ({ dispose: vi.fn() }))
 const letrasScenes = vi.hoisted(() => ({ dispose: vi.fn() }))
 const impostorScenes = vi.hoisted(() => ({ dispose: vi.fn() }))
+let allowCatalogRead = false
 vi.mock('../../games/stack/stackScene', async () => {
   const { StackEngine: Engine } = await import('../../games/stack/stackLogic')
   return {
@@ -95,6 +96,7 @@ vi.mock('../../games/impostor/impostorScene', () => ({
 describe('isolated playable previews', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    allowCatalogRead = false
     scenes.fail = false
     scenes.dispose.mockClear()
     vi.mocked(getGameForm).mockReset()
@@ -111,7 +113,7 @@ describe('isolated playable previews', () => {
     cleanup()
     expect(api.put).not.toHaveBeenCalled()
     expect(api.post).not.toHaveBeenCalled()
-    expect(api.get).not.toHaveBeenCalled()
+    if (!allowCatalogRead) expect(api.get).not.toHaveBeenCalled()
     for (const method of Object.values(publicApi)) if (typeof method === 'function') expect(method).not.toHaveBeenCalled()
     expect(Storage.prototype.setItem).not.toHaveBeenCalled()
     vi.restoreAllMocks()
@@ -234,6 +236,21 @@ describe('isolated playable previews', () => {
     expect(screen.getByText(/¡Pareja validada!/)).toBeInTheDocument()
     reset()
     expect(screen.getByLabelText('Código de tu pareja')).toHaveValue('')
+  })
+
+  it('uses the selected event catalog pairs in the EMPAREJA2 preview animation', async () => {
+    allowCatalogRead = true
+    vi.mocked(api.get).mockResolvedValueOnce({
+      ok: true,
+      pairs: [{ id: 'pair-1', characters: [{ name: 'Ana', imageUrl: null }, { name: 'Luis', imageUrl: null }] }],
+    })
+    render(<GamePlayPreview gameType="EMPAREJA2" gameId="SELECTED"
+      settings={{ numPairs: 1, selectedPairIds: ['pair-1'] }} />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(api.get).toHaveBeenCalledWith('/v2/events/SELECTED/catalog?includePrivate=true')
+    expect(screen.getByText(/Los personajes de esta prueba vienen del catálogo/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ampliar Ana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ampliar Luis' })).toBeInTheDocument()
   })
 
   it('collects repeated letters from different local players in the real LETRAS stage; resets', async () => {

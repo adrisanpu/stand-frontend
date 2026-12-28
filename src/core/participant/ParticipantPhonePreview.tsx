@@ -92,7 +92,7 @@ function PhoneShell({
     if (mode === 'stage') {
       return <VisualScenarioContext.Provider value={visualScenario}>
         <VisualAssetsContext.Provider value={stableAssets}>
-          <div lang={language} {...stageStyleProps(gameType, gameStyle, visualAssets?.card && visualScenario)} className="play-shell overlay-game-host overlay-game-host--contained font-sans">
+          <div lang={language} {...stageStyleProps(gameType, gameStyle, gameType === 'EMPAREJA2' ? visualScenario : undefined)} className="play-shell overlay-game-host overlay-game-host--contained font-sans">
             {children}
           </div>
         </VisualAssetsContext.Provider>

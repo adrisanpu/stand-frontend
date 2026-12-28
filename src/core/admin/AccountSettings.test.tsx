@@ -22,22 +22,14 @@ const updated: BackendUser = {
   userId: 'user-1', name: 'Ana Nueva', email: user.email, plan: 'FREE',
   profilePhotoKey: 'new-key', profilePicUrl: 'https://example.com/new.jpg',
 }
-it('shows the private EMPAREJA2 default only for enabled accounts and can restore the original', async () => {
-  vi.mocked(api.get).mockResolvedValueOnce({
-    items: [{ id: 'winter', name: 'Navidad', scenario: { url: 'https://example.com/bg' }, assets: { card: { url: 'https://example.com/card' } } }],
-    selectedId: 'winter', nextCursor: null,
-  })
+it('keeps private EMPAREJA2 styles out of account profile settings', () => {
   render(<OperatorLanguageProvider>
     <AccountSettings user={{ ...user, empareja2StylesEnabled: true }} onSaved={vi.fn()} />
   </OperatorLanguageProvider>)
   expect(screen.getByRole('combobox', { name: 'Idioma' })).toBeInTheDocument()
-  await screen.findByRole('option', { name: 'Navidad' })
-  const select = screen.getByRole('combobox', { name: 'Estilo predeterminado' })
-  expect(select).toHaveValue('winter')
-  fireEvent.change(select, { target: { value: '' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar como predeterminado' }))
-  await screen.findByText('Estilo guardado.')
-  expect(api.put).toHaveBeenCalledWith('/v2/user/media?action=empareja2-styles', { selectedId: null })
+  expect(screen.queryByText(/Estilos privados de EMPAREJA2/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: 'Estilo predeterminado' })).not.toBeInTheDocument()
+  expect(api.put).not.toHaveBeenCalledWith('/v2/user/media?action=empareja2-styles', expect.anything())
 })
 
 function mount() {

@@ -1,12 +1,43 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { api } from './api'
-import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, getOperatorGame, listOperatorGames, operatorGameHomeUrl, publishThumbnail, setOperatorGameActive, unarchiveOperatorGame } from './operatorGames'
+import { archiveOperatorGame, deleteOperatorGamePermanently, getCloseOperation, getOperatorGame, listOperatorGames, operatorGameHomeUrl, publishThumbnail, savedGameSettings, setOperatorGameActive, unarchiveOperatorGame, type OperatorGameConfiguration } from './operatorGames'
+import { previewConfigurationError } from '../core/admin/PlayableGamePreview'
+import { DEFAULT_CROSS_CONFIG } from '../games/cross/crossTypes'
+import { DEFAULT_STACK_CONFIG } from '../games/stack/stackLogic'
+import { DEFAULT_RULETA_CONFIG } from '../games/ruleta/ruletaLogic'
 import { uploadPresignedFile } from './presignedUpload'
 
 vi.mock('./api', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 vi.mock('./presignedUpload', () => ({ uploadPresignedFile: vi.fn() }))
 const game = { gameId: 'NEW', gameName: 'NEW_EVENT', gameType: 'STACK' }
 beforeEach(() => { vi.clearAllMocks() })
+
+it('projects legacy defaults for the saved preview without masking explicit invalid values', () => {
+  const saved: OperatorGameConfiguration = {
+    ok: true, configRevision: 0, rewardConditionsRevision: 'r',
+    game: { gameId: '313A7D', gameName: 'ZOCO-02012027', gameType: 'EMPAREJA2' },
+    configuration: { maxValidations: 50 }, empareja2CatalogPairCount: 12,
+  }
+  expect(savedGameSettings(saved)).toMatchObject({ numPairs: 12, maxValidations: 50 })
+  expect(previewConfigurationError('EMPAREJA2', savedGameSettings(saved))).toBeNull()
+  expect(previewConfigurationError('EMPAREJA2', savedGameSettings({ ...saved, configuration: { numPairs: -1 } }))).not.toBeNull()
+  for (const gameType of ['LETRAS', 'IMPOSTOR']) {
+    const settings = savedGameSettings({ ...saved, game: { ...saved.game, gameType }, configuration: {} })
+    expect(previewConfigurationError(gameType, settings)).toBeNull()
+  }
+  expect(previewConfigurationError('EMPAREJA2', { numPairs: 2, catalogPairCount: 1, selectedPairIds: ['shared', 'private'] })).toBeNull()
+})
+
+it.each([
+  ['T1MER', {}], ['BASKET', {}], ['DRIVE', {}], ['EMPAREJA2', {}], ['LETRAS', {}], ['IMPOSTOR', {}],
+  ['STACK', DEFAULT_STACK_CONFIG], ['CROSS', DEFAULT_CROSS_CONFIG], ['RULETA', DEFAULT_RULETA_CONFIG],
+])('accepts effective initial settings for the %s preview', (gameType, configuration) => {
+  const saved: OperatorGameConfiguration = {
+    ok: true, configRevision: 0, rewardConditionsRevision: 'r',
+    game: { gameId: 'NEW', gameName: 'New', gameType }, configuration,
+  }
+  expect(previewConfigurationError(gameType, savedGameSettings(saved))).toBeNull()
+})
 
 it('publishes only a successfully uploaded PNG for the same event revision', async () => {
   const revision = 'a'.repeat(64)

@@ -10,6 +10,9 @@ import {
 import { useCurrentUser } from '../../auth/useCurrentUser'
 import { getGameById } from '../../games'
 import { DefaultStyleChoices } from '../../games/StyleChoices'
+import PrivateStyleChoices from '../../games/empareja2/PrivateStyleChoices'
+import type { VisualAssets, VisualScenario } from '../../games/visualScenario'
+import { patchConfiguration } from '../../api/eventConfiguration'
 import { getFeaturesByPlan } from '../../auth/featureFlags'
 import Raffle from '../widgets/Raffle'
 import type { GameConfigSaveRegistration } from '../types'
@@ -57,8 +60,21 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   const gameId = existingId ?? createdId
   const navigate = useNavigate()
   const { language, t } = useOperatorLanguage()
-  const { plan } = useCurrentUser()
+  const { plan, user } = useCurrentUser()
   const [data, setData] = useState<OperatorGameConfiguration | null>(null)
+  const [visualStyleDraft, setVisualStyleDraft] = useState<{
+    gameId: string
+    scenarioPackId: string | null
+    elementsPackId: string | null
+    visualScenario?: VisualScenario
+    visualAssets?: VisualAssets
+  } | null>(null)
+  const updateVisualStylePreview = useCallback((
+    scenarioPackId: string | null, elementsPackId: string | null,
+    visualScenario?: VisualScenario, visualAssets?: VisualAssets,
+  ) => {
+    if (gameId) setVisualStyleDraft({ gameId, scenarioPackId, elementsPackId, visualScenario, visualAssets })
+  }, [gameId])
   const [loadError, setLoadError] = useState(false)
   const [reload, setReload] = useState(0)
   const [mechanicsVersion, setMechanicsVersion] = useState(0)
@@ -67,6 +83,12 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   const busySources = useRef(new Set<string>())
   const savingMechanics = useRef(false)
   const [mechanicsDirty, setMechanicsDirty] = useState(false)
+  const selectedScenarioPackId = data?.empareja2ScenarioPackId ?? data?.empareja2PackId ?? null
+  const selectedElementsPackId = data?.empareja2ElementsPackId ?? data?.empareja2PackId ?? null
+  const visualStyleDirty = !!data && data.game.gameType === 'EMPAREJA2' && visualStyleDraft?.gameId === gameId
+    && (visualStyleDraft.scenarioPackId !== selectedScenarioPackId
+      || visualStyleDraft.elementsPackId !== selectedElementsPackId)
+  const configurationDirty = mechanicsDirty || visualStyleDirty
   const [mechanicsDraft, setMechanicsDraft] = useState<Record<string, unknown> | null>(null)
   const [phoneFrame, setPhoneFrame] = useState<ParticipantPhoneFrame>({})
   const [phoneFrameStatus, setPhoneFrameStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -95,6 +117,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   const [saveUncertain, setSaveUncertain] = useState(false)
   const dialog = useRef<HTMLDivElement>(null)
   const tabList = useRef<HTMLElement>(null)
+  useEffect(() => { setVisualStyleDraft(null) }, [gameId, reload])
   useEffect(() => {
     const tabs = tabList.current
     if (tabs && tabs.scrollWidth > tabs.clientWidth) {
@@ -136,9 +159,9 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
     if (dirty) { sectionsNeedingSave.current.add('configuration'); invalidateReview('configuration') }
   }, [invalidateReview])
   useEffect(() => {
-    if (mechanicsDirty) sectionsNeedingSave.current.add('configuration')
+    if (configurationDirty) sectionsNeedingSave.current.add('configuration')
     else sectionsNeedingSave.current.delete('configuration')
-  }, [mechanicsDirty])
+  }, [configurationDirty])
   const markConditionsDirty = useCallback((dirty: boolean) => {
     setConditionsDirty(dirty)
     if (dirty) { sectionsNeedingSave.current.add('conditions'); invalidateReview('conditions') }
@@ -205,14 +228,14 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (busyRef.current || mechanicsDirty || conditionsDirty || formDirty || reviewRequired || missingSetup || awaitingSetup) {
+      if (busyRef.current || configurationDirty || conditionsDirty || formDirty || reviewRequired || missingSetup || awaitingSetup) {
         event.preventDefault()
         event.returnValue = ''
       }
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [mechanicsDirty, conditionsDirty, formDirty, reviewRequired, missingSetup, awaitingSetup])
+  }, [configurationDirty, conditionsDirty, formDirty, reviewRequired, missingSetup, awaitingSetup])
   useEffect(() => {
     const previousFocus = document.activeElement
     const returnFocus = returnFocusRef?.current
@@ -272,7 +295,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
       if (gameId && data) setDeleteConfirm(true)
       return
     }
-    if (mechanicsDirty || conditionsDirty || formDirty) setDiscard(true)
+    if (configurationDirty || conditionsDirty || formDirty) setDiscard(true)
     else onClose(!!createdId)
   }
   const closeRef = useRef(close)
@@ -286,10 +309,15 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
   const Component = definition?.id === 'T1MER' ? undefined : definition?.GameConfigComponent
   const readOnly = data?.game.isActive !== true || data.game.lifecycleState !== 'active'
   const settings = useMemo(() => data ? savedGameSettings(data) : {}, [data])
+  const previewStyle = visualStyleDraft?.gameId === gameId ? visualStyleDraft : null
+  const previewScenario = previewStyle ? previewStyle.visualScenario : data?.visualScenario
+  const previewAssets = previewStyle ? previewStyle.visualAssets : data?.visualAssets
   const save = async () => {
-    if (!gameId || !data || (mechanicsDirty && !rules.current) || busyRef.current || readOnly || saveUncertain) return
+    if (!gameId || !data || !configurationDirty || (mechanicsDirty && !rules.current)
+      || busyRef.current || readOnly || saveUncertain) return
     const invalid = mechanicsDirty && rules.current?.validate?.()
     if (invalid) { setMessage(invalid); setSaveError(true); return }
+    const styleDraft = visualStyleDirty && visualStyleDraft?.gameId === gameId ? visualStyleDraft : null
     savingMechanics.current = true
     changeBusy(true)
     setMessage('')
@@ -298,15 +326,28 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
       if (!current.game.isActive || current.game.lifecycleState !== 'active') throw new Error('GameInactive')
       savedPatch.current = null
       if (mechanicsDirty && rules.current) await rules.current.save()
-      const confirmed = await getOperatorGameConfiguration(gameId)
+      let confirmed = await getOperatorGameConfiguration(gameId)
       const patch = readSavedPatch()
       if (mechanicsDirty && (!patch || Object.entries(patch).some(([key, value]) =>
         !['processed', 'cardsCount', 'close'].includes(key)
         && JSON.stringify(confirmed.configuration[key]) !== JSON.stringify(value)))) {
         throw new Error('Configuration update not confirmed')
       }
+      if (styleDraft) {
+        await patchConfiguration(gameId, confirmed.configRevision, {
+          empareja2ScenarioPackId: styleDraft.scenarioPackId,
+          empareja2ElementsPackId: styleDraft.elementsPackId,
+        })
+        confirmed = await getOperatorGameConfiguration(gameId)
+        if ((confirmed.empareja2ScenarioPackId ?? null) !== styleDraft.scenarioPackId
+          || (confirmed.empareja2ElementsPackId ?? null) !== styleDraft.elementsPackId) {
+          throw new Error('Style update not confirmed')
+        }
+        invalidateReview('configuration')
+      }
       if (!mechanicsDirty) setMechanicsVersion(value => value + 1)
       setMechanicsDirty(false)
+      setVisualStyleDraft(null)
       sectionsNeedingSave.current.delete('configuration')
       setData(confirmed)
       setSaveError(false)
@@ -325,6 +366,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
     try {
       const current = await getOperatorGameConfiguration(gameId)
       setData(current)
+      setVisualStyleDraft(null)
       setMechanicsDraft(null)
       savedPatch.current = null
       markMechanicsDirty(false)
@@ -339,7 +381,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
     } finally { changeBusy(false) }
   }
   const sectionReady = !!data && !loadError && (section === 'configuration'
-    ? (!Component || (rulesReady && !mechanicsDirty && !saveUncertain && !rules.current?.validate?.()))
+    ? (!Component || (rulesReady && !configurationDirty && !saveUncertain && !rules.current?.validate?.()))
     : section === 'prizes' && !getFeaturesByPlan(plan).raffles ? true
     : ready[section] === true)
   const confirmSection = async () => {
@@ -358,7 +400,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
     } finally { sourceBusy('review', false) }
   }
   const finish = async () => {
-    if (!gameId || !data || loadError || !progress || busyRef.current || mechanicsDirty || formDirty || conditionsDirty
+    if (!gameId || !data || loadError || !progress || busyRef.current || configurationDirty || formDirty || conditionsDirty
       || setupError || invalidations.current.size || progress.confirmedSections.length !== SETUP_REVIEW_SECTIONS.length) return
     sourceBusy('review', true)
     try {
@@ -398,7 +440,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
     && VISIBLE_REVIEW_SECTIONS.indexOf(id) > firstPending && id !== section
   const reviewActionDisabled = busy || !data || loadError || !!setupError || missingSetup || !progress
     || invalidations.current.size > 0 || discard || deleteConfirm || deleteUncertain || readOnly
-    || !allConfirmed || mechanicsDirty || formDirty || conditionsDirty
+    || !allConfirmed || configurationDirty || formDirty || conditionsDirty
   const continueDisabled = busy || !sectionReady || readOnly || !!setupError || missingSetup
     || invalidations.current.size > 0 || discard || deleteConfirm || deleteUncertain
     || (firstPending >= 0 && VISIBLE_REVIEW_SECTIONS.indexOf(section) > firstPending)
@@ -464,8 +506,8 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
           ? 'bg-[#e2f4eb] text-[#205e50]' : eventState === 'closing' ? 'bg-amber-100 text-amber-900' : 'bg-stone-100 text-stone-700'}`}>
           {eventStateLabel}
         </span>}
-        {eventActions && <div {...(!data || busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? { inert: '' } : {})}
-          className={!data || busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? 'opacity-50' : ''}>
+        {eventActions && <div {...(!data || busy || configurationDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? { inert: '' } : {})}
+          className={!data || busy || configurationDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup ? 'opacity-50' : ''}>
           {eventActions}
         </div>}
         </div>
@@ -499,7 +541,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
               onClick={close} />}
         </div>
       </header>
-      {gameId && capture > 0 && <EventThumbnailJob key={`${gameId}:${capture}`} gameId={gameId}
+      {gameId && capture > 0 && <EventThumbnailJob key={`${gameId}:${capture}`} gameId={gameId} force
         onComplete={image => { setCapture(0); setCaptureFailed(!image) }} />}
       {captureFailed && <div role="status" className="flex flex-wrap items-center gap-3 px-5 py-2 text-sm">
         {t('No se pudo generar la miniatura. Puedes seguir configurando la partida.', 'Thumbnail failed. You can continue editing.')}
@@ -540,7 +582,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             }} />}
         </div>}
         {saveUncertain && <div className="flex justify-end"><IconButton icon="reload" label={t('Recargar configuración', 'Reload settings')} disabled={busy} onClick={() => {
-          if (mechanicsDirty
+          if (configurationDirty
             && !window.confirm(t('Se descartarán los cambios sin guardar del juego.', 'Unsaved game changes will be discarded.'))) return
           void restoreMechanics()
         }} /></div>}
@@ -598,11 +640,11 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             className="ml-auto flex shrink-0 items-center gap-2 empty:hidden">
             <IconButton icon="qr" label={t('Accesos y códigos QR', 'Access links and QR codes')}
               data-access-button className="!h-11 !w-11"
-              disabled={busy || mechanicsDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup}
+              disabled={busy || configurationDirty || conditionsDirty || formDirty || discard || deleteConfirm || deleteUncertain || reviewRequired || missingSetup || awaitingSetup}
               onClick={() => setAccessOpen(true)} />
-            {section === 'configuration' && mechanicsDirty && <span role="status">{t('Sin guardar', 'Unsaved')}</span>}
+            {section === 'configuration' && configurationDirty && <span role="status">{t('Sin guardar', 'Unsaved')}</span>}
             {section === 'configuration' && !readOnly && <SaveButton iconOnly
-              disabled={busy || saveUncertain || !mechanicsDirty || discard || deleteConfirm || deleteUncertain} onClick={() => void save()}>
+              disabled={busy || saveUncertain || !configurationDirty || discard || deleteConfirm || deleteUncertain} onClick={() => void save()}>
               {t('Guardar configuración', 'Save configuration')}
             </SaveButton>}
           </div>
@@ -612,10 +654,21 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             hidden={section !== 'configuration'} tabIndex={0} className="min-h-0 flex-1">
             <div className="configuration-panel h-full space-y-4 lg:overflow-y-auto">
             <h3 className="font-semibold">{t('Ajustes del juego', 'Game settings')}</h3>
-            {data.game.gameType === 'EMPAREJA2' && data.visualScenario && data.visualAssets?.card
+            {data.game.gameType === 'EMPAREJA2' && user?.empareja2StylesEnabled
+              ? <PrivateStyleChoices
+                selectedScenarioPackId={selectedScenarioPackId}
+                selectedElementsPackId={selectedElementsPackId}
+                disabled={readOnly || busy || saveUncertain || discard || deleteConfirm || deleteUncertain}
+                onSelectionChange={updateVisualStylePreview} />
+              : data.game.gameType === 'EMPAREJA2' && (data.visualScenario || data.visualAssets?.card)
               ? <div className="grid grid-cols-2 gap-3">
-                <img className="h-32 w-full object-contain" alt={t('Escenario', 'Scene')} src={data.visualScenario.url} />
-                <img className="h-32 w-full object-contain" alt={t('Carta', 'Card')} src={data.visualAssets.card.url} />
+                {data.visualScenario
+                  ? <img className="h-32 w-full object-contain" alt={t('Escenario', 'Scene')} src={data.visualScenario.url} />
+                  : <div className="h-32 rounded-lg"
+                    style={{ background: 'radial-gradient(circle at 50% 24%, #fcfaf4 0%, #f5efe2 55%, #ebe2cf 100%)' }} />}
+                {data.visualAssets?.card
+                  ? <img className="h-32 w-full object-contain" alt={t('Elementos', 'Elements')} src={data.visualAssets.card.url} />
+                  : <img className="h-32 w-full object-contain" alt={t('Elementos originales', 'Original elements')} src="/games/empareja2/elements.webp" />}
               </div>
               : <DefaultStyleChoices gameType={data.game.gameType} style={data.gameStyle} />}
             {Component ? <>
@@ -638,7 +691,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
                 {!Component || mechanicsDraft
                   ? <GamePlayPreview gameType={data.game.gameType} settings={Component ? mechanicsDraft! : settings} gameId={gameId}
                     controlsTarget={phoneControls}
-                    frame={{ ...phoneFrame, gameStyle: data.gameStyle, visualScenario: data.visualScenario, visualAssets: data.visualAssets, prizeCatalog: data.prizeCatalog }} />
+                    frame={{ ...phoneFrame, gameStyle: data.gameStyle, visualScenario: previewScenario, visualAssets: previewAssets, prizeCatalog: data.prizeCatalog }} />
                   : <p role="status">{t('Esperando una configuración del juego cargada correctamente.', 'Waiting for successfully loaded game settings.')}</p>}
               </div>
             </ConfigurationPhonePreview>

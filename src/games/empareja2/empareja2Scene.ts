@@ -572,6 +572,11 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
       )
       item.rig.texture.needsUpdate = true
     }
+    const statuses = configs.map(item => !item.card?.imageUrl ? 'loaded'
+      : options.demoImages ? (options.demoImages.has(item.card.imageUrl) ? 'loaded' : 'error')
+      : imageCache.get(item.card.imageUrl)?.status)
+    options.canvas.dataset.charactersStatus = statuses.includes('error') ? 'error'
+      : statuses.every(status => status === 'loaded') ? 'ready' : 'loading'
   }
 
   let viewportWidth = 1

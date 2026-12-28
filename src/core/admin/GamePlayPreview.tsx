@@ -8,6 +8,8 @@ import ParticipantPhonePreview, { type ParticipantPhoneFrame } from '../particip
 import IconButton from '../ui/IconButton'
 import TimerDisplay from '../../games/t1mer/TimerDisplay'
 import { DEFAULT_CROSS_CONFIG } from '../../games/cross/crossTypes'
+import { api } from '../../api/api'
+import type { Empareja2CatalogPair } from '../../games/empareja2/empareja2Types'
 
 export type GamePlayPreviewProps = {
   gameType: string
@@ -22,6 +24,7 @@ export type GamePlayPreviewProps = {
 
 export default function GamePlayPreview({ gameType, settings, gameId, frame, showReset = true, controlsTarget }: GamePlayPreviewProps) {
   const { language, t } = useOperatorLanguage()
+  const type = normalizeGameType(gameType)
   const [reset, setReset] = useState(0)
   const [hidden, setHidden] = useState(document.hidden)
   if (gameType.toUpperCase() === 'CROSS' && settings === undefined) settings = DEFAULT_CROSS_CONFIG
@@ -30,6 +33,15 @@ export default function GamePlayPreview({ gameType, settings, gameId, frame, sho
   if (mechanics.current.signature !== signature) mechanics.current = { signature, settings }
   const previous = useRef(signature)
   const [changed, setChanged] = useState(false)
+  const hasSettings = settings !== undefined
+  const catalogRevision = typeof settings?.catalogPairCount === 'number' ? settings.catalogPairCount : null
+  const [catalog, setCatalog] = useState<{
+    gameId: string
+    revision: number | null
+    pairs: Array<{ id: string; characters: Empareja2CatalogPair['characters'] }>
+    privatePairs: Array<{ id: string; characters: Empareja2CatalogPair['characters'] }>
+  } | null>(null)
+  const [catalogFailed, setCatalogFailed] = useState(false)
   useEffect(() => {
     if (previous.current !== signature) {
       setChanged(true)
@@ -48,8 +60,47 @@ export default function GamePlayPreview({ gameType, settings, gameId, frame, sho
       window.removeEventListener('pageshow', visibility)
     }
   }, [])
-  const type = normalizeGameType(gameType)
+  useEffect(() => {
+    if (type !== 'EMPAREJA2' || !gameId || !hasSettings) return
+    let cancelled = false
+    setCatalog(null)
+    setCatalogFailed(false)
+    api.get<{
+      ok: boolean
+      pairs: Array<{ id: string; characters: Empareja2CatalogPair['characters'] }>
+      privatePairs?: Array<{ id: string; characters: Empareja2CatalogPair['characters'] }>
+    }>(`/v2/events/${encodeURIComponent(gameId)}/catalog?includePrivate=true`)
+      .then(result => {
+        if (!result.ok || !Array.isArray(result.pairs)) throw new Error('Invalid pairs catalog')
+        if (!cancelled) setCatalog({
+          gameId, revision: catalogRevision, pairs: result.pairs, privatePairs: result.privatePairs ?? [],
+        })
+      })
+      .catch(() => { if (!cancelled) setCatalogFailed(true) })
+    return () => { cancelled = true }
+  }, [type, gameId, catalogRevision, hasSettings])
+
   if (settings === undefined && type !== 'BASKET' && type !== 'DRIVE') return <StaticGamePlayPreview gameType={gameType} />
+  const catalogReady = catalog !== null && catalog.gameId === gameId && catalog.revision === catalogRevision
+  if (type === 'EMPAREJA2' && gameId && settings !== undefined && !catalogReady) {
+    return catalogFailed
+      ? <p role="alert">{t('No se pudo cargar el catálogo de parejas.', 'Could not load the pairs catalog.')}</p>
+      : <p role="status">{t('Cargando parejas del catálogo…', 'Loading catalog pairs…')}</p>
+  }
+  const selectedIds = Array.isArray(settings?.selectedPairIds)
+    ? settings.selectedPairIds.filter((id): id is string => typeof id === 'string') : null
+  const availablePairs = catalog ? [...catalog.pairs, ...catalog.privatePairs] : []
+  const chosenPairs = selectedIds
+    ? selectedIds.map(id => availablePairs.find(pair => pair.id === id)).filter((pair): pair is NonNullable<typeof pair> => !!pair)
+    : catalog?.pairs ?? []
+  const previewPairs: Empareja2CatalogPair[] = chosenPairs.flatMap(pair =>
+    pair.characters.length === 2 ? [{ characters: [pair.characters[0], pair.characters[1]] }] : [])
+  if (type === 'EMPAREJA2' && gameId && catalogReady && (!previewPairs.length || (selectedIds && previewPairs.length !== selectedIds.length))) {
+    return <p role="alert">{t('No se pudieron cargar las parejas seleccionadas del catálogo.', 'Could not load the selected catalog pairs.')}</p>
+  }
+  const previewSettings = type === 'EMPAREJA2' && gameId && catalogReady
+    ? { ...(mechanics.current.settings ?? {}), catalogPairs: previewPairs }
+    : mechanics.current.settings
   const error = previewConfigurationError(type, settings ?? {}, t)
   const controls = <>
     {changed && <p role="status">{t('La configuración ha cambiado. La prueba se ha reiniciado con el borrador.', 'Settings changed. The preview restarted with the draft.')}</p>}
@@ -70,7 +121,7 @@ export default function GamePlayPreview({ gameType, settings, gameId, frame, sho
         language={language}
         {...frame}
         label={t('Vista en el móvil del participante', 'Participant phone view')}>
-        <PlayableGamePreview key={`${type}:${gameId ?? ''}:${signature}:${reset}`} gameType={type} settings={mechanics.current.settings ?? {}}
+        <PlayableGamePreview key={`${type}:${gameId ?? ''}:${signature}:${reset}`} gameType={type} settings={previewSettings ?? {}}
           gameId={gameId} />
       </ParticipantPhonePreview>}
   </section>
