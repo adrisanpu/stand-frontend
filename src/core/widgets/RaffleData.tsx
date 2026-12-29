@@ -22,7 +22,7 @@ interface GameDataRaffleWinner {
 
 interface GameDataResponse {
   ok: boolean
-  game?: { gameId: string; gameName: string; gameType: string; createdAt: string; maxPlayers: number }
+  game?: { gameId: string; gameName: string; gameType: string; createdAt: string; maxPlayers: number; raffleManualOnly?: boolean }
   playerCount?: number
   validatedCount?: number
   raffleWinners?: GameDataRaffleWinner[]
@@ -65,6 +65,7 @@ export default function RaffleData({ gameId, gameName, refreshInterval = 10000, 
   const [loading, setLoading] = useState(true)
   const [gameType, setGameType] = useState<string | null>(null)
   const [autoRaffleConfig, setAutoRaffleConfig] = useState<AutoRaffleConfig | null>(null)
+  const [raffleManualOnly, setRaffleManualOnly] = useState<boolean | null>(null)
   const autoRaffleInProgressRef = useRef(false)
 
   const calculateNextAutoRaffleTime = (config: AutoRaffleConfig): Date | null => {
@@ -92,17 +93,18 @@ export default function RaffleData({ gameId, gameName, refreshInterval = 10000, 
 
     // Re-read config on each poll so same-tab changes from Raffle.tsx are picked up
     const config = loadAutoRaffleConfig(gameId)
-    setAutoRaffleConfig(config)
-    if (config && config.enabled) {
-      setNextRaffleTime(calculateNextAutoRaffleTime(config))
+    // Fetch winners — throws on error so usePolling can apply backoff
+    const data = await api.get<GameDataResponse>(`/v2/events/by-name?gameName=${encodeURIComponent(gameName)}`)
+    if (!data.ok) throw new Error('API response not ok')
+    setRaffleManualOnly(data.game?.raffleManualOnly === true)
+    const effectiveConfig = data.game?.raffleManualOnly ? null : config
+    setAutoRaffleConfig(effectiveConfig)
+    if (effectiveConfig && effectiveConfig.enabled) {
+      setNextRaffleTime(calculateNextAutoRaffleTime(effectiveConfig))
     } else {
       setNextRaffleTime(null)
       setTimeUntilNext(null)
     }
-
-    // Fetch winners — throws on error so usePolling can apply backoff
-    const data = await api.get<GameDataResponse>(`/v2/events/by-name?gameName=${encodeURIComponent(gameName)}`)
-    if (!data.ok) throw new Error('API response not ok')
 
     if (data.game?.gameType) {
       setGameType(data.game.gameType)
@@ -126,7 +128,7 @@ export default function RaffleData({ gameId, gameName, refreshInterval = 10000, 
   const { isStale } = usePolling(fetchData, [gameId, gameName], { interval: refreshInterval })
 
   const triggerAutoRaffle = useCallback(async () => {
-    if (autoRaffleInProgressRef.current || !gameId) return
+    if (autoRaffleInProgressRef.current || !gameId || raffleManualOnly !== false) return
     autoRaffleInProgressRef.current = true
 
     try {
@@ -162,7 +164,7 @@ export default function RaffleData({ gameId, gameName, refreshInterval = 10000, 
     } finally {
       autoRaffleInProgressRef.current = false
     }
-  }, [gameId])
+  }, [gameId, raffleManualOnly, fetchData])
 
   // Update time until next raffle every second
   useEffect(() => {
@@ -196,6 +198,7 @@ export default function RaffleData({ gameId, gameName, refreshInterval = 10000, 
     if (!gameId) return
 
     const handleStorageChange = (e: StorageEvent) => {
+      if (raffleManualOnly !== false) return
       if (e.key === getStorageKey(gameId)) {
         const config: AutoRaffleConfig | null = e.newValue ? JSON.parse(e.newValue) : null
         setAutoRaffleConfig(config)
@@ -211,7 +214,7 @@ export default function RaffleData({ gameId, gameName, refreshInterval = 10000, 
 
     window.addEventListener('storage', handleStorageChange)
     return () => window.removeEventListener('storage', handleStorageChange)
-  }, [gameId])
+  }, [gameId, raffleManualOnly])
 
   const formatTime = (seconds: number): string => {
     if (seconds < 60) {

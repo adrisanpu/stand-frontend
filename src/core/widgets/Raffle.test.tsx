@@ -72,3 +72,80 @@ it('blocks the selector on load failure and supports retry', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }))
   await waitFor(() => expect(screen.getByLabelText('Mostrar sorteo en el home')).toBeEnabled())
 })
+
+it('disables automatic draws for the Instagram raffle and marks manual launches', async () => {
+  vi.mocked(api.get).mockResolvedValue({ ok: true, configRevision: 4, game: { raffleManualOnly: true } })
+  vi.mocked(api.post).mockResolvedValue({ gameId: 'ABC123', winners: ['Ana'] })
+  render(<Raffle gameId="ABC123" onBack={vi.fn()} onClose={vi.fn()} />)
+  expect(await screen.findByText('Este sorteo solo se puede lanzar manualmente.')).toBeInTheDocument()
+  expect(screen.queryByRole('switch', { name: 'Activar sorteo automático' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Ejecutar sorteo' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+    '/v2/events/ABC123/raffle',
+    { gameId: 'ABC123', numberOfWinners: 1, applicableOnlyValidated: false, manual: true, eligibilityMode: 'all' },
+    { 'Idempotency-Key': expect.any(String) },
+  ))
+})
+
+it('waits for the durable raffle result and shows notification status', async () => {
+  vi.mocked(api.get)
+    .mockResolvedValueOnce({ ok: true, configRevision: 4, game: { raffleManualOnly: true } })
+    .mockResolvedValueOnce({
+      ok: true, configRevision: 4,
+      game: { raffleManualOnly: true, raffleDraw: { id: 'draw1', state: 'complete', winners: ['Ana'] } },
+      raffleWinners: [{ playerId: 1, username: 'Ana', noticeStatus: 'email_sent' }],
+    })
+
+  vi.mocked(api.post).mockResolvedValue({ gameId: 'ABC123', state: 'running', drawId: 'draw1' })
+  render(<Raffle gameId="ABC123" onBack={vi.fn()} onClose={vi.fn()} />)
+  await screen.findByText('Este sorteo solo se puede lanzar manualmente.')
+  fireEvent.click(screen.getByRole('button', { name: 'Ejecutar sorteo' }))
+  expect(await screen.findByText('Ana: Avisado por email')).toBeInTheDocument()
+  expect(screen.getByText('¡Ganadores del Sorteo!')).toBeInTheDocument()
+})
+
+it('sends the questionnaire eligibility separately from validation', async () => {
+  vi.mocked(api.get).mockResolvedValue({ ok: true, configRevision: 4, game: { raffleManualOnly: true } })
+  vi.mocked(api.post).mockResolvedValue({ gameId: 'ABC123', winners: [] })
+  render(<Raffle gameId="ABC123" onBack={vi.fn()} onClose={vi.fn()} />)
+  await screen.findByText('Este sorteo solo se puede lanzar manualmente.')
+  fireEvent.change(screen.getByLabelText('Aplicable a'), { target: { value: 'quiz' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Ejecutar sorteo' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+    '/v2/events/ABC123/raffle',
+    expect.objectContaining({ eligibilityMode: 'quiz', applicableOnlyValidated: true }),
+    expect.anything(),
+  ))
+})
+
+it('resumes a running draw and reports failure without displaying winners', async () => {
+  vi.mocked(api.get)
+    .mockResolvedValueOnce({
+      ok: true, configRevision: 4,
+      game: { raffleManualOnly: true, raffleDraw: { id: 'draw1', state: 'running', checked: 5 } },
+    })
+    .mockResolvedValueOnce({
+      ok: true, configRevision: 4,
+      game: { raffleManualOnly: true, raffleDraw: { id: 'draw1', state: 'failed', error: 'InstagramVerificationUnavailable' } },
+    })
+  render(<Raffle gameId="ABC123" onBack={vi.fn()} onClose={vi.fn()} />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se han seleccionado ganadores')
+  expect(screen.queryByText('¡Ganadores del Sorteo!')).not.toBeInTheDocument()
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('reconciles an unconfirmed launch before allowing another draw', async () => {
+  vi.mocked(api.get)
+    .mockResolvedValueOnce({ ok: true, configRevision: 4, game: { raffleManualOnly: true } })
+    .mockResolvedValue({
+      ok: true, configRevision: 4,
+      game: { raffleManualOnly: true, raffleDraw: { id: 'draw-new', state: 'running', checked: 1 } },
+    })
+  vi.mocked(api.post).mockRejectedValue(Object.assign(new Error('Offline'), { isNetworkError: true }))
+  render(<Raffle gameId="ABC123" onBack={vi.fn()} onClose={vi.fn()} />)
+  await screen.findByText('Este sorteo solo se puede lanzar manualmente.')
+  fireEvent.click(screen.getByRole('button', { name: 'Ejecutar sorteo' }))
+  expect(await screen.findByText(/Verificando participantes:/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Ejecutando sorteo...' })).toBeDisabled()
+  expect(api.post).toHaveBeenCalledTimes(2)
+})

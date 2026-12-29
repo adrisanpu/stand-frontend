@@ -7,13 +7,14 @@ import { useParticipantLanguage } from './participantLanguage'
 import PrizeEmailNotice from './PrizeEmailNotice'
 import ParticipantInstagramFollow from './ParticipantInstagramFollow'
 
-export default function NativePrizeClaims({ gameId, playerToken, initialAwards, initialUnavailable = [], initialEmailOnly = false, initialInstagram = null, refreshOnMount = false, onOutcomeChange }: {
+export default function NativePrizeClaims({ gameId, playerToken, initialAwards, initialUnavailable = [], initialEmailOnly = false, initialInstagram = null, refreshOnMount = false, onOutcomeChange, onDelivered }: {
   gameId: string; playerToken: string; initialAwards: NativePrizeAward[]
   initialUnavailable?: NonNullable<PlayerResponse['prizeUnavailable']>
   initialEmailOnly?: boolean
   initialInstagram?: PlayerResponse['instagram'] | null
   refreshOnMount?: boolean
   onOutcomeChange?: (outcome: PrizeOutcome) => void
+  onDelivered?: () => void
 }) {
   const [awards, setAwards] = useState<NativePrizeAward[]>(initialAwards)
   const awardsRef = useRef(awards)
@@ -24,6 +25,9 @@ export default function NativePrizeClaims({ gameId, playerToken, initialAwards, 
   const [instagramDm, setInstagramDm] = useState(initialAwards.some(award => award.deliveryChannels?.instagram === true))
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [error, setError] = useState(false)
+  useEffect(() => {
+    if (awards.some(award => award.state === 'delivered')) onDelivered?.()
+  }, [awards, onDelivered])
   useEffect(() => {
     let cancelled = false
     const refresh = async () => {

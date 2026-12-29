@@ -62,12 +62,15 @@ it('shows a web fallback QR for an Instagram delivery failure', () => {
 
 it('updates collection state and removes the consumed QR', async () => {
   vi.useFakeTimers()
+  const onDelivered = vi.fn()
   vi.mocked(publicApi.getPlayer).mockResolvedValue({
     ok: true, gameId: 'GAME', gameType: 'T1MER', playerToken: 'session', assignment: null, prizes: [],
     nativePrizes: [{ ...award, state: 'delivered', token: null }],
   })
-  render(<NativePrizeClaims gameId="GAME" playerToken="session" initialAwards={[award]} />)
+  render(<NativePrizeClaims gameId="GAME" playerToken="session" initialAwards={[award]} onDelivered={onDelivered} />)
+  expect(onDelivered).not.toHaveBeenCalled()
   await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+  expect(onDelivered).toHaveBeenCalled()
   expect(screen.queryByText('claim-token')).not.toBeInTheDocument()
   expect(screen.getByText('Mirad la pantalla del evento para ver el resultado en vivo.')).toBeInTheDocument()
 })

@@ -497,6 +497,24 @@ export default function AnalyticsAdmin() {
                   </p>
                 </article>
               </div>
+              {igAnalytics.linkedAccounts && (
+                <div>
+                  <h3 className="font-semibold">{t('Cuentas de participantes vinculadas', 'Linked participant accounts')}</h3>
+                  <p className="mt-1 text-xs text-textSub">
+                    {t('Incluye cuentas vinculadas sigan o no el perfil; no indica cuándo empezaron a seguirlo.',
+                      'Includes linked accounts whether or not they follow the profile; it does not indicate when they followed.')}
+                  </p>
+                  {igAnalytics.linkedAccounts.length === 0
+                    ? <p className="mt-2 text-sm text-textSub">{t('Todavía no hay cuentas vinculadas.', 'No accounts linked yet.')}</p>
+                    : <ul className="mt-2 flex max-h-48 flex-wrap gap-2 overflow-y-auto">
+                      {igAnalytics.linkedAccounts.map((account, index) => (
+                        <li key={index} className="rounded-lg border border-current/10 px-2 py-1 text-sm">
+                          {account.username ? `@${account.username}` : t('Nombre no disponible', 'Username unavailable')}
+                        </li>
+                      ))}
+                    </ul>}
+                </div>
+              )}
             </section>
           )}
           <div className="grid gap-5 lg:grid-cols-2">

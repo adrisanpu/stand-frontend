@@ -54,6 +54,8 @@ export async function buildClientWorkbook(
         participation.awards.map(award => award.awardedAt || '').join('\n'),
         participation.awards.map(award => award.deliveryChannel || '').join('\n'),
         participation.awards.map(award => award.awardState || '').join('\n'),
+        participation.instagramUsername ? `@${participation.instagramUsername}`
+          : participation.instagramLinked ? 'Nombre no disponible' : '',
       ])
       groups.set(participation.gameId, group)
     }
@@ -73,7 +75,7 @@ export async function buildClientWorkbook(
     usedNames.add(name.toLocaleLowerCase())
     const sheet = workbook.addWorksheet(name)
     sheet.addRow(['nombre_cliente', 'email', 'telefono', 'fecha', 'nombre_premio',
-      'origen_premio', 'condicion_premio', 'fecha_premio', 'entrega_premio', 'estado_premio'])
+      'origen_premio', 'condicion_premio', 'fecha_premio', 'entrega_premio', 'estado_premio', 'instagram'])
     for (const row of group.rows) {
       if (row.some(value => value.length > 32767)) throw new Error(`Excel cell limit exceeded for ${gameId}`)
       sheet.addRow(row)

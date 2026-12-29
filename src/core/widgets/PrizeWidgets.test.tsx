@@ -51,6 +51,7 @@ it('shows raffle winners in a visible list with delivery controls', async () => 
       { playerId: 2, username: 'Bob', prizeDelivered: false },
     ],
   })
+
   vi.mocked(api.put).mockResolvedValue({ ok: true })
   render(<RaffleData gameId="GAME" gameName="Event" compact />)
   expect(await screen.findByText('Ganadores (2)')).toBeInTheDocument()
@@ -62,6 +63,18 @@ it('shows raffle winners in a visible list with delivery controls', async () => 
     gameId: 'GAME',
     settings: { prizeDelivered: { gameType: 'EMPAREJA2', playerId: 2, delivered: true } },
   }))
+})
+
+it('ignores a saved automatic timer and storage changes for a manual-only raffle', async () => {
+  const config = JSON.stringify({ enabled: true, intervalMinutes: 1, lastAutoRaffleTime: Date.now() })
+  localStorage.setItem('raffle_auto_GAME', config)
+  vi.mocked(api.get).mockResolvedValue({
+    ok: true, game: { gameType: 'EMPAREJA2', raffleManualOnly: true }, raffleWinners: [],
+  })
+  render(<RaffleData gameId="GAME" gameName="Event" />)
+  expect(await screen.findByText('No hay ganadores aún')).toBeInTheDocument()
+  act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'raffle_auto_GAME', newValue: config })))
+  expect(screen.queryByText('Próximo en:')).not.toBeInTheDocument()
 })
 
 it('rotates through every prize with its counters', async () => {

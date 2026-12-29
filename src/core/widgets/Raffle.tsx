@@ -2,7 +2,7 @@ import IconButton from '../ui/IconButton'
 import ConfigurationActions from '../ui/ConfigurationActions'
 import { useState, useEffect, useRef } from 'react'
 import { api } from '../../api/api'
-import { drawRaffle } from '../../api/raffle'
+import { drawRaffle, type RaffleDraw } from '../../api/raffle'
 import { useEventConfiguration } from '../../api/eventConfiguration'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 
@@ -48,6 +48,13 @@ const saveAutoRaffleConfig = (gameId: string | undefined, config: AutoRaffleConf
 }
 
 type EligibilityMode = 'all' | 'quiz' | 'validated'
+type NoticeWinner = { playerId: number; username?: string | null; noticeStatus?: string }
+type RaffleResponse = {
+  ok: boolean
+  configRevision: number
+  game?: { showRaffleOnHome?: boolean; raffleManualOnly?: boolean; raffleDraw?: RaffleDraw }
+  raffleWinners?: NoticeWinner[]
+}
 
 function translateRaffleError(message: string, t: (spanish: string, english?: string) => string): string {
   const knownErrors: Record<string, string> = {
@@ -62,9 +69,14 @@ function translateRaffleError(message: string, t: (spanish: string, english?: st
 export default function Raffle({ onBack, onClose, gameId, gameType, onVisibilitySaved, embedded = false, onBusyChange, onReadyChange }: RaffleProps) {
   const { t } = useOperatorLanguage()
   const [homeVisibility, setHomeVisibility] = useState<{ gameId: string; enabled: boolean } | null>(null)
+  const [manualOnly, setManualOnly] = useState<boolean | null>(null)
   const [visibilityError, setVisibilityError] = useState<string | null>(null)
   const [visibilitySaving, setVisibilitySaving] = useState(false)
   const [visibilityLoadVersion, setVisibilityLoadVersion] = useState(0)
+  const [drawState, setDrawState] = useState<RaffleDraw | null>(null)
+  const [noticeWinners, setNoticeWinners] = useState<NoticeWinner[]>([])
+  const [pollError, setPollError] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const visibilityBusy = useRef(false)
   const running = useRef(false)
   const visibilityGeneration = useRef(0)
@@ -73,14 +85,21 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
   useEffect(() => {
     const generation = ++visibilityGeneration.current
     setHomeVisibility(null)
+    setManualOnly(null)
+    setDrawState(null)
+    setNoticeWinners([])
+    setUnconfirmed(false)
     setVisibilityError(null)
     if (!gameId) return
-    void api.get<{ ok: boolean; configRevision: number; game?: { showRaffleOnHome?: boolean } }>(
+    void api.get<RaffleResponse>(
       `/v2/events/${encodeURIComponent(gameId)}`,
     ).then((response) => {
       if (visibilityGeneration.current !== generation) return
       if (!response.ok || !response.game) throw new Error('Invalid game response')
       loadRevision(response)
+      setManualOnly(response.game.raffleManualOnly === true)
+      setDrawState(response.game.raffleDraw ?? null)
+      setNoticeWinners((response.raffleWinners ?? []).filter(winner => winner.noticeStatus))
       setHomeVisibility({ gameId, enabled: response.game.showRaffleOnHome !== false })
     }).catch(() => {
       if (visibilityGeneration.current === generation) {
@@ -117,11 +136,38 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [winners, setWinners] = useState<string[] | null>(null)
+  const busy = isRunning || drawState?.state === 'running'
+  const pendingNotice = noticeWinners.some(winner => winner.noticeStatus === 'pending')
+  useEffect(() => {
+    if (!gameId || (drawState?.state !== 'running' && !pendingNotice)) return
+    let active = true
+    const refresh = async () => {
+      try {
+        const response = await api.get<RaffleResponse>(`/v2/events/${encodeURIComponent(gameId)}`)
+        if (!active || !response.ok || !response.game) return
+        setPollError(false)
+        setDrawState(response.game.raffleDraw ?? null)
+        setNoticeWinners((response.raffleWinners ?? []).filter(winner => winner.noticeStatus))
+      } catch {
+        if (active) setPollError(true)
+      }
+    }
+    const timer = window.setInterval(() => { void refresh() }, 5000)
+    void refresh()
+    return () => { active = false; window.clearInterval(timer) }
+  }, [gameId, drawState?.state, pendingNotice])
+  useEffect(() => {
+    if (drawState?.state === 'complete') setWinners(drawState.winners ?? [])
+    if (drawState?.state === 'failed') {
+      setError(t('No se pudo completar el sorteo. No se han seleccionado ganadores; revisa la conexión de Instagram y vuelve a intentarlo.',
+        'The raffle could not be completed. No winners were selected; check the Instagram connection and try again.'))
+    }
+  }, [drawState, t])
   const readyCallback = useRef(onReadyChange)
   readyCallback.current = onReadyChange
   useEffect(() => {
-    readyCallback.current?.(homeVisibility?.gameId === gameId && !visibilitySaving && !isRunning && !visibilityError && !error)
-  }, [homeVisibility, gameId, visibilitySaving, isRunning, visibilityError, error])
+    readyCallback.current?.(homeVisibility?.gameId === gameId && !visibilitySaving && !busy && !visibilityError && !error)
+  }, [homeVisibility, gameId, visibilitySaving, busy, visibilityError, error])
 
   // Auto raffle: solo activar/desactivar e intervalo. El resto (número de ganadores, aplicable a) se toma de los inputs del sorteo manual.
   const [autoRaffleEnabled, setAutoRaffleEnabled] = useState<boolean>(false)
@@ -194,7 +240,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
   }
 
   const runRaffle = async () => {
-    if (running.current || visibilityBusy.current) return
+    if (running.current || visibilityBusy.current || drawState?.state === 'running' || unconfirmed) return
     if (!gameId) {
       setError('No hay gameId disponible')
       return
@@ -202,6 +248,10 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
 
     if (numberOfWinners < 1) {
       setError('El número de ganadores debe ser al menos 1')
+      return
+    }
+    if (manualOnly && numberOfWinners > 96) {
+      setError(t('El máximo es 96 ganadores por sorteo.', 'The maximum is 96 winners per raffle.'))
       return
     }
 
@@ -215,8 +265,14 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
       const result = await drawRaffle({
         gameId,
         numberOfWinners,
-        applicableOnlyValidated
+        applicableOnlyValidated,
+        manual: true,
+        ...(manualOnly ? { eligibilityMode } : {}),
       })
+      if (result.state === 'running' && result.drawId) {
+        setDrawState({ id: result.drawId, state: 'running', checked: 0, eligible: 0 })
+        return
+      }
       if (result.winners && Array.isArray(result.winners)) {
         setWinners(result.winners)
 
@@ -242,7 +298,23 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
         throw new Error('Formato de respuesta inválido')
       }
     } catch (err: any) {
-      setError(err.message || 'Error al ejecutar el sorteo')
+      const uncertain = err?.isNetworkError === true || err?.status >= 500 || err?.code === 'OperationPending'
+      if (uncertain) {
+        try {
+          const response = await api.get<RaffleResponse>(`/v2/events/${encodeURIComponent(gameId)}`)
+          const current = response.game?.raffleDraw
+          if (current && current.id !== drawState?.id) {
+            setDrawState(current)
+            setNoticeWinners((response.raffleWinners ?? []).filter(winner => winner.noticeStatus))
+            return
+          }
+        } catch { /* The draw may still be running; do not start another. */ }
+        setUnconfirmed(true)
+        setError(t('No se pudo confirmar el lanzamiento. Recarga la página y comprueba el estado antes de intentarlo de nuevo.',
+          'The launch could not be confirmed. Reload the page and check its status before trying again.'))
+      } else {
+        setError(err.message || 'Error al ejecutar el sorteo')
+      }
     } finally {
       running.current = false
       onBusyChange?.(false)
@@ -327,7 +399,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
         </label>
         <label htmlFor="number-of-winners" className="min-w-0 space-y-1 text-sm text-textSub">
           <span className="block">{t('Número de ganadores', 'Number of winners')}</span>
-          <input id="number-of-winners" type="number" min="1" value={numberOfWinners}
+          <input id="number-of-winners" type="number" min="1" max={manualOnly ? 96 : undefined} value={numberOfWinners}
             onChange={(e) => handleNumberChange(e.target.value)} className={`${field} w-full tabular-nums`} />
         </label>
       </div>
@@ -335,7 +407,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
         <span id="raffle-home-label" className="text-sm">{t('Mostrar sorteo en el home', 'Show raffle on the home screen')}</span>
         <button type="button" role="switch" aria-labelledby="raffle-home-label"
           aria-checked={homeVisibility?.enabled !== false}
-          disabled={homeVisibility?.gameId !== gameId || !gameId || visibilitySaving || isRunning}
+          disabled={homeVisibility?.gameId !== gameId || !gameId || visibilitySaving || busy}
           onClick={() => void saveHomeVisibility(homeVisibility?.enabled === false)}
           className={toggle(homeVisibility?.enabled !== false)}>
           <span aria-hidden="true" className={knob(homeVisibility?.enabled !== false)} />
@@ -350,16 +422,21 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
     <section aria-labelledby="raffle-manual-title" className={section}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id="raffle-manual-title" className={heading}>{t('Lanzamiento manual', 'Manual launch')}</h3>
-        <button type="button" onClick={runRaffle} disabled={isRunning || visibilitySaving || numberOfWinners < 1}
+        <button type="button" onClick={runRaffle} disabled={busy || unconfirmed || visibilitySaving || numberOfWinners < 1}
           className="inline-flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/20 px-4 py-2 font-medium transition-colors hover:bg-primary/30 disabled:cursor-not-allowed disabled:opacity-50">
-          <svg aria-hidden="true" className={`h-5 w-5 ${isRunning ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={isRunning
+          <svg aria-hidden="true" className={`h-5 w-5 ${busy ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={busy
               ? 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15'
               : 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z'} />
           </svg>
-          {isRunning ? t('Ejecutando sorteo...', 'Running raffle...') : t('Ejecutar sorteo', 'Run raffle')}
+          {busy ? t('Ejecutando sorteo...', 'Running raffle...') : t('Ejecutar sorteo', 'Run raffle')}
         </button>
       </div>
+      {drawState?.state === 'running' && <p role="status" className="text-sm text-textSub">
+        {t('Verificando participantes:', 'Checking participants:')} {drawState.checked ?? 0}
+        {' · '}{t('Elegibles:', 'Eligible:')} {drawState.eligible ?? 0}
+        {pollError && ` · ${t('Sin conexión; se sigue comprobando.', 'Offline; still checking.')}`}
+      </p>}
       {error && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/20 p-3 text-sm text-red-400">
         {translateRaffleError(error, t)}
       </p>}
@@ -375,9 +452,28 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
             : <p className="text-sm text-textSub">{t('No hay participantes elegibles.', 'There are no eligible participants.')}</p>}
         </div>
       </>}
+      {noticeWinners.length > 0 && <div className="space-y-1 text-sm text-textSub">
+        <p className="font-medium">{t('Avisos a ganadores', 'Winner notifications')}</p>
+        {noticeWinners.map(winner => {
+          const labels: Record<string, string> = {
+            pending: t('Pendiente', 'Pending'),
+            instagram_sent: t('Avisado por Instagram', 'Notified on Instagram'),
+            email_sent: t('Avisado por email', 'Notified by email'),
+            on_screen: t('Disponible en pantalla', 'Available on screen'),
+            uncertain: t('Envío sin confirmar: requiere atención', 'Delivery unconfirmed: attention required'),
+            manual: t('Requiere atención manual', 'Manual attention required'),
+            prize_unavailable: t('Premio no disponible: requiere atención', 'Prize unavailable: attention required'),
+          }
+          return <p key={winner.playerId}>{winner.username || `${t('Jugador', 'Player')} ${winner.playerId}`}: {labels[winner.noticeStatus ?? ''] ?? t('Requiere atención manual', 'Manual attention required')}</p>
+        })}
+      </div>}
     </section>
 
-    <section aria-labelledby="raffle-auto-title" className={section}>
+    {manualOnly === true && <p className="text-sm text-textSub">{t(
+      'Este sorteo solo se puede lanzar manualmente.',
+      'This raffle can only be launched manually.',
+    )}</p>}
+    {manualOnly === false && <section aria-labelledby="raffle-auto-title" className={section}>
       <h3 id="raffle-auto-title" className={heading}>{t('Sorteo automático', 'Automatic raffle')}</h3>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" role="switch" aria-checked={autoRaffleEnabled}
@@ -405,7 +501,7 @@ export default function Raffle({ onBack, onClose, gameId, gameType, onVisibility
         'Usa las condiciones y el número de ganadores de arriba. Se lanza mientras la pantalla del sorteo está abierta.',
         'Uses the conditions and number of winners above. It runs while the raffle screen is open.',
       )}</p>
-    </section>
+    </section>}
   </div>
 
   if (embedded) return body

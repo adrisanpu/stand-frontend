@@ -417,6 +417,22 @@ describe('ParticipantShell STACK integration', () => {
     expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeEnabled()
     expect(screen.getByText('Sol')).toBeInTheDocument()
   })
+  it('shows the raffle after a collected prize even before the game result', async () => {
+    vi.mocked(publicApi.getGame).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', isActive: true,
+      playMode: 'mobile', joinChannel: 'web', playerCount: 1, validatedCount: 0,
+      recentPairs: [], joinUrl: '', raffleEntry: { mode: 'automatic', prizeName: 'Camiseta' },
+    })
+    const pair = { playerId: 7, characterId: 1, characterName: 'Sol', partnerCharacterName: 'Luna', validationCode: 5678, validated: false }
+    savePlayerSession('GAME1234', 'token', pair)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue({
+      ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', playerToken: 'token', assignment: pair, prizes: [],
+      nativePrizes: [{ id: 'collected', name: 'SHOT', state: 'delivered', token: null }],
+    })
+    renderParticipant()
+    expect(await screen.findByText('Hay un sorteo: Camiseta')).toBeInTheDocument()
+    expect(screen.getByText(/si cumples las condiciones/)).toBeInTheDocument()
+  })
   it('restores an existing STACK session after definitive closure even when paused', async () => {
     vi.mocked(publicApi.getGame).mockResolvedValue({
       ok: true, gameId: 'GAME1234', gameType: 'STACK', isActive: false,

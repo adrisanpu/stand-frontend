@@ -346,7 +346,7 @@ export default function ClientsAdmin() {
             <thead>
               <tr>
                 <th scope="col"><span className="sr-only">{t('Selección', 'Selection')}</span></th>
-                {[t('Cliente', 'Client'), t('Email', 'Email'), t('Teléfono', 'Phone'), t('Participaciones', 'Participations')]
+                {[t('Cliente', 'Client'), t('Email', 'Email'), t('Teléfono', 'Phone'), 'Instagram', t('Participaciones', 'Participations')]
                   .map(label => <th key={label} scope="col" className="whitespace-nowrap">{label}</th>)}
               </tr>
             </thead>
@@ -376,10 +376,18 @@ export default function ClientsAdmin() {
                       </th>
                       <td className="whitespace-nowrap">{client.email}</td>
                       <td className="whitespace-nowrap">{client.phone || <span className="text-textSub">—</span>}</td>
+                      <td>
+                        {(client.instagramUsernames ?? []).map(name => `@${name}`).join(', ')}
+                        {client.instagramUsernameUnavailable && <>
+                          {!!client.instagramUsernames?.length && ', '}
+                          <span className="text-textSub">{t('Nombre no disponible', 'Username unavailable')}</span>
+                        </>}
+                        {!client.instagramUsernames?.length && !client.instagramUsernameUnavailable && <span className="text-textSub">—</span>}
+                      </td>
                       <td className="tabular-nums">{client.participationCount}</td>
                     </tr>
                     {isSelected && <tr className="bg-primary/5">
-                      <td colSpan={5} className="px-3 pb-3">{historyPanel}</td>
+                      <td colSpan={6} className="px-3 pb-3">{historyPanel}</td>
                     </tr>}
                   </Fragment>
                 )

@@ -15,6 +15,7 @@ import { GAME_ACCESS_CAPABILITIES, resolveGameAccess } from '../settings/gameAcc
 import JoinForm from './JoinForm'
 import ParticipantQuiz from './ParticipantQuiz'
 import ParticipantPrizePromo from './ParticipantPrizePromo'
+import ParticipantRaffleNotice from './ParticipantRaffleNotice'
 import AssignmentView from './AssignmentView'
 import ValidateView from './ValidateView'
 import ResultView from './ResultView'
@@ -164,9 +165,18 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const [overlayExiting, setOverlayExiting] = useState(false)
   const [prizeOutcome, setPrizeOutcome] = useState<PrizeOutcome>('pending')
   const [nativeAwards, setNativeAwards] = useState<NativePrizeAward[]>([])
+  const [collectedPrize, setCollectedPrize] = useState<{ gameId: string; playerToken: string } | null>(null)
   const [prizeUnavailable, setPrizeUnavailable] = useState<NonNullable<PlayerResponse['prizeUnavailable']>>([])
   const [prizeEmailOnly, setPrizeEmailOnly] = useState(false)
   const [recoveryLatencyMs, setRecoveryLatencyMs] = useState(0)
+  const handlePrizeDelivered = useCallback(() => {
+    if (playerToken) setCollectedPrize(previous => previous?.gameId === gameId && previous.playerToken === playerToken
+      ? previous : { gameId, playerToken })
+  }, [gameId, playerToken])
+  const hasCollectedPrize = Boolean(playerToken && collectedPrize?.gameId === gameId
+    && collectedPrize.playerToken === playerToken)
+    || Boolean(stackPlayerPrizes?.awards.some(award => award.state === 'delivered'))
+    || Boolean(driveStackPrizes?.awards.some(award => award.state === 'delivered'))
 
   const currentGameMeta = gameMeta?.gameId === gameId ? gameMeta : null
   const gameType = currentGameMeta ? normalizeGameType(currentGameMeta.gameType) : ''
@@ -1650,7 +1660,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       initialEmailOnly={prizeEmailOnly}
                       refreshOnMount={nativePrizeVersion > 0}
                       onOutcomeChange={setPrizeOutcome}
+                      onDelivered={handlePrizeDelivered}
                     />
+                  )}
+                  {(step === 'result' || hasCollectedPrize) && playerToken && currentGameMeta?.raffleEntry && (
+                    <ParticipantRaffleNotice gameId={gameId} playerToken={playerToken} entry={currentGameMeta.raffleEntry} />
                   )}
                 </ParticipantQuiz>
               )}
@@ -1785,7 +1799,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
             />
           )}
           {(!sharedPrizeGame || !currentGameMeta?.lifecycleState || nativeAwards.length > 0) && playerToken
-            && <NativePrizeClaims key={`${gameId}:${playerToken}`} gameId={gameId} playerToken={playerToken} initialAwards={nativeAwards} initialUnavailable={prizeUnavailable} initialEmailOnly={prizeEmailOnly} onOutcomeChange={setPrizeOutcome} />}
+            && <NativePrizeClaims key={`${gameId}:${playerToken}`} gameId={gameId} playerToken={playerToken} initialAwards={nativeAwards} initialUnavailable={prizeUnavailable} initialEmailOnly={prizeEmailOnly} onOutcomeChange={setPrizeOutcome} onDelivered={handlePrizeDelivered} />}
+          {(step === 'result' || hasCollectedPrize) && playerToken && currentGameMeta?.raffleEntry && (
+            <ParticipantRaffleNotice gameId={gameId} playerToken={playerToken} entry={currentGameMeta.raffleEntry} />
+          )}
           </ParticipantQuiz>}
         </div>
         </div>

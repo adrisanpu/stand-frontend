@@ -9,13 +9,15 @@ const history: ClientHistory = {
   client,
   participations: [
     { gameId: 'ONE', gameName: 'Feria', gameType: 'STACK', joinedAt: '2026-01-01', name: 'Ana', phone: null,
+      instagramUsername: 'ana_insta', instagramLinked: true,
       awards: [
         { id: '1', name: '=Premio', source: 'stand', condition: 'ranking', awardedAt: '2026-01-02', awardState: 'delivered',
           kivlyAssignmentState: null, emailState: null, deliveryChannel: 'email', collected: true, collectedAt: null },
         { id: '2', name: 'Segundo', source: 'kivly', condition: null, awardedAt: null, awardState: 'confirmed',
           kivlyAssignmentState: 'confirmed', emailState: null, deliveryChannel: 'wallet', collected: false, collectedAt: null },
       ] },
-    { gameId: 'TWO', gameName: 'Feria', gameType: 'STACK', joinedAt: null, name: null, phone: null, awards: [] },
+    { gameId: 'TWO', gameName: 'Feria', gameType: 'STACK', joinedAt: null, name: null, phone: null,
+      instagramUsername: null, instagramLinked: true, awards: [] },
   ],
 }
 beforeEach(() => { vi.clearAllMocks() })
@@ -29,9 +31,9 @@ it('writes one sheet per game and one row per participation, with text cells and
   expect(first.rowCount).toBe(2)
   expect(first.getCell('A2').value).toBe('=Ana')
   expect(first.getCell('A2').type).toBe(3)
-  expect(Array.from({ length: 10 }, (_, index) => first.getRow(1).getCell(index + 1).value)).toEqual([
+  expect(Array.from({ length: 11 }, (_, index) => first.getRow(1).getCell(index + 1).value)).toEqual([
     'nombre_cliente', 'email', 'telefono', 'fecha', 'nombre_premio',
-    'origen_premio', 'condicion_premio', 'fecha_premio', 'entrega_premio', 'estado_premio'])
+    'origen_premio', 'condicion_premio', 'fecha_premio', 'entrega_premio', 'estado_premio', 'instagram'])
   expect(first.getCell('D2').value).toBe('2026-01-01')
   expect(first.getCell('E2').value).toBe('=Premio\nSegundo')
   expect(first.getCell('F2').value).toBe('stand\nkivly')
@@ -39,6 +41,8 @@ it('writes one sheet per game and one row per participation, with text cells and
   expect(first.getCell('H2').value).toBe('2026-01-02\n')
   expect(first.getCell('I2').value).toBe('email\nwallet')
   expect(first.getCell('J2').value).toBe('delivered\nconfirmed')
+  expect(first.getCell('K2').value).toBe('@ana_insta')
+  expect(book.worksheets[1].getCell('K2').value).toBe('Nombre no disponible')
   expect(book.worksheets[1].getCell('E2').value).toBe('')
   const filtered = new Workbook()
   await filtered.xlsx.load(new Uint8Array(await buildClientWorkbook([history], 'TWO')).buffer)

@@ -74,18 +74,20 @@ it('requires a manual inventory refresh before retrying an uncertain deletion', 
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar inventario' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Eliminar de STAND y Kivly' })).toBeEnabled())
 })
-it('shows stock and total distributed in the summary row', async () => {
+it('shows active sub-stocks, total distributed and total redeemed in the summary row', async () => {
   mount()
   const gift = await row('Gift')
   expect(screen.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual([
-    'Selección', 'Modelo', 'Nombre', 'Origen', 'Stock', 'Repartidos totales',
+    'Selección', 'Modelo', 'Nombre', 'Origen', 'En juego', 'Repartidos totales', 'Canjeados totales',
   ])
-  expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^10$/)
+  expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^5$/)
   expect(gift.getAllByRole('cell')[4]).toHaveTextContent(/^10$/)
+  expect(gift.getAllByRole('cell')[5]).toHaveTextContent(/^3$/)
   expect(gift.queryByRole('img')).not.toBeInTheDocument()
   const coffee = await row('Coffee')
   expect(coffee.getAllByRole('cell')[3]).toHaveTextContent(/^0$/)
   expect(coffee.getAllByRole('cell')[4]).toHaveTextContent('0')
+  expect(coffee.getAllByRole('cell')[5]).toHaveTextContent('Desconocido')
   expect(screen.queryByText(/Modo anterior: cada partida conserva/)).not.toBeInTheDocument()
   await selectPrize('Gift')
   expect(gift.queryByRole('textbox')).not.toBeInTheDocument()
@@ -117,6 +119,7 @@ it('keeps the latest reservations when automatic refresh responses arrive out of
   vi.mocked(prizeInventoryApi.get).mockImplementationOnce(() => new Promise(resolve => { resolveOlder = resolve }))
   const older = structuredClone(data)
   fireEvent.focus(window)
+  data.catalog[0].games[0].limit = 12
   data.catalog[0].reservation = { total: 12, available: 12, assigned: 0, redeemed: 0, error: null }
   fireEvent.focus(window)
   const stockCell = () => within(screen.getByRole('rowheader', { name: 'Gift' }).closest('tr')!).getAllByRole('cell')[3]
@@ -149,8 +152,8 @@ it('shows read-only sub-stocks with a per-event chart below the selected row; a 
   const giftRow = screen.getByRole('rowheader', { name: 'Gift' }).closest('tr')!
   const detail = screen.getByRole('region', { name: 'Detalle: Gift' })
   expect(giftRow.nextElementSibling).toContainElement(detail)
-  expect(await within(detail).findByRole('img', { name: 'Disponible: 2 (40%) · Repartido: 2 (40%) · Canjeado: 1 (20%)' })).toBeInTheDocument()
-  expect(within(detail).getByRole('img', { name: 'Disponible: 15 (100%) · Repartido: 0 (0%) · Canjeado: 0 (0%)' })).toBeInTheDocument()
+  expect(await within(detail).findByRole('img', { name: 'Repartido: 2 (67%) · Canjeado: 1 (33%)' })).toBeInTheDocument()
+  expect(within(detail).getByRole('img', { name: 'Repartido: 0 (0%) · Canjeado: 0 (0%)' })).toBeInTheDocument()
   expect(within(detail).getByText('Inactiva')).toBeInTheDocument()
   const event = within(within(detail).getByRole('rowheader', { name: 'Event One' }).closest('tr')!)
   expect(event.getAllByRole('cell')[1]).toHaveTextContent(/^5$/)
@@ -172,7 +175,7 @@ it.each(['uninitialized', 'pending-history', 'invalid-counters'] as const)(
     if (state === 'invalid-counters') data.catalog[0].canjeados = 11
     mount()
     const gift = await row('Gift')
-    expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^10$/)
+    expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^5$/)
   },
 )
 
@@ -315,13 +318,33 @@ it('shows total distributed in the summary and per-event distributions in the de
   data.catalog[0].reservation = { total: 30, available: 25, assigned: 5, redeemed: 2, error: null }
   mount()
   const gift = await row('Gift')
-  expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^30$/)
+  expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^10$/)
   expect(gift.getAllByRole('cell')[4]).toHaveTextContent(/^10$/)
+  expect(gift.getAllByRole('cell')[5]).toHaveTextContent(/^3$/)
   await selectPrize('Gift')
   const detail = screen.getByRole('region', { name: 'Detalle: Gift' })
-  expect(within(detail).getByRole('img', { name: 'Disponible: 7 (70%) · Repartido: 2 (20%) · Canjeado: 1 (10%)' })).toBeInTheDocument()
-  expect(within(detail).getByRole('img', { name: 'Disponible: 18 (90%) · Repartido: 1 (5%) · Canjeado: 1 (5%)' })).toBeInTheDocument()
+  expect(within(detail).getByRole('img', { name: 'Repartido: 2 (67%) · Canjeado: 1 (33%)' })).toBeInTheDocument()
+  expect(within(detail).getByRole('img', { name: 'Repartido: 1 (50%) · Canjeado: 1 (50%)' })).toBeInTheDocument()
   expect(prizeInventoryApi.movements).not.toHaveBeenCalled()
+})
+
+it('ignores inactive missing sub-stocks while preserving their distribution', async () => {
+  data.catalog[0].games.push({ gameId: 'old', name: 'Old event', active: false, limit: null, assigned: 2, redeemed: 1 })
+  data.catalog[0].reservation = { total: null, available: null, assigned: 2, redeemed: 1, error: 'EventReservationRequired' }
+  mount()
+  const gift = await row('Gift')
+  expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^5$/)
+  await selectPrize('Gift')
+  expect(screen.getByRole('img', { name: 'Repartido: 1 (50%) · Canjeado: 1 (50%)' })).toBeInTheDocument()
+})
+
+it('shows zero in play when all sub-stocks are inactive', async () => {
+  data.catalog[0].games[0].active = false
+  mount()
+  const gift = await row('Gift')
+  expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^0$/)
+  expect(gift.getAllByRole('cell')[4]).toHaveTextContent(/^10$/)
+  expect(gift.getAllByRole('cell')[5]).toHaveTextContent(/^3$/)
 })
 
 it('reports missing reservation quantities instead of guessing a total', async () => {

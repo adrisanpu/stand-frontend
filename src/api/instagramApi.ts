@@ -44,6 +44,7 @@ export type InstagramEventAnalytics = {
     notFollowing: number
     conflicts: number
   }
+  linkedAccounts?: { username: string | null }[]
 }
 
 export const instagramApi = {

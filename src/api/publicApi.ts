@@ -127,6 +127,7 @@ export type PublicGameResponse = {
     consentVersion: string
   }
   prizeCatalog?: PrizeCatalog
+  raffleEntry?: { mode: 'instagram' | 'automatic'; prizeName: string | null }
   playerCount: number
   validatedCount: number
   recentPairs: Array<{ label: string; characterNames: string[]; validatedAt: string }>
@@ -564,6 +565,7 @@ export type PlayerResponse = {
   playerToken: string
   assignment: PlayerAssignment | null
   prizes: PlayerPrize[]
+  raffleEnrollment?: { enrolled: boolean }
   prizeCatalog?: PrizeCatalog
   rewardSummary?: import('./stackPrizes').StackPlayerPrizes
   nativePrizes?: NativePrizeAward[]
@@ -682,6 +684,13 @@ export const publicApi = {
       `${publicEvent(gameId)}/me/instagram/link`, { gameId, playerToken })
     if (data?.ok !== true || !data.instagram) throw new Error('Invalid Instagram link response')
     return data.instagram
+  },
+
+  async createInstagramRaffleLink(gameId: string, playerToken: string): Promise<string> {
+    const data = await participantPost<{ ok: boolean; chatUrl: string }>(
+      `${publicEvent(gameId)}/me/instagram/link`, { gameId, playerToken, purpose: 'raffle' })
+    if (data?.ok !== true || typeof data.chatUrl !== 'string') throw new Error('Invalid Instagram raffle link response')
+    return data.chatUrl
   },
 
   async checkInstagramFollow(gameId: string, playerToken: string): Promise<ParticipantInstagramState> {

@@ -10,7 +10,7 @@ import { AdminIcon, AdminIconButton } from './AdminIcon'
 
 const field = 'h-9 rounded-md border border-current/20 bg-surface px-2 text-sm min-w-0'
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
-const barColors = { available: 'bg-emerald-500', assigned: 'bg-red-500', redeemed: 'bg-[#9c6b6b]' }
+const barColors = { assigned: 'bg-red-500', redeemed: 'bg-[#9c6b6b]' }
 
 function GameShares({ prize }: { prize: InventoryPrize }) {
   const { t } = useOperatorLanguage()
@@ -18,11 +18,7 @@ function GameShares({ prize }: { prize: InventoryPrize }) {
     'Este premio aún no está asignado a ninguna partida.', 'This prize is not assigned to any event yet.')}</p>
   const gameBar = (gameId: string) => {
     const game = prize.games.find(item => item.gameId === gameId)
-    if (prize.reservation && game?.limit === null) return <span className="text-xs text-textSub">{t(
-      'Define el substock de esta partida.', 'Set this event\'s sub-stock.',
-    )}</span>
     if (prize.reservation && game?.assigned != null) return <DistributionBar parts={[
-      { key: 'available', label: t('Disponible', 'Available'), value: game.remaining ?? 0 },
       { key: 'assigned', label: t('Repartido', 'Assigned'), value: Math.max(game.assigned - (prize.source === 'kivly' ? 0 : game.redeemed ?? 0), 0) },
       ...(prize.source === 'kivly' ? [] : [{ key: 'redeemed' as const, label: t('Canjeado', 'Redeemed'), value: game.redeemed ?? 0 }]),
     ]} />
@@ -39,8 +35,8 @@ function GameShares({ prize }: { prize: InventoryPrize }) {
         <td className="p-2">{gameBar(game.gameId)}</td>
       </tr>)}</tbody>
     </table>
-    <p className="text-xs text-textSub">{t('Cada substock es una reserva exclusiva. El stock general es su suma. Se edita en Condiciones de cada partida.',
-      'Each sub-stock is an exclusive reservation. General stock is their sum. Edit it in each event\'s Conditions.')}</p>
+    <p className="text-xs text-textSub">{t('Cada substock es una reserva exclusiva. En juego suma los substocks activos. Se editan en Condiciones de cada partida.',
+      'Each sub-stock is an exclusive reservation. In play sums active sub-stocks. Edit them in each event\'s Conditions.')}</p>
   </div>
 }
 
@@ -332,7 +328,7 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
           <thead><tr>
             <th scope="col" className="p-2"><span className="sr-only">{t('Selección', 'Selection')}</span></th>
             {[t('Modelo', 'Model'), t('Nombre', 'Name'), t('Origen', 'Origin'),
-            t('Stock', 'Stock'), t('Repartidos totales', 'Total distributed')]
+            t('En juego', 'In play'), t('Repartidos totales', 'Total distributed'), t('Canjeados totales', 'Total redeemed')]
             .map(label => <th key={label} scope="col" className="p-2 whitespace-nowrap">{label}</th>)}</tr></thead>
           <tbody>{ids.map(id => {
             const item = entries.get(id)
@@ -344,6 +340,9 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
             const isChosen = chosenId === id
             const assigned = item ? item.inventory.assigned + item.inventory.historicalAssigned : 0
             const pending = item?.canjeados === null || !item ? null : assigned - item.canjeados
+            const activeGames = item?.games.filter(game => game.active) ?? []
+            const inPlay = activeGames.some(game => game.limit === null)
+              ? null : activeGames.reduce((total, game) => total + (game.limit ?? 0), 0)
             return <Fragment key={id}>
               <tr onClick={() => toggle(id)} aria-expanded={expanded}
                 className={`cursor-pointer border-t border-current/10 ${isChosen ? 'bg-primary/5' : ''}`}>
@@ -365,25 +364,26 @@ export default function PrizeInventory({ catalogVersion = 0, catalog = [], catal
                   </button>
                 </th>
                 <td className="p-2">{item?.source === 'kivly' ? 'Kivly' : 'STAND'}</td>
-                {!item ? <td colSpan={2} className="p-2 text-textSub">{t('Saldo pendiente de cargar. Actualiza el inventario.', 'Balance not loaded. Refresh inventory.')}</td>
+                {!item ? <td colSpan={3} className="p-2 text-textSub">{t('Saldo pendiente de cargar. Actualiza el inventario.', 'Balance not loaded. Refresh inventory.')}</td>
                   : <>
-                    <td className="p-2 tabular-nums" title={t('Suma de substocks reservados', 'Sum of reserved sub-stocks')}>
-                      {item.reservation ? item.reservation.total ?? t('Define los substocks', 'Set sub-stocks')
+                    <td className="p-2 tabular-nums" title={t('Suma de substocks activos', 'Sum of active sub-stocks')}>
+                      {item.reservation ? inPlay ?? t('Define los substocks', 'Set sub-stocks')
                         : t('Reserva pendiente de cargar', 'Reservation not loaded')}
                     </td>
                     <td className="p-2 tabular-nums">{assigned}</td>
+                    <td className="p-2 tabular-nums">{item.canjeados ?? t('Desconocido', 'Unknown')}</td>
                   </>}
               </tr>
-              {expanded && <tr className="bg-primary/5"><td colSpan={6} className="px-3 pb-3">
+              {expanded && <tr className="bg-primary/5"><td colSpan={7} className="px-3 pb-3">
                 <section id={`prize-detail-${id}`} aria-label={`${t('Detalle', 'Detail')}: ${name}`}
                   className="admin-detail rounded-xl bg-white px-3 py-2">
                   {item?.reservation?.error && <p role="alert" className="pt-2 text-sm">{t(
                     item.reservation.error === 'ReservationBelowAssigned'
                       ? 'Hay reservas menores que los premios ya repartidos. Revisa los substocks en Condiciones.'
-                      : 'Define un substock numérico en cada partida para calcular el stock general y repartir premios.',
+                      : 'Define un substock numérico en cada partida para poder repartir premios.',
                     item.reservation.error === 'ReservationBelowAssigned'
                       ? 'Some reservations are below already assigned prizes. Review sub-stocks in Conditions.'
-                      : 'Set a numeric sub-stock in each event to calculate general stock and award prizes.',
+                      : 'Set a numeric sub-stock in each event to award prizes.',
                   )}</p>}
                   {item && pending !== null && pending < 0 && <p role="alert" className="pt-2 text-sm">{t(
                     'Los canjes superan los repartos registrados. Revisa el histórico antes de interpretar el stock.',

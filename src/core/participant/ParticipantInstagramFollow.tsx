@@ -120,8 +120,8 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
         <>
           {dm ? <p>
             {claimButtons ? <>
-              {tr('Pulsa «Recoger mi premio» en el chat. Si no aparece, envía ',
-                'Tap “Recoger mi premio” in the chat. If it is missing, send ')}
+              {tr('Pulsa el botón para recoger tu premio en el chat. Si no aparece, envía ',
+                'Tap the prize claim button in the chat. If it is missing, send ')}
               <strong>PREMIO</strong>.
             </> : <>
               {tr('Envía ', 'Send ')}<strong>PREMIO</strong>

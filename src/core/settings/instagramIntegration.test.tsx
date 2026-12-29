@@ -227,7 +227,7 @@ describe('Instagram integration frontend', () => {
       </ParticipantLanguageProvider>,
     )
     expect(screen.getByText('PREMIO').parentElement).toHaveTextContent(claimButtonEnabled
-      ? 'Pulsa «Recoger mi premio» en el chat. Si no aparece, envía PREMIO.'
+      ? 'Pulsa el botón para recoger tu premio en el chat. Si no aparece, envía PREMIO.'
       : 'Envía PREMIO por el chat y recibe allí tu premio.')
     expect(screen.getByRole('status')).toHaveTextContent('Premio reservado. Sigue la cuenta y pulsa «Ya sigo» en el chat.')
     expect(screen.getByRole('link', { name: 'Abrir chat en Instagram' })).toBeInTheDocument()
@@ -276,6 +276,7 @@ describe('Instagram integration frontend', () => {
         notFollowing: 1,
         conflicts: 1,
       },
+      linkedAccounts: [{ username: 'uno' }, { username: 'dos' }, { username: null }],
     }
     vi.mocked(instagramApi.getEventAnalytics).mockResolvedValue(igData)
 
@@ -291,5 +292,8 @@ describe('Instagram integration frontend', () => {
     expect(igSection).toHaveTextContent('No disponible')
     expect(igSection).toHaveTextContent('Participantes seguidores verificados')
     expect(igSection).toHaveTextContent('Conflictos: 1')
+    expect(igSection).toHaveTextContent('@uno')
+    expect(igSection).toHaveTextContent('@dos')
+    expect(igSection).toHaveTextContent('Nombre no disponible')
   })
 })
