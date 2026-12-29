@@ -19,6 +19,7 @@ const client = {
   id: 'b'.repeat(64), name: 'Ana', email: 'ana@example.com',
   phone: '+34600000000', participationCount: 1,
   instagramUsernames: ['ana_insta', 'otra_cuenta'], instagramUsernameUnavailable: true,
+  instagramUsernameConflicts: ['cuenta_conflicto'],
 }
 
 beforeEach(() => {
@@ -56,6 +57,7 @@ it('shows verified contact details and keeps prize, Kivly, email and collection 
   const entry = await screen.findByRole('radio', { name: 'Ver historial de Ana' })
   expect(entry.closest('tr')).toHaveTextContent('ana@example.com')
   expect(entry.closest('tr')).toHaveTextContent('@ana_insta, @otra_cuenta, Nombre no disponible')
+  expect(entry.closest('tr')).toHaveTextContent('@cuenta_conflicto (vinculación en conflicto)')
   expect(entry).not.toBeChecked()
   expect(screen.getByText('+34600000000')).toBeInTheDocument()
   fireEvent.click(entry.closest('tr')!)

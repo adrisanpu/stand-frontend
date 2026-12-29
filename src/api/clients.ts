@@ -10,6 +10,8 @@ export type ClientSummary = {
   participationCount: number
   instagramUsernames?: string[]
   instagramUsernameUnavailable?: boolean
+  instagramUsernameConflicts?: string[]
+  instagramConflictUnavailable?: boolean
 }
 
 export type ClientAward = PrizeVisual & {
@@ -37,6 +39,7 @@ export type ClientParticipation = {
   phone: string | null
   instagramUsername?: string | null
   instagramLinked?: boolean
+  instagramConflict?: boolean
   awards: ClientAward[]
 }
 
@@ -60,6 +63,9 @@ function isClientSummary(value: unknown): value is ClientSummary {
     && (!('instagramUsernames' in value)
       || (Array.isArray(value.instagramUsernames) && value.instagramUsernames.every((name: unknown) => typeof name === 'string')))
     && (!('instagramUsernameUnavailable' in value) || typeof value.instagramUsernameUnavailable === 'boolean')
+    && (!('instagramUsernameConflicts' in value)
+      || (Array.isArray(value.instagramUsernameConflicts) && value.instagramUsernameConflicts.every((name: unknown) => typeof name === 'string')))
+    && (!('instagramConflictUnavailable' in value) || typeof value.instagramConflictUnavailable === 'boolean')
 }
 
 function isClientAward(value: unknown): value is ClientAward {
@@ -92,6 +98,7 @@ function isClientParticipation(value: unknown): value is ClientParticipation {
     && 'phone' in value && isTextOrNull(value.phone)
     && (!('instagramUsername' in value) || isTextOrNull(value.instagramUsername))
     && (!('instagramLinked' in value) || typeof value.instagramLinked === 'boolean')
+    && (!('instagramConflict' in value) || typeof value.instagramConflict === 'boolean')
     && 'awards' in value && Array.isArray(value.awards) && value.awards.every(isClientAward)
 }
 

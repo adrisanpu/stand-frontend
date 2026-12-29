@@ -382,7 +382,15 @@ export default function ClientsAdmin() {
                           {!!client.instagramUsernames?.length && ', '}
                           <span className="text-textSub">{t('Nombre no disponible', 'Username unavailable')}</span>
                         </>}
-                        {!client.instagramUsernames?.length && !client.instagramUsernameUnavailable && <span className="text-textSub">—</span>}
+                        {(client.instagramUsernameConflicts ?? []).map(name => <span key={name} className="block text-amber-700">
+                          @{name} ({t('vinculación en conflicto', 'link conflict')})
+                        </span>)}
+                        {client.instagramConflictUnavailable && <span className="block text-amber-700">
+                          {t('Vinculación en conflicto; nombre no disponible', 'Link conflict; username unavailable')}
+                        </span>}
+                        {!client.instagramUsernames?.length && !client.instagramUsernameUnavailable
+                          && !client.instagramUsernameConflicts?.length && !client.instagramConflictUnavailable
+                          && <span className="text-textSub">—</span>}
                       </td>
                       <td className="tabular-nums">{client.participationCount}</td>
                     </tr>

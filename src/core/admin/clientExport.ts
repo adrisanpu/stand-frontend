@@ -54,8 +54,10 @@ export async function buildClientWorkbook(
         participation.awards.map(award => award.awardedAt || '').join('\n'),
         participation.awards.map(award => award.deliveryChannel || '').join('\n'),
         participation.awards.map(award => award.awardState || '').join('\n'),
-        participation.instagramUsername ? `@${participation.instagramUsername}`
-          : participation.instagramLinked ? 'Nombre no disponible' : '',
+        participation.instagramUsername
+          ? `@${participation.instagramUsername}${participation.instagramConflict ? ' (vinculación en conflicto)' : ''}`
+          : participation.instagramLinked ? (participation.instagramConflict
+            ? 'Vinculación en conflicto; nombre no disponible' : 'Nombre no disponible') : '',
       ])
       groups.set(participation.gameId, group)
     }
