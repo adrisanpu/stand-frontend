@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { publicApi, type NativePrizeAward, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import { inventoryReasonText } from '../inventoryReason'
 import { PrizeImage } from '../widgets/PrizePresentation'
@@ -7,14 +7,17 @@ import { useParticipantLanguage } from './participantLanguage'
 import PrizeEmailNotice from './PrizeEmailNotice'
 import ParticipantInstagramFollow from './ParticipantInstagramFollow'
 
-export default function NativePrizeClaims({ gameId, playerToken, initialAwards, initialUnavailable = [], initialEmailOnly = false, initialInstagram = null, onOutcomeChange }: {
+export default function NativePrizeClaims({ gameId, playerToken, initialAwards, initialUnavailable = [], initialEmailOnly = false, initialInstagram = null, refreshOnMount = false, onOutcomeChange }: {
   gameId: string; playerToken: string; initialAwards: NativePrizeAward[]
   initialUnavailable?: NonNullable<PlayerResponse['prizeUnavailable']>
   initialEmailOnly?: boolean
   initialInstagram?: PlayerResponse['instagram'] | null
+  refreshOnMount?: boolean
   onOutcomeChange?: (outcome: PrizeOutcome) => void
 }) {
   const [awards, setAwards] = useState<NativePrizeAward[]>(initialAwards)
+  const awardsRef = useRef(awards)
+  awardsRef.current = awards
   const [unavailable, setUnavailable] = useState(initialUnavailable)
   const [emailOnly, setEmailOnly] = useState(initialEmailOnly)
   const [instagram, setInstagram] = useState<PlayerResponse['instagram'] | null>(initialInstagram)
@@ -38,10 +41,16 @@ export default function NativePrizeClaims({ gameId, playerToken, initialAwards, 
         if (!cancelled) setError(true)
       }
     }
-    if (refreshVersion > 0 || initialAwards.some(award => award.state === 'instagram_required')) void refresh()
+    if (refreshOnMount || refreshVersion > 0 || initialAwards.some(award => award.state === 'instagram_required')) void refresh()
+    // The prize may be allocated a moment after validation: retry quickly until it shows up.
+    let quickRetries = refreshOnMount ? 8 : 0
+    const quickTimer = quickRetries > 0 ? window.setInterval(() => {
+      if (quickRetries-- <= 0 || awardsRef.current.length > 0) { window.clearInterval(quickTimer); return }
+      void refresh()
+    }, 3000) : undefined
     const timer = window.setInterval(refresh, 30000)
-    return () => { cancelled = true; window.clearInterval(timer) }
-  }, [gameId, playerToken, onOutcomeChange, refreshVersion])
+    return () => { cancelled = true; window.clearInterval(timer); window.clearInterval(quickTimer) }
+  }, [gameId, playerToken, onOutcomeChange, refreshVersion, refreshOnMount])
   return <NativeAwardList awards={awards} unavailable={unavailable} emailOnly={emailOnly} error={error}
     gameId={gameId} playerToken={playerToken} instagram={instagram} instagramDm={instagramDm}
     onInstagramChange={setInstagram} onRefresh={() => setRefreshVersion(version => version + 1)} />

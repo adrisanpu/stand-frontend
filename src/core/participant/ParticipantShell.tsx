@@ -1638,6 +1638,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       initialAwards={nativeAwards}
                       initialUnavailable={prizeUnavailable}
                       initialEmailOnly={prizeEmailOnly}
+                      refreshOnMount={nativePrizeVersion > 0}
                       onOutcomeChange={setPrizeOutcome}
                     />
                   )}

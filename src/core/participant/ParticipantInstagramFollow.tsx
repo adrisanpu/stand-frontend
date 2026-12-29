@@ -117,28 +117,24 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
         </p>
       ) : (
         <>
-          {dm ? <div className="space-y-2">
-            <p>{tr('Abre el chat en la app de Instagram y envía ', 'Open the chat in the Instagram app and send ')}<strong>PREMIO</strong>.</p>
-            <p>{tr(
-              `Si aún no sigues a ${handle}, toca el nombre del chat, sigue la cuenta y vuelve para pulsar «Ya sigo».`,
-              `If you don’t follow ${handle} yet, tap the chat name, follow the account and return to tap “Ya sigo”.`,
-            )}</p>
-            <p className="text-xs text-textSub">{tr(
-              'Verificaremos el seguimiento automáticamente y enviaremos tu premio por el chat.',
-              'We’ll verify your follow automatically and send your prize in the chat.',
-            )}</p>
-          </div> : <p className="text-xs text-textSub">
+          {dm ? <p>
+            {tr('Envía ', 'Send ')}<strong>PREMIO</strong>
+            {tr(' por el chat y recibe allí tu premio.', ' in the chat to receive your prize there.')}
+          </p> : <p className="text-xs text-textSub">
             {tr(
               'Envía un mensaje por el chat y pulsa Comprobar.',
               'Send a chat message, then tap Check.',
             )}
           </p>}
 
-          {!dm && status === 'not_following' && (
+          {status === 'not_following' && (
             <p role="status" className="text-xs text-amber-300">
-              {tr(
-                `Aún no sigues a ${handle}. Síguela y vuelve a comprobar.`,
-                `You are not following ${handle} yet. Follow and check again.`,
+              {dm ? tr(
+                'Premio reservado. Sigue la cuenta y pulsa «Ya sigo» en el chat.',
+                'Prize reserved. Follow the account and tap “Ya sigo” in the chat.',
+              ) : tr(
+                'Sigue la cuenta y vuelve a comprobar.',
+                'Follow the account and check again.',
               )}
             </p>
           )}
@@ -184,10 +180,13 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
                 {tr('No se pudo preparar el chat. Reintentar', 'Could not prepare chat. Retry')}
               </button>
             ) : <p role="status">{tr('Preparando el chat…', 'Preparing chat…')}</p>}
-            {dm && <p className="text-xs text-textSub">{tr(
-              'Si no recibes respuesta, vuelve a abrir el chat desde aquí y envía PREMIO. Si persiste, avisa al equipo.',
-              'No response? Reopen the chat here and send PREMIO. If it persists, contact staff.',
-            )}</p>}
+            {dm && <details className="text-xs text-textSub">
+              <summary className="cursor-pointer">{tr('¿Necesitas ayuda?', 'Need help?')}</summary>
+              <p className="pt-1">{tr(
+                'Para seguir la cuenta, toca el nombre del chat. Si no recibes respuesta, vuelve a abrirlo desde aquí y envía PREMIO. Si persiste, avisa al equipo.',
+                'To follow the account, tap the chat name. No response? Reopen the chat here and send PREMIO. If it persists, contact staff.',
+              )}</p>
+            </details>}
             {dm && onRefresh && <button type="button" className="underline" onClick={onRefresh}>
               {tr('Actualizar mis premios', 'Refresh my prizes')}
             </button>}

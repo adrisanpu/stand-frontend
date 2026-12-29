@@ -205,6 +205,36 @@ describe('Instagram integration frontend', () => {
     checkSpy.mockRestore()
   })
 
+  it('keeps DM instructions short and explains retrying in the chat after a negative follow check', async () => {
+    const check = vi.spyOn(publicApi, 'checkInstagramFollow')
+    render(
+      <ParticipantLanguageProvider initialLanguage="es">
+        <ParticipantInstagramFollow
+          gameId="GAME01"
+          playerToken="tok-1"
+          username="mi_marca"
+          state={{
+            required: true, username: 'mi_marca', status: 'not_following',
+            isFollowing: false, linked: true, igUsername: 'fan_ig',
+            chatUrl: 'https://ig.me/m/mi_marca?ref=abc123',
+            verifiedAt: null, checkedAt: null,
+          }}
+          dm
+          dmStatus="not_following"
+          onChange={vi.fn()}
+        />
+      </ParticipantLanguageProvider>,
+    )
+    expect(screen.getByText('PREMIO').parentElement).toHaveTextContent('Envía PREMIO por el chat y recibe allí tu premio.')
+    expect(screen.getByRole('status')).toHaveTextContent('Premio reservado. Sigue la cuenta y pulsa «Ya sigo» en el chat.')
+    expect(screen.getByRole('link', { name: 'Abrir chat en Instagram' })).toBeInTheDocument()
+    const help = screen.getByText('¿Necesitas ayuda?').closest('details')
+    expect(help).not.toHaveAttribute('open')
+    expect(screen.queryByRole('button', { name: /Comprobar/ })).not.toBeInTheDocument()
+    expect(check).not.toHaveBeenCalled()
+    check.mockRestore()
+  })
+
   it('displays Instagram account follower growth separately from verified participants and shows unavailable states', async () => {
     vi.mocked(listOperatorGames).mockResolvedValue([
       { gameId: 'G1', gameName: 'Feria Madrid', gameType: 'STACK', isActive: true, createdAt: '2026-04-01T00:00:00Z' },

@@ -25,6 +25,7 @@ import type {
 
 const CATALOG_PAGE_LIMIT = 6
 const PRIZE_POLL_MS = 30000
+const PENDING_POLL_MS = 5000
 
 export interface UseEmpareja2ControllerOptions {
   enabled: boolean
@@ -214,19 +215,20 @@ export function useEmpareja2Controller({
     }
 
     void sync()
-    if (!validated) {
-      return () => {
-        cancelled = true
-      }
-    }
 
+    // Until validated, poll quickly so the partner's phone moves on once the pair is validated elsewhere.
     const pollId = window.setInterval(() => {
-      void sync()
-    }, PRIZE_POLL_MS)
+      if (validated || document.visibilityState === 'visible') void sync()
+    }, validated ? PRIZE_POLL_MS : PENDING_POLL_MS)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void sync()
+    }
+    document.addEventListener('visibilitychange', onVisible)
 
     return () => {
       cancelled = true
       window.clearInterval(pollId)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [enabled, gameId, playerToken, validated, applyRefreshOutcome])
 
