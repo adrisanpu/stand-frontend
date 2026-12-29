@@ -241,6 +241,54 @@
   margin-top: clamp(14px, 2.2vh, 22px);
 }
 
+.overlay-game-host--compact-result .overlay-game-host__viewport {
+  padding-top: 36px;
+}
+
+.overlay-game-host--compact-result .overlay-game-host__center,
+.overlay-game-host--compact-result .overlay-game-host__card {
+  padding-block: 4px;
+}
+
+.overlay-game-host--compact-result .overlay-game-host__card > * + *,
+.overlay-game-host--compact-result .native-award-list > * + * {
+  margin-top: 8px;
+}
+
+.overlay-game-host--compact-result .play-card .play-logo {
+  width: auto;
+  max-height: clamp(36px, calc(var(--play-viewport-height) * 0.075), 64px);
+}
+
+.overlay-game-host--compact-result .participant-form-banner {
+  max-height: clamp(32px, calc(var(--play-viewport-height) * 0.065), 56px);
+}
+
+.overlay-game-host--compact-result .native-award-card {
+  padding: 8px;
+}
+
+.overlay-game-host--compact-result .native-award-card:has(.native-award-visual) {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  text-align: left;
+}
+
+.overlay-game-host--compact-result .native-award-visual {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 56px;
+  height: 56px;
+}
+
+.overlay-game-host--compact-result .native-award-card > :not(.native-award-visual) {
+  grid-column: 2;
+}
+
+.overlay-game-host--compact-result .native-award-card > .native-award-qr {
+  grid-column: 1 / -1;
+}
+
 /* Typeform-style underline inputs & airy form flow */
 .overlay-game-host .participant-form {
   display: flex;

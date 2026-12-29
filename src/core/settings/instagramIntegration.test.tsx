@@ -205,7 +205,7 @@ describe('Instagram integration frontend', () => {
     checkSpy.mockRestore()
   })
 
-  it('keeps DM instructions short and explains retrying in the chat after a negative follow check', async () => {
+  it.each([false, true])('keeps DM instructions short with claim buttons enabled=%s and explains retrying in the chat', async (claimButtonEnabled) => {
     const check = vi.spyOn(publicApi, 'checkInstagramFollow')
     render(
       <ParticipantLanguageProvider initialLanguage="es">
@@ -218,6 +218,7 @@ describe('Instagram integration frontend', () => {
             isFollowing: false, linked: true, igUsername: 'fan_ig',
             chatUrl: 'https://ig.me/m/mi_marca?ref=abc123',
             verifiedAt: null, checkedAt: null,
+            claimButtonEnabled,
           }}
           dm
           dmStatus="not_following"
@@ -225,7 +226,9 @@ describe('Instagram integration frontend', () => {
         />
       </ParticipantLanguageProvider>,
     )
-    expect(screen.getByText('PREMIO').parentElement).toHaveTextContent('Envía PREMIO por el chat y recibe allí tu premio.')
+    expect(screen.getByText('PREMIO').parentElement).toHaveTextContent(claimButtonEnabled
+      ? 'Pulsa «Recoger mi premio» en el chat. Si no aparece, envía PREMIO.'
+      : 'Envía PREMIO por el chat y recibe allí tu premio.')
     expect(screen.getByRole('status')).toHaveTextContent('Premio reservado. Sigue la cuenta y pulsa «Ya sigo» en el chat.')
     expect(screen.getByRole('link', { name: 'Abrir chat en Instagram' })).toBeInTheDocument()
     const help = screen.getByText('¿Necesitas ayuda?').closest('details')

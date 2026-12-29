@@ -435,16 +435,24 @@ Participant access is always the Web registration form. Instagram is not collect
 
 EMPAREJA2 `/play` shows the selected client logo (or the game logo if none is selected) centered above and outside the assigned-character image panel. **Te toca** overlays the image at the upper left and the character name at the lower right, both on contrasting backgrounds. The mission panel includes a small partner image when available. The own validation code stays hidden until **Validar pareja** is pressed. Mobile play shows the non-editable own code and an input for the partner's code on the same screen. Client branding requires the public game's optional `clientLogoUrl`; partner images require the optional `partnerCharacterImageUrl` assignment field. Deploy the compatible backend first.
 
-The EMPAREJA2 3D stage keeps cycling catalog characters before **Jugar** and for
-five seconds after the preplay overlay closes, then reveals the confirmed
-assignment and enables pair validation. This is presentation-only: it does not
-assign again or change the server result. Unvalidated restored sessions also load
-the preview catalog; reduced-motion users and already validated results skip the
-delay. The participant prize carousel includes configured raffle prizes, labelled
+On first play, the EMPAREJA2 3D stage keeps cycling catalog characters before
+**Jugar** and for five seconds after the preplay overlay closes, then reveals the
+confirmed assignment and enables pair validation. Pressing **Jugar** records a
+non-sensitive local browser flag scoped to the game and player. Returning in the
+same browser skips both preplay and the reveal delay, even if the player left
+during the first animation. This is presentation-only: it does not assign again
+or change the server result. Unvalidated restored sessions also load the preview
+catalog; reduced-motion users and already validated results skip the delay.
+The participant prize carousel includes configured raffle prizes, labelled
 separately from validation and ranking prizes. Compact carousels rotate every
 three seconds with an 800 ms opacity-only crossfade, retaining pause and reduced-motion
 support. Participant overlay form controls use a minimum 16 px font to avoid iOS
 focus zoom without restricting manual pinch zoom.
+
+Validated EMPAREJA2 results omit the promotional prize carousel. The result uses
+compact branding, spacing and native award visuals to prioritize the confirmed
+prize and its collection instructions. QR codes and Instagram claim actions remain
+available; overflow scrolling is retained for small viewports and enlarged text.
 
 Once the pair is validated, EMPAREJA2 `/play` stays on the final prize screen without internal back links or a **Validar otra pareja** button, including when restoring an already validated session. Prize QRs, delivery updates and the language selector remain available. Browser Back navigation is not blocked.
 

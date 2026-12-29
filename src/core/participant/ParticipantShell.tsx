@@ -48,6 +48,7 @@ import { refreshRuletaPlayerState, requestRuletaSpin } from '../../games/ruleta/
 import Empareja2ParticipantResult from '../../games/empareja2/Empareja2ParticipantResult'
 import { isEmpareja2Assignment } from '../../games/empareja2/empareja2Adapter'
 import { useEmpareja2Controller } from '../../games/empareja2/useEmpareja2Controller'
+import { hasStartedEmpareja2Intro, markEmpareja2IntroStarted } from '../../games/empareja2/empareja2IntroStorage'
 import type { Empareja2GraphicsStatus } from '../../games/empareja2/empareja2Types'
 import LetrasParticipantResult from '../../games/letras/LetrasParticipantResult'
 import { isLetrasAssignment } from '../../games/letras/letrasAdapter'
@@ -138,6 +139,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const [ruletaSubmitError, setRuletaSubmitError] = useState<string | null>(null)
   const [ruletaStagePhase, setRuletaStagePhase] = useState<GameStagePhase>('overlay_locked')
   const [empareja2Assignment, setEmpareja2Assignment] = useState<Empareja2Assignment | null>(null)
+  const [empareja2SkipIntro, setEmpareja2SkipIntro] = useState(false)
   const [empareja2WebglStatus, setEmpareja2WebglStatus] = useState<Empareja2GraphicsStatus>('loading')
   const [empareja2WebglRetryKey, setEmpareja2WebglRetryKey] = useState(0)
   const empareja2WebglHadFailureRef = useRef(false)
@@ -188,6 +190,9 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
 
   const handleDismissOverlay = useCallback(() => {
     if (overlayDismissed || overlayExiting) return
+    if (gameType === 'EMPAREJA2' && empareja2Assignment) {
+      markEmpareja2IntroStarted(gameId, empareja2Assignment.playerId)
+    }
     if (prefersReducedMotion) {
       setOverlayDismissed(true)
       setT1merStagePhase('ready')
@@ -201,7 +206,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       setT1merStagePhase('ready')
       setRuletaStagePhase('ready')
     }, 260)
-  }, [overlayDismissed, overlayExiting, prefersReducedMotion])
+  }, [overlayDismissed, overlayExiting, prefersReducedMotion, gameType, gameId, empareja2Assignment])
 
   const handleRuletaSpin = useCallback(async () => {
     if (!playerToken || ruletaSpinInFlight.current) return
@@ -960,8 +965,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       setT1merStagePhase(result ? 'finished' : 'overlay_locked')
       setStep(result ? 'result' : 'play')
     } else if (gt === 'EMPAREJA2' && isEmpareja2Assignment(assignment)) {
+      const skipIntro = Boolean(assignment.validated) || hasStartedEmpareja2Intro(gameId, assignment.playerId)
       setEmpareja2Assignment(assignment)
-      setOverlayDismissed(Boolean(assignment.validated))
+      setEmpareja2SkipIntro(skipIntro)
+      setOverlayDismissed(skipIntro)
       setOverlayExiting(false)
       setStep(assignment.validated ? 'result' : 'play')
     } else {
@@ -993,6 +1000,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     setRuletaSubmitError(null)
     setRuletaStagePhase('overlay_locked')
     setEmpareja2Assignment(null)
+    setEmpareja2SkipIntro(false)
     setEmpareja2WebglStatus('loading')
     setEmpareja2WebglRetryKey(0)
     empareja2WebglHadFailureRef.current = false
@@ -1231,7 +1239,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               : gameType === 'EMPAREJA2'
               ? {
                   assignment: empareja2Controller.assignment,
-                  revealDelayMs: 5000,
+                  revealDelayMs: empareja2SkipIntro ? 0 : 5000,
                   catalogPairs: empareja2Controller.catalogPairs,
                   catalogStatus: empareja2Controller.catalogStatus,
                   validationFeedback: empareja2Controller.validationFeedback,
@@ -1438,14 +1446,15 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
           }
           exiting={overlayExiting}
           prizePromo={
-            sharedPrizeGame && currentGameMeta?.rewardRules
+            gameType === 'EMPAREJA2' && step === 'result' ? null
+            : sharedPrizeGame && currentGameMeta?.rewardRules
               ? <StackPrizePromo compact rules={currentGameMeta.rewardRules} closesAt={stackClosesAt} state={rewardState} />
               : <ParticipantPrizePromo catalog={currentGameMeta?.prizeCatalog} stickers />
           }
           overlayContent={
             <>
               {step !== 'join' && !quizActive && gameType !== 'IMPOSTOR' && currentGameMeta?.formBannerUrl && (
-                <img src={currentGameMeta.formBannerUrl} alt="" className="max-h-36 w-full rounded-xl object-cover" />
+                <img src={currentGameMeta.formBannerUrl} alt="" className="participant-form-banner max-h-36 w-full rounded-xl object-cover" />
               )}
               {logo && !((step === 'join' || quizActive) && gameMeta?.formLogoUrl) && (
                 <img

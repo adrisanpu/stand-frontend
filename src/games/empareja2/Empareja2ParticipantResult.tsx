@@ -39,10 +39,12 @@ export default function Empareja2ParticipantResult({
   const delivered = prizes.filter((p) => p.delivered)
 
   return (
-    <div className="text-center space-y-4" data-testid="empareja2-result-card">
-      <div className="text-4xl font-bold text-emerald-500" aria-hidden="true">✓</div>
+    <div className="text-center space-y-3" data-testid="empareja2-result-card">
       <div className="space-y-1">
-        <h2 className="text-2xl font-bold text-textMain">{t('¡Pareja válida!')}</h2>
+        <h2 className="flex items-center justify-center gap-2 text-2xl font-bold text-textMain">
+          <span className="text-emerald-500" aria-hidden="true">✓</span>
+          {t('¡Pareja válida!')}
+        </h2>
         <p className="text-sm text-textSub">
           {result.yourCharacterName} &amp; {result.partnerCharacterName}
         </p>

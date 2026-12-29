@@ -71,7 +71,7 @@ export function NativeAwardList({ awards, unavailable = [], emailOnly = false, e
 }) {
   const { t, language } = useParticipantLanguage()
   if (!awards.length && !unavailable.length && !error) return null
-  return <section aria-label={t('Tus premios')} className="space-y-3">
+  return <section aria-label={t('Tus premios')} className="native-award-list space-y-3">
     <h2 className="text-lg font-bold">{t('Tus premios')}</h2>
     {error && <p role="alert">{t('No se pudieron actualizar los premios.')}</p>}
     {!error && unavailable.length > 0 && <p role="status" className="text-sm text-textSub">
@@ -88,14 +88,14 @@ export function NativeAwardList({ awards, unavailable = [], emailOnly = false, e
         onRefresh={onRefresh}
         onChange={next => onInstagramChange?.(next)}
       />}
-    {awards.map(award => <article key={award.id} className="flex flex-col items-center gap-2 rounded-xl border border-current/20 p-3 text-center">
-      <PrizeImage prize={award} animated className="h-32 w-32" />
+    {awards.map(award => <article key={award.id} className="native-award-card flex flex-col items-center gap-2 rounded-xl border border-current/20 p-3 text-center">
+      <PrizeImage prize={award} animated className="native-award-visual h-32 w-32" />
       <h3 className="w-full font-semibold break-words">{award.name}</h3>
       {award.state === 'instagram_required' && <p role="status">{t('Reservado. Verifica Instagram para recogerlo.')}</p>}
       {award.state === 'available' && (award.deliveryChannels ? award.deliveryChannels.email && !award.deliveryChannels.play : emailOnly)
         ? <PrizeEmailNotice />
         : award.state === 'available' && award.token && !error
-        ? <QRCode data={award.token} size={220} alt={`QR ${award.name}`} className="!bg-white !p-3" />
+        ? <QRCode data={award.token} size={220} alt={`QR ${award.name}`} className="native-award-qr !bg-white !p-3" />
         : award.state === 'available' && award.deliveryChannels?.instagram
         ? <p role="status">{award.instagramDmState === 'expired'
           ? t('La ventana de mensajes de Instagram ha caducado. Consulta al equipo del evento.')

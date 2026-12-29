@@ -32,6 +32,7 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
 
   const handle = username ? `@${username.replace(/^@/, '')}` : tr('la cuenta oficial', 'the official account')
   const status = (dm ? dmStatus : state?.status) ?? 'not_linked'
+  const claimButtons = dm && state?.claimButtonEnabled === true
   const isFollowing = !dm && (state?.isFollowing === true || status === 'following')
   const desktop = window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches && !navigator.maxTouchPoints
   const existingLink = isSafeIgLink(state?.chatUrl) ? state.chatUrl : null
@@ -118,8 +119,14 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
       ) : (
         <>
           {dm ? <p>
-            {tr('Envía ', 'Send ')}<strong>PREMIO</strong>
-            {tr(' por el chat y recibe allí tu premio.', ' in the chat to receive your prize there.')}
+            {claimButtons ? <>
+              {tr('Pulsa «Recoger mi premio» en el chat. Si no aparece, envía ',
+                'Tap “Recoger mi premio” in the chat. If it is missing, send ')}
+              <strong>PREMIO</strong>.
+            </> : <>
+              {tr('Envía ', 'Send ')}<strong>PREMIO</strong>
+              {tr(' por el chat y recibe allí tu premio.', ' in the chat to receive your prize there.')}
+            </>}
           </p> : <p className="text-xs text-textSub">
             {tr(
               'Envía un mensaje por el chat y pulsa Comprobar.',

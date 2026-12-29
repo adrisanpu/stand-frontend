@@ -202,7 +202,7 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
       ref={viewportRef}
       {...stageStyleProps(module.gameType, gameStyle, empareja2 ? visualScenario : undefined)}
       lang={language}
-      className={`play-shell overlay-game-host${contained ? ' overlay-game-host--contained' : ''}${isBlocked ? ' overlay-game-host--graphics-blocked' : ''} font-sans`}
+      className={`play-shell overlay-game-host${contained ? ' overlay-game-host--contained' : ''}${isBlocked ? ' overlay-game-host--graphics-blocked' : ''}${empareja2 && overlayMode === 'result' ? ' overlay-game-host--compact-result' : ''} font-sans`}
       data-quiz-active={quizActive ? 'true' : undefined}
       data-overlay-mode={overlayVisible ? overlayMode : 'hidden'}
       data-overlay-theme={theme.mode}

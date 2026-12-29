@@ -545,6 +545,7 @@ export type ParticipantQuizState = {
 }
 
 export type ParticipantInstagramState = {
+  claimButtonEnabled?: boolean
   required: boolean
   username: string | null
   status: 'not_linked' | 'linked_unverified' | 'following' | 'not_following' | 'conflict' | 'no_consent' | 'account_disconnected'
