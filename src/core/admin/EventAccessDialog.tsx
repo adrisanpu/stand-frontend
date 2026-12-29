@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import qrcode from 'qrcode-generator'
 import { operatorGameHomeUrl } from '../../api/operatorGames'
 import { getJoinUrl, getRedeemUrl } from '../lib/joinUrl'
@@ -62,10 +63,18 @@ export default function EventAccessDialog({ gameId, onClose }: { gameId: string;
       <div className="flex flex-col items-center gap-3 text-center">
         <img src={qr} data-qr-value={selected.url} alt={t(`QR de ${selected.label}`, `${selected.label} QR code`)}
           className="h-52 w-52 max-w-full rounded-xl bg-white" />
-        <a href={selected.url} target="_blank" rel="noreferrer" className="max-w-full break-all text-sm underline">
+        {destination === 'home' ? <>
+          <Link to={operatorGameHomeUrl(gameId)} className="rounded-xl border border-primary bg-primary/20 px-4 py-3 font-semibold">
+            {t('Abrir Home en pantalla', 'Open Home display')}
+          </Link>
+          <p className="max-w-full break-all text-sm text-textSub">{selected.url}</p>
+        </> : <a href={selected.url} target="_blank" rel="noreferrer" className="max-w-full break-all text-sm underline">
           {selected.url}
-        </a>
-        {destination === 'home' && <p className="text-xs text-textSub">{t('Home requiere iniciar sesión.', 'Home requires signing in.')}</p>}
+        </a>}
+        {destination === 'home' && <p className="text-xs text-textSub">{t(
+          'Muestra el Home editado con su QR en pantalla grande. Requiere iniciar sesión.',
+          'Show your edited Home and its QR code on the big screen. Sign-in required.',
+        )}</p>}
       </div>
     </div>
   </div>

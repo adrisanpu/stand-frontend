@@ -424,6 +424,11 @@ do not deploy either project.
 
 Operator `/home` has an **ES / EN** selector immediately to the left of the settings close button. It changes the home, catalog, game controls and settings interface without resetting gameplay, saving settings or losing form drafts. Spanish is the initial language; the choice lasts while the home remains mounted, including when closing and reopening settings. Event/player names, custom prizes, editable game content and unknown server messages are not translated. The operator's language is independent of each participant's `/play` selection.
 
+The event access dialog opens the selected game's saved Home display in the same
+tab. Its QR retains the game-specific URL, including through sign-in on another
+device. Home remains organizer-authenticated; participant and redemption access
+links still open separately.
+
 Games use mobile gameplay and Web participant access (`playMode: mobile`, `joinChannel: web`). Full name and verified email are required; phone and other profile fields are configured per event. Phone is required when mandated by an active integration such as STACK's Kivly connection or prize email. Registration previews reflect configured fields. Older access settings resolve to mobile/Web.
 
 Participant access is always the Web registration form. Instagram is not collected as participant contact data and does not provide game access. Optional profile photos are configurable per game (Formulario → "Foto de perfil (opcional)", off by default); when disabled, `/play` hides the photo picker and all participant avatars, including the home ranking.
@@ -436,7 +441,10 @@ assignment and enables pair validation. This is presentation-only: it does not
 assign again or change the server result. Unvalidated restored sessions also load
 the preview catalog; reduced-motion users and already validated results skip the
 delay. The participant prize carousel includes configured raffle prizes, labelled
-separately from validation and ranking prizes.
+separately from validation and ranking prizes. Compact carousels rotate every
+three seconds with an 800 ms opacity-only crossfade, retaining pause and reduced-motion
+support. Participant overlay form controls use a minimum 16 px font to avoid iOS
+focus zoom without restricting manual pinch zoom.
 
 Once the pair is validated, EMPAREJA2 `/play` stays on the final prize screen without internal back links or a **Validar otra pareja** button, including when restoring an already validated session. Prize QRs, delivery updates and the language selector remain available. Browser Back navigation is not blocked.
 

@@ -29,7 +29,7 @@ export default function PrizeSpotlightCarousel({
     if (!compact || items.length < 2 || rotationPaused) return
     const timer = window.setInterval(() => {
       if (!document.hidden) setActiveIndex(index => (index + 1) % items.length)
-    }, 2000)
+    }, 3000)
     return () => window.clearInterval(timer)
   }, [compact, items.length, itemKey, rotationPaused])
 
@@ -129,7 +129,7 @@ export default function PrizeSpotlightCarousel({
               data-testid="prize-spotlight-card"
               data-active={isCurrent ? 'true' : 'false'}
               aria-hidden={compact && !isCurrent ? true : undefined}
-              className={`prize-spotlight-card w-full shrink-0 snap-center overflow-hidden border border-primary/40 bg-gradient-to-b from-primary/15 via-surface to-surface shadow-lg ${compact ? `col-start-1 row-start-1 flex items-center rounded-2xl transition-[opacity,transform,visibility] duration-500 ease-in-out motion-reduce:transition-none ${isCurrent ? 'visible translate-y-0 opacity-100' : 'invisible pointer-events-none translate-y-1 opacity-0'}` : 'rounded-3xl'}`}
+              className={`prize-spotlight-card w-full shrink-0 snap-center overflow-hidden border border-primary/40 bg-gradient-to-b from-primary/15 via-surface to-surface shadow-lg ${compact ? `col-start-1 row-start-1 flex items-center rounded-2xl transition-[opacity,visibility] duration-[800ms] ease-in-out motion-reduce:transition-none ${isCurrent ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'}` : 'rounded-3xl'}`}
             >
               {preview && (
                 <div className={`prize-spotlight-model relative flex shrink-0 items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.14),transparent_68%)] ${compact ? 'p-2' : 'px-4 pt-3'}`}>

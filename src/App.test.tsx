@@ -73,6 +73,18 @@ it('preserves explicit checkout return URLs after sign-in', async () => {
   expect(await screen.findByText('CHECKOUT')).toBeInTheDocument()
 })
 
+it('returns to the selected large-screen Home after signing in', async () => {
+  window.history.replaceState({}, '', '/home?gameId=313A7D#screen')
+  render(<App />)
+  await screen.findByRole('button', { name: 'Iniciar sesión' })
+  expect(new URLSearchParams(window.location.search).get('returnUrl')).toBe('/home?gameId=313A7D#screen')
+  fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: 'test@example.test' } })
+  fireEvent.change(screen.getByPlaceholderText('Contraseña'), { target: { value: 'test-password' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
+  expect(await screen.findByText('OPERATIONAL HOME')).toBeInTheDocument()
+  expect(window.location.pathname + window.location.search + window.location.hash).toBe('/home?gameId=313A7D#screen')
+})
+
 it.each([
   ['/play/NEW', 'PUBLIC PLAYER'],
   ['/redeem', 'PUBLIC REDEMPTION'],

@@ -99,7 +99,7 @@ it('opens the selected event independently of a stale browser selection', async 
   mount()
   await openEvent()
   fireEvent.click(await screen.findByRole('button', { name: 'Accesos y códigos QR' }))
-  expect(screen.getByRole('link', { name: /\/home\?gameId=NEW/ })).toHaveAttribute('href', `${window.location.origin}/home?gameId=NEW`)
+  expect(screen.getByRole('link', { name: 'Abrir Home en pantalla' })).toHaveAttribute('href', '/home?gameId=NEW')
   expect(localStorage.getItem('gameId')).toBe('OLD')
 })
 

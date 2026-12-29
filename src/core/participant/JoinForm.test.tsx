@@ -476,11 +476,11 @@ describe('participant prize promotion', () => {
     }} stickers />)
     expect(screen.getByRole('heading', { name: 'SHOT' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'CAMISETA' })).not.toBeInTheDocument()
-    act(() => { vi.advanceTimersByTime(2000) })
+    act(() => { vi.advanceTimersByTime(3000) })
     expect(screen.getByRole('heading', { name: 'CAMISETA' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'SHOT' })).not.toBeInTheDocument()
     expect(screen.getByRole('article')).toHaveTextContent('Premio del sorteo')
-    act(() => { vi.advanceTimersByTime(2000) })
+    act(() => { vi.advanceTimersByTime(3000) })
     expect(screen.getByRole('heading', { name: 'SHOT' })).toBeInTheDocument()
   })
 

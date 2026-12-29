@@ -119,7 +119,13 @@ it('shows locally generated QR links for each event destination and returns focu
     const qr = within(modal).getByRole('img', { name: `QR de ${label}` })
     expect(qr).toHaveAttribute('data-qr-value', url)
     expect(qr.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
-    expect(within(modal).getByRole('link', { name: url })).toHaveAttribute('href', url)
+    if (label === 'Home') {
+      const link = within(modal).getByRole('link', { name: 'Abrir Home en pantalla' })
+      expect(link).toHaveAttribute('href', '/home?gameId=SELECTED')
+      expect(link).not.toHaveAttribute('target')
+    } else {
+      expect(within(modal).getByRole('link', { name: url })).toHaveAttribute('href', url)
+    }
   }
   await waitFor(() => expect(trigger).toBeEnabled())
   fireEvent.keyDown(modal, { key: 'Escape' })
