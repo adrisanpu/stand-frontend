@@ -152,7 +152,7 @@ it('shows read-only sub-stocks with a per-event chart below the selected row; a 
   const giftRow = screen.getByRole('rowheader', { name: 'Gift' }).closest('tr')!
   const detail = screen.getByRole('region', { name: 'Detalle: Gift' })
   expect(giftRow.nextElementSibling).toContainElement(detail)
-  expect(await within(detail).findByRole('img', { name: 'Repartido: 2 (67%) · Canjeado: 1 (33%)' })).toBeInTheDocument()
+  expect(await within(detail).findByRole('img', { name: 'Disponible: 2 (40%) · Repartido: 2 (40%) · Canjeado: 1 (20%)' })).toBeInTheDocument()
   expect(within(detail).getByRole('img', { name: 'Repartido: 0 (0%) · Canjeado: 0 (0%)' })).toBeInTheDocument()
   expect(within(detail).getByText('Inactiva')).toBeInTheDocument()
   const event = within(within(detail).getByRole('rowheader', { name: 'Event One' }).closest('tr')!)
@@ -323,7 +323,7 @@ it('shows total distributed in the summary and per-event distributions in the de
   expect(gift.getAllByRole('cell')[5]).toHaveTextContent(/^3$/)
   await selectPrize('Gift')
   const detail = screen.getByRole('region', { name: 'Detalle: Gift' })
-  expect(within(detail).getByRole('img', { name: 'Repartido: 2 (67%) · Canjeado: 1 (33%)' })).toBeInTheDocument()
+  expect(within(detail).getByRole('img', { name: 'Disponible: 7 (70%) · Repartido: 2 (20%) · Canjeado: 1 (10%)' })).toBeInTheDocument()
   expect(within(detail).getByRole('img', { name: 'Repartido: 1 (50%) · Canjeado: 1 (50%)' })).toBeInTheDocument()
   expect(prizeInventoryApi.movements).not.toHaveBeenCalled()
 })
@@ -336,6 +336,15 @@ it('ignores inactive missing sub-stocks while preserving their distribution', as
   expect(gift.getAllByRole('cell')[3]).toHaveTextContent(/^5$/)
   await selectPrize('Gift')
   expect(screen.getByRole('img', { name: 'Repartido: 1 (50%) · Canjeado: 1 (50%)' })).toBeInTheDocument()
+})
+
+it('does not invent available stock for an active game with no sub-stock', async () => {
+  Object.assign(data.catalog[0].games[0], { limit: null, remaining: null, assigned: 3, redeemed: 1 })
+  mount()
+  await selectPrize('Gift')
+  const detail = screen.getByRole('region', { name: 'Detalle: Gift' })
+  expect(within(detail).getByText('Disponible desconocido')).toBeInTheDocument()
+  expect(within(detail).getByRole('img', { name: 'Repartido: 2 (67%) · Canjeado: 1 (33%)' })).toBeInTheDocument()
 })
 
 it('shows zero in play when all sub-stocks are inactive', async () => {

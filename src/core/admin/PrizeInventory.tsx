@@ -10,7 +10,7 @@ import { AdminIcon, AdminIconButton } from './AdminIcon'
 
 const field = 'h-9 rounded-md border border-current/20 bg-surface px-2 text-sm min-w-0'
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
-const barColors = { assigned: 'bg-red-500', redeemed: 'bg-[#9c6b6b]' }
+const barColors = { available: 'bg-emerald-500', assigned: 'bg-red-500', redeemed: 'bg-[#9c6b6b]' }
 
 function GameShares({ prize }: { prize: InventoryPrize }) {
   const { t } = useOperatorLanguage()
@@ -18,10 +18,16 @@ function GameShares({ prize }: { prize: InventoryPrize }) {
     'Este premio aún no está asignado a ninguna partida.', 'This prize is not assigned to any event yet.')}</p>
   const gameBar = (gameId: string) => {
     const game = prize.games.find(item => item.gameId === gameId)
-    if (prize.reservation && game?.assigned != null) return <DistributionBar parts={[
-      { key: 'assigned', label: t('Repartido', 'Assigned'), value: Math.max(game.assigned - (prize.source === 'kivly' ? 0 : game.redeemed ?? 0), 0) },
-      ...(prize.source === 'kivly' ? [] : [{ key: 'redeemed' as const, label: t('Canjeado', 'Redeemed'), value: game.redeemed ?? 0 }]),
-    ]} />
+    if (prize.reservation && game?.assigned != null) return <>
+      <DistributionBar parts={[
+        ...(game.active && game.remaining != null ? [{ key: 'available' as const, label: t('Disponible', 'Available'), value: game.remaining }] : []),
+        { key: 'assigned', label: t('Repartido', 'Assigned'), value: Math.max(game.assigned - (prize.source === 'kivly' ? 0 : game.redeemed ?? 0), 0) },
+        ...(prize.source === 'kivly' ? [] : [{ key: 'redeemed' as const, label: t('Canjeado', 'Redeemed'), value: game.redeemed ?? 0 }]),
+      ]} />
+      {game.active && game.remaining == null && <span className="text-xs text-textSub">{t(
+        'Disponible desconocido', 'Available amount unknown',
+      )}</span>}
+    </>
     return <span className="text-xs text-textSub">{t('No disponible', 'Unavailable')}</span>
   }
   return <div className="space-y-2 py-2">
