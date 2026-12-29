@@ -451,30 +451,49 @@ describe('Kivly club registration', () => {
 })
 
 describe('participant prize promotion', () => {
-  it('shows validation and ranking spotlight cards before registration fields, never the raffle', async () => {
+  it('includes validation, ranking and raffle spotlight cards before registration fields', async () => {
     render(<>
       <ParticipantPrizePromo catalog={catalog} stickers />
       <JoinForm gameId="ABC123" gameMeta={{ ...meta, prizeCatalog: catalog }} onJoined={vi.fn()} />
     </>)
     expect(screen.getByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/prizes/previews/camiseta.png')
     expect(screen.queryByRole('img', { name: 'Auriculares' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Sorteo secreto')).not.toBeInTheDocument()
+    expect(screen.getByText('Sorteo secreto')).toBeInTheDocument()
+    expect(screen.getByText('Premio del sorteo')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'Sorteo secreto' })).not.toBeInTheDocument()
     const heading = screen.getByLabelText('Premios en juego')
     expect(heading.compareDocumentPosition(screen.getByLabelText('Email *')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getAllByTestId('prize-spotlight-card')).toHaveLength(2)
+    expect(screen.getAllByTestId('prize-spotlight-card')).toHaveLength(3)
     expect(screen.getAllByRole('article')).toHaveLength(1)
     expect(screen.queryByText('0/20')).not.toBeInTheDocument()
+  })
+
+  it('alternates between the pair prize and the raffle prize on the mobile form', () => {
+    vi.useFakeTimers()
+    render(<ParticipantPrizePromo catalog={{
+      validation: { name: 'SHOT', limit: 50 },
+      raffle: { name: 'CAMISETA', limit: 1 },
+    }} stickers />)
+    expect(screen.getByRole('heading', { name: 'SHOT' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'CAMISETA' })).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(2000) })
+    expect(screen.getByRole('heading', { name: 'CAMISETA' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'SHOT' })).not.toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveTextContent('Premio del sorteo')
+    act(() => { vi.advanceTimersByTime(2000) })
+    expect(screen.getByRole('heading', { name: 'SHOT' })).toBeInTheDocument()
   })
 
   it('keeps text-only prizes and hides slots with zero availability', async () => {
     render(<ParticipantPrizePromo catalog={{
       validation: { name: 'Sin existencias', limit: 0, modelId: 'chupito', imageUrl: '/out.png' },
       ranking: { name: 'Entrada', limit: null, topX: 3 },
+      raffle: { name: 'Sorteo desactivado', limit: 0 },
     }} stickers />)
     expect(screen.getByText('Premio del ranking · Top 3')).toBeInTheDocument()
     expect(screen.getByText('Entrada')).toBeInTheDocument()
     expect(screen.queryByText('Sin existencias')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sorteo desactivado')).not.toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 

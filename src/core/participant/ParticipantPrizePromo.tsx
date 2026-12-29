@@ -11,7 +11,7 @@ const LABELS: Record<PrizeSlot, string> = {
 
 export default function ParticipantPrizePromo({
   catalog,
-  slots = ['validation', 'ranking'],
+  slots = ['validation', 'ranking', 'raffle'],
   stickers = false,
 }: {
   catalog?: PrizeCatalog
