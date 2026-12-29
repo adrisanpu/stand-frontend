@@ -114,9 +114,9 @@ export function useEmpareja2Controller({
   const effectiveAssignment = serverAssignment ?? initialAssignment
   const validated = Boolean(effectiveAssignment?.validated)
 
-  // Fetch bounded public catalog pairs before assignment, refreshing before signed URLs expire
+  // Keep the preview available through session recovery and the assignment reveal.
   useEffect(() => {
-    if (!enabled || !gameId || effectiveAssignment) return
+    if (!enabled || !gameId || validated) return
     let cancelled = false
     let refreshTimer: number | null = null
     let nextOffset = 0
@@ -150,7 +150,7 @@ export function useEmpareja2Controller({
       cancelled = true
       if (refreshTimer !== null) window.clearTimeout(refreshTimer)
     }
-  }, [enabled, gameId, Boolean(effectiveAssignment)])
+  }, [enabled, gameId, validated])
 
   const applyRefreshOutcome = useCallback((refreshed: Awaited<ReturnType<typeof refreshEmpareja2PlayerState>>) => {
     if (refreshed.assignment) {

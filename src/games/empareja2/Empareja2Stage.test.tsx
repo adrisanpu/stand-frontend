@@ -61,6 +61,7 @@ describe('Empareja2Stage', () => {
 
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
   })
 
   it('cycles sanitized catalog pairs synchronously before assignment and disposes WebGL on unmount', () => {
@@ -130,6 +131,47 @@ describe('Empareja2Stage', () => {
     expect(input).toHaveValue('1234')
     fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
     expect(onSubmitPartnerCode).toHaveBeenCalledWith('1234')
+  })
+
+  it('keeps cycling until five seconds after play even when the assignment arrived before play', () => {
+    vi.useFakeTimers()
+    const config = { catalogPairs: samplePairs, assignment: sampleAssignment, revealDelayMs: 5000 }
+    const { rerender } = render(
+      <Empareja2Stage {...baseProps} phase="overlay_locked" paused={false} reducedMotion={false} config={config} />,
+    )
+    expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({
+      assignment: null, catalogPairs: samplePairs, interactive: false,
+    }))
+    act(() => { vi.advanceTimersByTime(6000) })
+    expect(screen.queryByRole('button', { name: 'Ampliar Mortadelo' })).not.toBeInTheDocument()
+
+    rerender(<Empareja2Stage {...baseProps} phase="playing" paused={false} reducedMotion={false} config={config} />)
+    act(() => { vi.advanceTimersByTime(4999) })
+    expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({ assignment: null }))
+    expect(screen.queryByRole('button', { name: 'Validar pareja' })).not.toBeInTheDocument()
+
+    // A server refresh must neither reveal early nor restart the animation.
+    rerender(<Empareja2Stage {...baseProps} phase="playing" paused={false} reducedMotion={false}
+      config={{ ...config, assignment: { ...sampleAssignment } }} />)
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({
+      assignment: sampleAssignment, interactive: true,
+    }))
+    expect(screen.getByRole('button', { name: 'Ampliar Mortadelo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
+    expect(createEmpareja2SceneMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { phase: 'playing' as const, reducedMotion: true },
+    { phase: 'finished' as const, reducedMotion: false },
+  ])('skips the reveal delay for $phase with reducedMotion=$reducedMotion', ({ phase, reducedMotion }) => {
+    render(<Empareja2Stage {...baseProps} phase={phase} paused={false} reducedMotion={reducedMotion}
+      config={{ catalogPairs: samplePairs, assignment: sampleAssignment, revealDelayMs: 5000 }} />)
+    expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({
+      assignment: sampleAssignment,
+    }))
+    expect(screen.getByRole('button', { name: 'Ampliar Mortadelo' })).toBeInTheDocument()
   })
 
   it('blocks the experience with no 2D fallback when WebGL fails or context is lost and retries cleanly', () => {

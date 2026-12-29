@@ -52,11 +52,27 @@ export default function Empareja2Stage({
   const [partnerCode, setPartnerCode] = useState('')
   const [localInputError, setLocalInputError] = useState<string | null>(null)
 
-  const assignment = config?.assignment ?? null
+  const [assignmentRevealed, setAssignmentRevealed] = useState(false)
+  const revealDelayMs = config?.revealDelayMs ?? 0
+  const revealLocked = phase === 'overlay_locked'
+  const skipRevealDelay = reducedMotion || phase === 'finished' || revealDelayMs <= 0
+  const assignment = revealDelayMs > 0 && (revealLocked || (!skipRevealDelay && !assignmentRevealed))
+    ? null
+    : config?.assignment ?? null
   const catalogPairs = useMemo(() => config?.catalogPairs ?? [], [config?.catalogPairs])
   const effectiveRetryKey = (config?.webglRetryKey ?? 0) + localRetryKey
   const assets = useContext(VisualAssetsContext)
   const interactive = phase !== 'overlay_locked' && assignment !== null
+
+  useEffect(() => {
+    if (revealLocked) {
+      setAssignmentRevealed(false)
+      return
+    }
+    if (skipRevealDelay) return
+    const timer = window.setTimeout(() => setAssignmentRevealed(true), revealDelayMs)
+    return () => window.clearTimeout(timer)
+  }, [revealLocked, skipRevealDelay, revealDelayMs])
 
   const copy = useMemo(() => (language === 'en'
     ? {

@@ -1231,6 +1231,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               : gameType === 'EMPAREJA2'
               ? {
                   assignment: empareja2Controller.assignment,
+                  revealDelayMs: 5000,
                   catalogPairs: empareja2Controller.catalogPairs,
                   catalogStatus: empareja2Controller.catalogStatus,
                   validationFeedback: empareja2Controller.validationFeedback,

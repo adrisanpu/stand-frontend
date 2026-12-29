@@ -39,6 +39,8 @@ export interface Empareja2ValidationFeedback {
 export interface Empareja2StageConfig {
   /** Confirmed server/preview character assignment. Null before assignment (triggers pre-assignment catalog rotation). */
   assignment: Empareja2AssignmentState | null
+  /** Presentation-only catalog rotation after leaving the preplay overlay. Defaults to no delay. */
+  revealDelayMs?: number
   /** Sanitized real event catalog pairs (or local sample pairs in admin preview) for pre-assignment animation. */
   catalogPairs?: readonly Empareja2CatalogPair[]
   catalogStatus?: 'idle' | 'loading' | 'ready' | 'error'

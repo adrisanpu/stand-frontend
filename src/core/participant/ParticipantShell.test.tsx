@@ -156,6 +156,18 @@ function renderParticipant(strict = false) {
   return render(strict ? <StrictMode>{participant}</StrictMode> : participant)
 }
 
+async function revealEmpareja2Assignment() {
+  const play = await screen.findByRole('button', { name: 'Jugar' })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    fireEvent.click(play)
+    await act(async () => { vi.advanceTimersByTime(260) })
+    await act(async () => { vi.advanceTimersByTime(5000) })
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
 async function advanceToParticipantDetails(email = 'player@example.test') {
   fireEvent.change(await screen.findByLabelText(/Email/), { target: { value: email } })
   await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Continuar' })) })
@@ -383,7 +395,7 @@ describe('ParticipantShell STACK integration', () => {
       expect(screen.getByTestId('stack-stage')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Jugar' })).toBeInTheDocument()
     } else {
-      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+      await revealEmpareja2Assignment()
       expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeEnabled()
     }
   })
@@ -401,7 +413,7 @@ describe('ParticipantShell STACK integration', () => {
     })
     renderParticipant()
     expect(await screen.findByText('Se ha agotado el stock compartido del premio.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    await revealEmpareja2Assignment()
     expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeEnabled()
     expect(screen.getByText('Sol')).toBeInTheDocument()
   })
@@ -487,7 +499,7 @@ describe('ParticipantShell STACK integration', () => {
     })
     renderParticipant()
     expect(await screen.findByRole('img', { name: 'Mochila' })).toHaveAttribute('src', '/prizes/previews/camiseta.png')
-    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    await revealEmpareja2Assignment()
     expect(await screen.findByText('Luna')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
   })
@@ -1076,7 +1088,7 @@ describe('ParticipantShell STACK integration', () => {
       expect(await screen.findByText('@ana')).toBeInTheDocument()
       expect(container.querySelector('img[src="/ana.png"]')).toBeInTheDocument()
       expect(screen.getByText('5678')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+      await revealEmpareja2Assignment()
       expect(await screen.findByText('Mortadelo')).toBeInTheDocument()
       expect(screen.getByText('Filemón')).toBeInTheDocument()
       fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
@@ -1217,7 +1229,7 @@ describe('ParticipantShell STACK integration', () => {
     } else {
       expect(await screen.findByText('Jugando como')).toBeInTheDocument()
       expect(screen.getByText('5678')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+      await revealEmpareja2Assignment()
       expect(await screen.findByText('Sol')).toBeInTheDocument()
       expect(screen.getByText('Luna')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
@@ -1243,7 +1255,7 @@ describe('ParticipantShell STACK integration', () => {
     if (gameType === 'EMPAREJA2') {
       expect(await screen.findByText('Jugando como')).toBeInTheDocument()
       expect(screen.getByText('5678')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+      await revealEmpareja2Assignment()
       expect(await screen.findByText('Sol')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
     } else {
@@ -1251,6 +1263,35 @@ describe('ParticipantShell STACK integration', () => {
     }
     expect(loadAssignment('GAME1234')).toEqual(authoritative)
     expect(publicApi.join).not.toHaveBeenCalled()
+  })
+
+  it('keeps restored EMPAREJA2 cards cycling until five seconds after pressing play', async () => {
+    mockGame('EMPAREJA2', 'mobile', 'web')
+    savePlayerSession('GAME1234', 'token', pairAssignment)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pairAssignment))
+    const { container } = renderParticipant()
+    const play = await screen.findByRole('button', { name: 'Jugar' })
+    await waitFor(() => expect(publicApi.getEmpareja2Catalog).toHaveBeenCalled())
+    const stage = container.querySelector('.empareja2-stage')
+    expect(stage).toHaveAttribute('data-assignment-state', 'cycling')
+    expect(screen.queryByRole('button', { name: 'Ampliar Sol' })).not.toBeInTheDocument()
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      fireEvent.click(play)
+      await act(async () => { vi.advanceTimersByTime(260) })
+      await act(async () => { vi.advanceTimersByTime(4999) })
+      expect(stage).toHaveAttribute('data-assignment-state', 'cycling')
+      expect(screen.queryByRole('button', { name: 'Validar pareja' })).not.toBeInTheDocument()
+      await act(async () => { vi.advanceTimersByTime(1) })
+      expect(stage).toHaveAttribute('data-assignment-state', 'assigned')
+      expect(screen.getByRole('button', { name: 'Ampliar Sol' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(publicApi.join).not.toHaveBeenCalled()
+    expect(publicApi.validate).not.toHaveBeenCalled()
   })
 
   it.each(['master', 'mobile'] as const)('shows EMPAREJA2 branding and interactive 3D cards in %s mode', async (mode) => {
@@ -1266,7 +1307,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(await screen.findByText('@ana')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'EMPAREJA2' })).toHaveAttribute('src', '/images/empareja2-logo.png')
     expect(screen.getByText('5678')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    await revealEmpareja2Assignment()
     expect(await screen.findByRole('button', { name: 'Ampliar Sol' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ampliar Luna' })).toBeInTheDocument()
     expect(screen.getByLabelText('Tu código')).toHaveTextContent('5678')
@@ -1315,7 +1356,7 @@ describe('ParticipantShell STACK integration', () => {
         expect(document.documentElement.style.getPropertyValue('--color-accent')).toBe('#D1D5DB')
         expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#9CA3AF')
         expect(document.documentElement.style.getPropertyValue('--color-accent-rgb')).toBe('209,213,219')
-        fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+        await revealEmpareja2Assignment()
         expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
       } finally {
         if (previousColors === null) localStorage.removeItem(STORAGE_KEY_COLORS)
@@ -1342,7 +1383,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(await screen.findByRole('img', { name: 'Logo del cliente' })).toHaveAttribute('src', '/event-logo.png')
     expect(document.querySelector('img[src="/event-banner.png"]')).toBeInTheDocument()
     expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#9CA3AF')
-    fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+    await revealEmpareja2Assignment()
     expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
   })
 
@@ -1351,7 +1392,7 @@ describe('ParticipantShell STACK integration', () => {
     savePlayerSession('GAME1234', 'token', pairAssignment)
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pairAssignment))
     renderParticipant()
-    fireEvent.click(await screen.findByRole('button', { name: 'Jugar' }))
+    await revealEmpareja2Assignment()
     fireEvent.click(await screen.findByRole('button', { name: 'Validar pareja' }))
     expect(screen.getByText('Introduce los dos códigos de la pareja.')).toBeInTheDocument()
     expect(publicApi.validate).not.toHaveBeenCalled()
@@ -1414,7 +1455,7 @@ describe('ParticipantShell STACK integration', () => {
     await screen.findByText('Jugando como')
     if (gameType === 'EMPAREJA2') {
       expect(screen.getByText('5678')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
+      await revealEmpareja2Assignment()
       expect(await screen.findByText('Sol')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
       expect(publicApi.validate).not.toHaveBeenCalled()
