@@ -49,9 +49,15 @@ export interface Empareja2SceneState {
   tabHidden: boolean
   interactive: boolean
   labels: Empareja2SceneLabels
+  /** Images to download ahead of being shown. */
+  preloadUrls?: readonly string[]
+  /** False while the catalog is still being fetched. */
+  catalogSettled?: boolean
 }
 
 export interface Empareja2SceneOptions {
+  /** Called once, when the card surface and every known character image have loaded or failed. */
+  onAssetsReady?: () => void
   demoImages?: ReadonlyMap<string, HTMLImageElement>
   assets?: VisualAssets
   canvas: HTMLCanvasElement
@@ -77,9 +83,17 @@ const FACE_CANVAS_H = 706
 const CYCLE_INTERVAL_MS = 2600
 const MAX_CACHED_IMAGES = 32
 
+const IMAGE_RETRIES = 2
+
 type CachedImageEntry = {
+  url: string
   status: 'loading' | 'loaded' | 'error'
   image: HTMLImageElement | null
+}
+
+// The server re-signs the same file on every response; the signature must not force a new download.
+function imageKey(url: string) {
+  return /[?&](X-Amz-Signature|Signature)=/.test(url) ? url.split('?')[0] : url
 }
 
 function createRoundedRectShape(width: number, height: number, radius: number): Shape {
@@ -161,6 +175,7 @@ function drawCardFace(
   loadingLabel: string,
   surface?: HTMLImageElement,
   surfaceOnly = false,
+  imagePending = false,
 ) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -237,8 +252,8 @@ function drawCardFace(
     const drawX = frameX + (frameW - drawW) / 2
     const drawY = frameY + (frameH - drawH) / 2
     ctx.drawImage(image, drawX, drawY, drawW, drawH)
-  } else {
-    // Minimalist geometric monogram emblem when artwork is loading or absent (preview/fallback image)
+  } else if (!imagePending) {
+    // Minimalist geometric monogram emblem when artwork is absent or failed to load
     const cx = frameX + frameW / 2
     const cy = frameY + frameH / 2 - 8
     ctx.beginPath()
@@ -481,20 +496,25 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
   function requestImage(url: string | null | undefined): HTMLImageElement | null {
     if (!url) return null
     if (options.demoImages) return options.demoImages.get(url) ?? null
-    const existing = imageCache.get(url)
+    const key = imageKey(url)
+    const existing = imageCache.get(key)
     if (existing) {
-      return existing.status === 'loaded' ? existing.image : null
-    }
-    if (imageCache.size >= MAX_CACHED_IMAGES) {
+      imageCache.delete(key)
+      imageCache.set(key, existing)
+      if (existing.status === 'loaded') return existing.image
+      // A renewed signature can recover a download that failed with an expired one.
+      if (existing.status === 'loading' || existing.url === url) return null
+    } else if (imageCache.size >= MAX_CACHED_IMAGES) {
       const oldestKey = imageCache.keys().next().value
       if (oldestKey) imageCache.delete(oldestKey)
     }
-    const entry: CachedImageEntry = { status: 'loading', image: null }
-    imageCache.set(url, entry)
+    const entry: CachedImageEntry = { url, status: 'loading', image: null }
+    imageCache.set(key, entry)
 
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.decoding = 'async'
+    let retries = 0
     img.onload = () => {
       if (disposed) return
       entry.status = 'loaded'
@@ -503,12 +523,23 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
     }
     img.onerror = () => {
       if (disposed) return
+      if (retries < IMAGE_RETRIES) {
+        retries += 1
+        window.setTimeout(() => { if (!disposed) img.src = url }, retries * 800)
+        return
+      }
       entry.status = 'error'
-      entry.image = null
       refreshTextures(true)
     }
     img.src = url
     return null
+  }
+
+  function imageStatus(url: string | null | undefined): CachedImageEntry['status'] {
+    if (!url) return 'loaded'
+    if (options.demoImages) return options.demoImages.has(url) ? 'loaded' : 'error'
+    requestImage(url)
+    return imageCache.get(imageKey(url))?.status ?? 'loading'
   }
 
   function getDisplayedCards(): [Empareja2CharacterCard | null, Empareja2CharacterCard | null] {
@@ -556,7 +587,8 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
       const hint = isAssigned && state.interactive
         ? (isFocused ? state.labels.zoomedHint : state.labels.tapToZoom)
         : ''
-      const sig = `${item.card?.name || ''}|${item.card?.imageUrl || ''}|${img ? 'img' : 'noimg'}|${item.role}|${hint}|${isFocused ? '1' : '0'}|${isAssigned ? '1' : '0'}`
+      const status = imageStatus(item.card?.imageUrl)
+      const sig = `${item.card?.name || ''}|${item.card?.imageUrl ? imageKey(item.card.imageUrl) : ''}|${img ? 'img' : status}|${item.role}|${hint}|${isFocused ? '1' : '0'}|${isAssigned ? '1' : '0'}`
       if (!force && item.rig.currentSignature === sig) continue
       item.rig.currentSignature = sig
       drawCardFace(
@@ -569,14 +601,26 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
         isAssigned,
         state.labels.loadingCharacter,
         surface,
+        false,
+        status === 'loading',
       )
       item.rig.texture.needsUpdate = true
     }
-    const statuses = configs.map(item => !item.card?.imageUrl ? 'loaded'
-      : options.demoImages ? (options.demoImages.has(item.card.imageUrl) ? 'loaded' : 'error')
-      : imageCache.get(item.card.imageUrl)?.status)
+    const statuses = configs.map(item => imageStatus(item.card?.imageUrl))
     options.canvas.dataset.charactersStatus = statuses.includes('error') ? 'error'
       : statuses.every(status => status === 'loaded') ? 'ready' : 'loading'
+    reportAssetsReady(statuses)
+  }
+
+  let assetsReported = false
+  function reportAssetsReady(displayed: CachedImageEntry['status'][]) {
+    if (assetsReported) return
+    const preloaded = (state.preloadUrls ?? []).map(imageStatus)
+    if (state.catalogSettled === false) return
+    if (options.assets?.card && !surface) return
+    if ([...displayed, ...preloaded].includes('loading')) return
+    assetsReported = true
+    options.onAssetsReady?.()
   }
 
   let viewportWidth = 1
@@ -667,7 +711,9 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
 
     // Pre-assignment synchronized pair rotation
     if (!state.assignment && state.catalogPairs.length > 1 && !state.reducedMotion) {
-      if (now - lastCycleAt >= CYCLE_INTERVAL_MS) {
+      const upcoming = state.catalogPairs[(cycleIndex + 1) % state.catalogPairs.length]
+      if (now - lastCycleAt >= CYCLE_INTERVAL_MS
+        && upcoming.characters.every(card => imageStatus(card?.imageUrl) !== 'loading')) {
         lastCycleAt = now
         cycleIndex = (cycleIndex + 1) % state.catalogPairs.length
         swapPulse = 1

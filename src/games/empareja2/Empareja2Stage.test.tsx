@@ -88,6 +88,20 @@ describe('Empareja2Stage', () => {
     expect(sceneHandle.dispose).toHaveBeenCalledTimes(1)
   })
 
+  it('preloads assigned artwork during the reveal and forwards scene readiness', () => {
+    const onAssetsReady = vi.fn()
+    render(<Empareja2Stage {...baseProps} phase="overlay_locked" paused={false} reducedMotion={false}
+      config={{ catalogPairs: samplePairs, catalogStatus: 'ready', assignment: sampleAssignment, revealDelayMs: 1000, onAssetsReady }} />)
+    const options = createEmpareja2SceneMock.mock.calls[0][0]
+    expect(options.initialState).toEqual(expect.objectContaining({
+      catalogSettled: true,
+      preloadUrls: [sampleAssignment.yourCharacter.imageUrl, sampleAssignment.partnerCharacter.imageUrl],
+      assignment: null,
+    }))
+    act(() => options.onAssetsReady?.())
+    expect(onAssetsReady).toHaveBeenCalledOnce()
+  })
+
   it('shows both assigned characters, supports accessible zoom with Escape focus restore, and submits partner code', async () => {
     const onSubmitPartnerCode = vi.fn()
     render(

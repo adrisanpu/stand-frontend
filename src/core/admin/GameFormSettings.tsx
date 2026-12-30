@@ -343,7 +343,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
           {section !== 'questionnaire' && <legend className="font-semibold">{section
             ? t('Formulario de registro', 'Registration form') : t('Contenido', 'Content')}</legend>}
           {(!section || section === 'registration') && <div className="flex flex-wrap items-center gap-2 text-sm">
-            <LanguageSelect label={t('Idioma por defecto', 'Default language')} value={defaultLanguage}
+            <LanguageSelect label={t('Idioma del participante', 'Participant language')} value={defaultLanguage}
               onChange={value => changeConfig({ defaultLanguage: value })} />
           </div>}
           {(!section || section === 'registration') && hasOverlayGameModule(confirmed.gameType) && (

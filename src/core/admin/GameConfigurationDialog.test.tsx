@@ -353,7 +353,7 @@ it('keeps form drafts across sections and guards closing until discard is explic
   expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
   fireEvent.click(await screen.findByRole('tab', { name: 'Registro' }))
   expect(screen.queryByRole('tab', { name: 'Client' })).not.toBeInTheDocument()
-  expect(screen.getByRole('combobox', { name: 'Idioma por defecto' })).toBeInTheDocument()
+  expect(screen.getByRole('combobox', { name: 'Idioma del participante' })).toBeInTheDocument()
   expect(screen.queryByLabelText('Color primario de la partida')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Color de acento de la partida')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Título del registro')).not.toBeInTheDocument()

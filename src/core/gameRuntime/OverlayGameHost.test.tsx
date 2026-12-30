@@ -29,8 +29,8 @@ it.each([false, true])('keeps compact prizes at the top outside the centered con
   const promo = screen.getByTestId('prize-spotlight-carousel')
   expect(promo).toHaveAttribute('data-compact', 'true')
   const flow = container.querySelector('.overlay-game-host__viewport')!
-  expect(flow.firstElementChild).toHaveClass('overlay-game-host__language')
-  expect(flow.firstElementChild).toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
+  expect(flow.firstElementChild).toHaveClass('overlay-game-host__prizes')
+  expect(screen.queryByRole('combobox', { name: 'Idioma' })).not.toBeInTheDocument()
   expect(flow.lastElementChild).toContainElement(screen.getByRole('heading', { name: 'Resultado' }))
   const center = container.querySelector('.overlay-game-host__center')!
   expect(center.previousElementSibling).toHaveClass('overlay-game-host__prizes')
@@ -85,8 +85,7 @@ it.each([
   expect(card.parentElement?.previousElementSibling).toContainElement(screen.getByTestId('prize-spotlight-carousel'))
   expect(card).toContainElement(screen.getByRole('img', { name: 'Logo del cliente' }))
   expect(screen.getByRole('heading', { name: 'Copa' })).toBeInTheDocument()
-  expect(screen.getAllByRole('combobox', { name: 'Idioma' })).toHaveLength(1)
-  expect(card).not.toContainElement(screen.getByRole('combobox', { name: 'Idioma' }))
+  expect(screen.queryByRole('combobox', { name: 'Idioma' })).not.toBeInTheDocument()
 })
 
 it('preserves shared prize conditions and countdown in the compact sequence', () => {

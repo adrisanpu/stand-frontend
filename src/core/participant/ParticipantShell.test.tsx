@@ -26,8 +26,10 @@ vi.mock('../../api/publicApi', async (importOriginal) => {
 const { createEmpareja2SceneMock, createLetrasSceneMock, createImpostorSceneMock } = vi.hoisted(() => ({
   createEmpareja2SceneMock: vi.fn((options: {
     onStatus?: (status: 'ready' | 'lost' | 'unavailable', reason?: string) => void
+    onAssetsReady?: () => void
   }) => {
     options.onStatus?.('ready')
+    options.onAssetsReady?.()
     return {
       updateState: vi.fn(),
       dispose: vi.fn(),
@@ -123,6 +125,7 @@ vi.mock('../../games/stack/stackScene', () => ({
 }))
 
 beforeEach(() => {
+  vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true)
   vi.mocked(publicApi.getEmpareja2Catalog).mockResolvedValue({
     ok: true,
     pairs: [
@@ -143,7 +146,7 @@ beforeEach(() => {
     static revokeObjectURL = vi.fn()
   })
 })
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 const assignment: StackAssignment = { gameType: 'STACK', playerId: 1, displayName: 'Jugador', attempt: null }
 
@@ -951,7 +954,7 @@ describe('ParticipantShell STACK integration', () => {
     ['EMPAREJA2', 'load-error'],
     ['T1MER', 'join'], ['T1MER', 'play'], ['T1MER', 'result'],
     ['STACK', 'join'], ['STACK', 'play'],
-  ])('keeps the shared branding, panel format and language selector for %s %s', async (type, panel) => {
+  ])('keeps the shared branding and panel format without a language selector for %s %s', async (type, panel) => {
     vi.mocked(publicApi.getGame).mockResolvedValue({
       ok: true, gameId: 'GAME1234', gameType: type, gameName: 'TEST',
       clientLogoUrl: 'https://images.test/client.png', isActive: true,
@@ -979,14 +982,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(logo).toHaveAttribute('alt', type)
     expect(logo).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.png`)
     expect(document.querySelectorAll('img.play-logo')).toHaveLength(1)
-    const selector = screen.getByRole('combobox', { name: 'Idioma' })
-    if (panel === 'load-error') {
-      expect(selector.parentElement?.parentElement).toBe(logo.parentElement?.parentElement)
-    } else {
-      expect(selector.parentElement?.parentElement).toHaveClass('overlay-game-host__language')
-    }
-    expect(selector.closest('.card')).toBeNull()
-    expect(selector.parentElement).toHaveClass('z-50', 'pointer-events-auto')
+    expect(screen.queryByRole('combobox', { name: 'Idioma' })).not.toBeInTheDocument()
     expect(logo.parentElement).toHaveClass('card', 'relative', 'play-card')
     expect(logo).toHaveClass('play-logo')
     const hidePromo = type === 'EMPAREJA2' && panel === 'result'
@@ -995,8 +991,8 @@ describe('ParticipantShell STACK integration', () => {
     } else {
       const promo = screen.getByLabelText('Premios en juego')
       if (panel === 'load-error') {
-        expect(promo.parentElement).toBe(selector.parentElement?.parentElement?.parentElement)
-        expect(promo.nextElementSibling).toBe(selector.parentElement?.parentElement)
+        expect(promo.parentElement).toBe(logo.parentElement?.parentElement?.parentElement)
+        expect(promo.nextElementSibling).toBe(logo.parentElement?.parentElement)
       } else {
         expect(promo.parentElement).toHaveClass('overlay-game-host__prizes')
         expect(promo.parentElement?.nextElementSibling).toBe(logo.parentElement?.parentElement)
@@ -1004,15 +1000,6 @@ describe('ParticipantShell STACK integration', () => {
       expect(screen.getAllByRole('img', { name: type === 'EMPAREJA2' ? 'Mochila' : 'Auriculares' })).toHaveLength(1)
     }
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
-    fireEvent.change(selector, { target: { value: 'en' } })
-    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
-    if (hidePromo) {
-      expect(screen.queryByLabelText('Prizes to play for')).not.toBeInTheDocument()
-    } else {
-      expect(screen.getByLabelText('Prizes to play for')).toBeInTheDocument()
-      expect(screen.getByText(type === 'EMPAREJA2' ? 'Pair prize' : 'Leaderboard prize · Top 3')).toBeInTheDocument()
-      expect(screen.getByText(type === 'EMPAREJA2' ? 'Mochila' : 'Auriculares')).toBeInTheDocument()
-    }
     expect(document.querySelector('img.play-logo')).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.png`)
   })
 
@@ -1050,7 +1037,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(await screen.findByRole('button', { name: 'Continuar' })).toBeInTheDocument()
   })
 
-  it('opens registration in the game’s default language and allows a local override', async () => {
+  it('opens registration in the configured language without a local override', async () => {
     vi.mocked(publicApi.getGame).mockResolvedValue({
       ok: true, gameId: 'GAME1234', gameType: 'T1MER', isActive: true,
       playerCount: 0, validatedCount: 0, recentPairs: [], joinUrl: '/play/GAME1234',
@@ -1059,47 +1046,37 @@ describe('ParticipantShell STACK integration', () => {
     })
     renderParticipant()
     expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
-    const selector = screen.getByRole('combobox', { name: 'Language' })
-    expect(selector).toHaveValue('en')
+    expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'ana@example.test' } })
-    fireEvent.change(selector, { target: { value: 'es' } })
-    expect(screen.getByRole('button', { name: 'Continuar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
     expect(screen.getByLabelText(/Email/)).toHaveValue('ana@example.test')
     expect(publicApi.getGame).toHaveBeenCalledTimes(1)
   })
 
-  it('switches registration language without losing entered values or fetching again', async () => {
+  it('keeps the configured language throughout registration', async () => {
       renderParticipant()
       expect(await screen.findByRole('button', { name: 'Continuar' })).toBeInTheDocument()
       await advanceToParticipantDetails('ana@example.test')
       fireEvent.click(screen.getByRole('checkbox'))
-      const selector = screen.getByRole('combobox', { name: 'Idioma' })
-      expect(selector.parentElement).toHaveClass('absolute', 'right-3', 'top-3')
-      expect(selector.parentElement?.parentElement).toHaveClass('overlay-game-host__language')
-      expect(within(selector).getByRole('option', { name: 'ES' })).toBeInTheDocument()
-      expect(within(selector).getByRole('option', { name: 'EN' })).toBeInTheDocument()
-      expect(screen.getByText('Idioma')).toBeInTheDocument()
-      fireEvent.change(selector, { target: { value: 'en' } })
-      expect(screen.getByLabelText(/Full name/)).toBeInTheDocument()
-      expect(screen.queryByText('Your details')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Send code' })).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/pages/privacy.html')
-      fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+      expect(screen.queryByRole('combobox', { name: 'Idioma' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Enviar código' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Volver' }))
       expect(screen.getByLabelText(/Email/)).toHaveValue('ana@example.test')
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continue' })) })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar' })) })
       expect(screen.getByRole('checkbox')).toBeChecked()
-      fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'es' } })
       expect(screen.getByRole('button', { name: 'Enviar código' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/pages/privacy-es.html')
       expect(publicApi.getGame).toHaveBeenCalledTimes(1)
       expect(publicApi.join).not.toHaveBeenCalled()
     })
 
-    it('switches assignment, validation and results while retaining the pair code and session', async () => {
+    it('uses the configured language for assignment, validation and results', async () => {
       vi.mocked(publicApi.getGame).mockResolvedValue({
         ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', playMode: 'mobile',
         isActive: true, playerCount: 1, validatedCount: 0, recentPairs: [], joinUrl: '',
         participantFields: { profilePhoto: { enabled: true } },
+        formConfig: { defaultLanguage: 'en', registrationTitle: '', registrationDescription: '', quizTitle: '',
+          quizDescription: '', logoKey: null, bannerKey: null, appearance: null, quizMoment: 'disabled' },
       })
       const pair = {
         participantName: '@ana', profilePicUrl: '/ana.png',
@@ -1114,19 +1091,23 @@ describe('ParticipantShell STACK integration', () => {
       expect(await screen.findByText('@ana')).toBeInTheDocument()
       expect(container.querySelector('img[src="/ana.png"]')).toBeInTheDocument()
       expect(screen.getByText('5678')).toBeInTheDocument()
-      await revealEmpareja2Assignment()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+        await act(async () => { vi.advanceTimersByTime(260) })
+        await act(async () => { vi.advanceTimersByTime(5000) })
+      } finally {
+        vi.useRealTimers()
+      }
       expect(await screen.findByText('Mortadelo')).toBeInTheDocument()
       expect(screen.getByText('Filemón')).toBeInTheDocument()
-      fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
       expect(screen.getByText('You are')).toBeInTheDocument()
       expect(screen.getByText('Find')).toBeInTheDocument()
       fireEvent.change(screen.getByLabelText('Partner code'), { target: { value: '1234' } })
       vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: false, gameId: 'GAME1234', message: 'You are not the right pair.' })
       fireEvent.click(screen.getByRole('button', { name: 'Validate pair' }))
       expect(await screen.findByText('You are not the right pair.')).toBeInTheDocument()
-      fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'es' } })
-      expect(screen.getByLabelText('Código de tu pareja')).toHaveValue('1234')
-      fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
+      expect(screen.getByLabelText('Partner code')).toHaveValue('1234')
       vi.mocked(publicApi.getPlayer).mockResolvedValue({
         ok: true, gameId: 'GAME1234', gameType: 'EMPAREJA2', playerToken: 'token',
         assignment: { ...pair, validated: true },
@@ -1137,8 +1118,7 @@ describe('ParticipantShell STACK integration', () => {
       expect(await screen.findByText('Pair validated!')).toBeInTheDocument()
       expect(await screen.findByRole('img', { name: 'QR Pair prize' })).toHaveAttribute('src', expect.stringContaining('data=prize-token'))
       expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
-      fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'es' } })
-      expect(screen.getByRole('img', { name: 'QR Premio por pareja' })).toBeInTheDocument()
+      expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
       expect(publicApi.getGame).toHaveBeenCalledTimes(1)
       expect(publicApi.join).not.toHaveBeenCalled()
@@ -1156,20 +1136,16 @@ describe('ParticipantShell STACK integration', () => {
     })
     renderParticipant()
     await screen.findByText('Jugando como')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
-    expect(screen.getByText('Playing as')).toBeInTheDocument()
     expect(screen.getByText('Ana')).toBeInTheDocument()
     expect(screen.getByText('1234')).toBeInTheDocument()
     vi.useFakeTimers()
     try {
-      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Jugar' }))
       act(() => vi.advanceTimersByTime(300))
     } finally {
       vi.useRealTimers()
     }
     expect(screen.queryByRole('button', { name: 'START' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'STOP' })).toBeInTheDocument()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'es' } })
     expect(screen.getByRole('button', { name: 'DETENER' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'EMPEZAR' })).not.toBeInTheDocument()
     expect(publicApi.getPlayer).toHaveBeenCalledTimes(1)

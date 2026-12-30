@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { PublicGameResponse, PublicRankingEntry } from '../../api/publicApi'
 import { stageStyleProps, type GameStyle } from '../../games/gameStyles'
 import { VisualAssetsContext, useSceneAssets, type VisualAssets, type VisualScenario } from '../../games/visualScenario'
-import { ParticipantLanguageSelector, useParticipantLanguage } from '../participant/participantLanguage'
+import { useParticipantLanguage } from '../participant/participantLanguage'
 import ProfileAvatar from '../widgets/ProfileAvatar'
 import {
   GAME_MODULE_CONTRACT_VERSION,
@@ -233,21 +233,12 @@ export default function OverlayGameHost<TConfig = Record<string, unknown>, TResu
         </VisualAssetsContext.Provider>
       </div>
 
-      {!overlayVisible && !isBlocked && (
-        <div className="fixed top-3 right-3 z-30">
-          <ParticipantLanguageSelector />
-        </div>
-      )}
-
       {overlayVisible && (
         <div
           className={`overlay-game-host__layer${overlayMode === 'result' ? ' overlay-game-host__layer--result' : ''}${exiting ? ' overlay-game-host__layer--exiting' : ''}${isBlocked ? ' overlay-game-host__layer--suspended' : ''}`}
           aria-hidden={isBlocked ? true : undefined}
         >
           <div className="overlay-game-host__viewport">
-            <div className="overlay-game-host__language">
-              <ParticipantLanguageSelector />
-            </div>
             {prizePromo && <div className="overlay-game-host__prizes">{prizePromo}</div>}
             <div className="overlay-game-host__center relative w-full">
               <div className="play-card card relative overlay-game-host__card">

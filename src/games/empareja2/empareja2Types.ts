@@ -58,6 +58,7 @@ export interface Empareja2StageConfig {
   onRecoverStatus?: () => void
   onWebglStatusChange?: (status: Empareja2GraphicsStatus, reason?: string) => void
   onFocusCardChange?: (side: Empareja2CardSide | null) => void
+  onAssetsReady?: () => void
 }
 
 export const EMPAREJA2_PREVIEW_SAMPLE_PAIRS: readonly Empareja2CatalogPair[] = [

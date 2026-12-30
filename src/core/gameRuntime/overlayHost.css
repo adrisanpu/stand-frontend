@@ -15,12 +15,6 @@
   min-height: 660px;
 }
 
-.overlay-game-host--contained .overlay-game-host__language {
-  position: absolute !important;
-  top: 0 !important;
-  right: 0 !important;
-}
-
 .overlay-game-host[data-quiz-active="true"] {
   height: auto;
   overflow-y: auto;
@@ -150,41 +144,6 @@
 .overlay-game-host__viewport:has(> .overlay-game-host__prizes) .overlay-game-host__center {
   justify-content: flex-start;
   padding-top: 0;
-}
-
-.overlay-game-host__language {
-  position: fixed !important;
-  top: max(16px, env(safe-area-inset-top, 0px)) !important;
-  right: max(16px, env(safe-area-inset-right, 0px)) !important;
-  left: auto !important;
-  z-index: 50;
-}
-
-.overlay-game-host__language > label {
-  position: static;
-  color: var(--color-text-main);
-}
-
-.overlay-game-host__language > label > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-
-.overlay-game-host__language select {
-  height: 36px;
-  background: transparent;
-  font-size: 0.75rem;
-}
-
-.overlay-game-host__language option {
-  background: #f8fafc;
-  color: #0f172a;
 }
 
 .overlay-game-host .play-card .play-logo,

@@ -12,7 +12,7 @@ import type { PrizeCatalog } from '../prizes'
 import type { ParticipantAppearance } from '../theme/appearance'
 import { resolveParticipantPalette } from '../theme/theme'
 import ParticipantPrizePromo from './ParticipantPrizePromo'
-import { ParticipantLanguageProvider, ParticipantLanguageSelector, useParticipantLanguage } from './participantLanguage'
+import { ParticipantLanguageProvider, useParticipantLanguage } from './participantLanguage'
 import './participant.css'
 
 export type ParticipantPhoneFrame = {
@@ -157,7 +157,6 @@ function PhoneShell({
     <div className="relative mx-auto max-w-md w-full flex flex-col">
       <ParticipantPrizePromo catalog={prizeCatalog} stickers />
       <div className="relative w-full">
-        <ParticipantLanguageSelector />
         <div className="play-card card relative w-full">
           {screen === 'play' && bannerUrl && <img src={bannerUrl} alt="" className="max-h-44 w-full rounded-xl object-cover" />}
           {showLogo && <img src={logo} alt={logoUrl ? t('Logo del cliente') : game?.name}

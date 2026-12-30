@@ -63,6 +63,16 @@ export default function Empareja2Stage({
   const effectiveRetryKey = (config?.webglRetryKey ?? 0) + localRetryKey
   const assets = useContext(VisualAssetsContext)
   const interactive = phase !== 'overlay_locked' && assignment !== null
+  // The assignment is downloaded during the reveal delay, before it is shown.
+  const preloadUrls = useMemo(() => [
+    ...catalogPairs.flatMap(pair => pair.characters.map(card => card?.imageUrl)),
+    config?.assignment?.yourCharacter.imageUrl,
+    config?.assignment?.partnerCharacter.imageUrl,
+  ].filter((url): url is string => Boolean(url)), [catalogPairs, config?.assignment])
+  const catalogSettled = Boolean(config?.assignment?.validated)
+    || (config?.catalogStatus !== 'idle' && config?.catalogStatus !== 'loading')
+  const onAssetsReadyRef = useRef(config?.onAssetsReady)
+  onAssetsReadyRef.current = config?.onAssetsReady
 
   useEffect(() => {
     if (revealLocked) {
@@ -184,7 +194,10 @@ export default function Empareja2Stage({
         tabHidden,
         interactive,
         labels: copy,
+        preloadUrls,
+        catalogSettled,
       },
+      onAssetsReady: () => onAssetsReadyRef.current?.(),
       onCardTap: (side) => {
         setFocusedCard((prev) => {
           const next = prev === side ? null : side
@@ -225,8 +238,10 @@ export default function Empareja2Stage({
       tabHidden,
       interactive,
       labels: copy,
+      preloadUrls,
+      catalogSettled,
     })
-  }, [assignment, catalogPairs, focusedCard, reducedMotion, tabHidden, interactive, copy])
+  }, [assignment, catalogPairs, focusedCard, reducedMotion, tabHidden, interactive, copy, preloadUrls, catalogSettled])
 
   const ownCode = player?.validationCode != null ? String(player.validationCode) : ''
   const showValidationDock =

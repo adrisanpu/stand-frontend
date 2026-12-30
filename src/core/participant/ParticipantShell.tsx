@@ -56,7 +56,8 @@ import { isLetrasAssignment } from '../../games/letras/letrasAdapter'
 import { useLetrasController } from '../../games/letras/useLetrasController'
 import { DEFAULT_LETRAS_WORD, type LetrasGraphicsStatus } from '../../games/letras/letrasTypes'
 import { DEFAULT_RULETA_CONFIG, isRuletaAssignment, type RuletaAssignment, type RuletaResult } from '../../games/ruleta/ruletaLogic'
-import { ParticipantLanguageProvider, ParticipantLanguageSelector, useParticipantLanguage } from './participantLanguage'
+import { ParticipantLanguageProvider, useParticipantLanguage } from './participantLanguage'
+import GameLoader, { GameLoadGate } from './GameLoader'
 import type { ParticipantLanguage } from '../formConfig'
 import { ProfilePhotosContext } from '../widgets/ProfileAvatar'
 import { profilePhotoEnabled } from '../lib/participantFields'
@@ -144,6 +145,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const [empareja2WebglStatus, setEmpareja2WebglStatus] = useState<Empareja2GraphicsStatus>('loading')
   const [empareja2WebglRetryKey, setEmpareja2WebglRetryKey] = useState(0)
   const empareja2WebglHadFailureRef = useRef(false)
+  const [empareja2AssetsReady, setEmpareja2AssetsReady] = useState(false)
   const [letrasAssignment, setLetrasAssignment] = useState<LetrasAssignment | null>(null)
   const [letrasWebglStatus, setLetrasWebglStatus] = useState<LetrasGraphicsStatus>('loading')
   const [letrasWebglRetryKey, setLetrasWebglRetryKey] = useState(0)
@@ -1013,6 +1015,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     setEmpareja2SkipIntro(false)
     setEmpareja2WebglStatus('loading')
     setEmpareja2WebglRetryKey(0)
+    setEmpareja2AssetsReady(false)
     empareja2WebglHadFailureRef.current = false
     setLetrasAssignment(null)
     setLetrasWebglStatus('loading')
@@ -1122,16 +1125,20 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   }, [gameId, loadVersion, applyAssignment, onDefaultLanguage])
 
   if (step === 'loading' || (gameMeta !== null && !currentGameMeta && step !== 'load-error' && step !== 'unsupported')) {
-    return (
-      <div lang={language} className="flex min-h-[100dvh] items-center justify-center bg-[#090c0f] px-6 text-[#f8fafc]">
-        <p role="status" className="text-sm opacity-70">{t('Cargando...')}</p>
-      </div>
-    )
+    return <GameLoader lang={language} label={t('Cargando...')} />
   }
 
   return (
     <ThemeProvider game={game ?? null} appearance={currentGameMeta?.formConfig?.appearance ?? currentGameMeta?.appearance}>
       <ProfilePhotosContext.Provider value={profilePhotoEnabled(currentGameMeta?.participantFields)}>
+      {useOverlayHost && gameType === 'EMPAREJA2' && (
+        <GameLoadGate
+          sceneReady={empareja2AssetsReady || empareja2WebglStatus === 'unavailable' || empareja2WebglStatus === 'lost'}
+          rootRef={viewportRef}
+          lang={language}
+          label={t('Cargando...')}
+        />
+      )}
       {useOverlayHost && overlayModule && currentGameMeta ? (
         <OverlayGameHost
           key={gameId}
@@ -1265,6 +1272,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                     void empareja2Controller.recoverStatus()
                   },
                   onWebglStatusChange: handleEmpareja2WebglStatusChange,
+                  onAssetsReady: () => setEmpareja2AssetsReady(true),
                 }
               : gameType === 'LETRAS'
               ? {
@@ -1683,7 +1691,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
             ? <StackPrizePromo rules={gameMeta.rewardRules} closesAt={stackClosesAt} state={rewardState} />
             : <ParticipantPrizePromo catalog={currentGameMeta?.prizeCatalog} stickers />}
           <div className="relative w-full">
-          <ParticipantLanguageSelector />
         <div className="play-card card relative w-full">
           {step !== 'join' && !quizActive && currentGameMeta?.formBannerUrl && (
             <img src={currentGameMeta.formBannerUrl} alt="" className="max-h-44 w-full rounded-xl object-cover" />
