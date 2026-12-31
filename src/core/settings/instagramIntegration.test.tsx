@@ -227,7 +227,7 @@ describe('Instagram integration frontend', () => {
       </ParticipantLanguageProvider>,
     )
     expect(screen.getByText(claimButtonEnabled
-      ? 'Pulsa el botón para recoger tu premio en el chat. Si no aparece, envía PREMIO.'
+      ? 'Pulsa el botón para recoger tu premio en el chat. Si no aparece, vuelve a abrir el chat desde aquí.'
       : 'Envía PREMIO por el chat y recibe allí tu premio.')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Sigue la cuenta y pulsa «Ya sigo» en el chat.')
     expect(screen.getByRole('link', { name: 'Reclamar premio' })).toBeInTheDocument()

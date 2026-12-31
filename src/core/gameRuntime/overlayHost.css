@@ -214,10 +214,14 @@
   margin-top: 8px;
 }
 
-.overlay-game-host--compact-result .play-card .play-logo {
-  width: auto;
-  height: clamp(72px, calc(var(--play-viewport-height) * 0.15), 128px);
-  max-height: none;
+/* Breathing room around the congratulations message and the ranking. */
+.overlay-game-host__layer--result .overlay-game-host__card h2 {
+  padding-block: 14px;
+}
+
+.overlay-game-host__layer--result .overlay-game-host__card .overlay-game-host__ranking {
+  margin-block: 24px;
+  padding-block: 12px;
 }
 
 /* Blur only behind the prize/raffle panels, not the whole game. */

@@ -978,6 +978,12 @@ describe('ParticipantShell STACK integration', () => {
     if (panel === 'load-error') vi.mocked(publicApi.getPlayer).mockRejectedValueOnce(new Error('Sin conexión'))
     renderParticipant()
     await waitFor(() => expect(screen.queryByText('Cargando...')).not.toBeInTheDocument())
+    if (type === 'EMPAREJA2' && panel === 'result') {
+      // The stage behind the prize panel already shows the logo.
+      expect(document.querySelector('img.play-logo')).toBeNull()
+      expect(screen.queryByLabelText('Premios en juego')).not.toBeInTheDocument()
+      return
+    }
     const logo = document.querySelector('img.play-logo')!
     expect(logo).toHaveAttribute('alt', type)
     expect(logo).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.png`)
@@ -985,20 +991,15 @@ describe('ParticipantShell STACK integration', () => {
     expect(screen.queryByRole('combobox', { name: 'Idioma' })).not.toBeInTheDocument()
     expect(logo.parentElement).toHaveClass('card', 'relative', 'play-card')
     expect(logo).toHaveClass('play-logo')
-    const hidePromo = type === 'EMPAREJA2' && panel === 'result'
-    if (hidePromo) {
-      expect(screen.queryByLabelText('Premios en juego')).not.toBeInTheDocument()
+    const promo = screen.getByLabelText('Premios en juego')
+    if (panel === 'load-error') {
+      expect(promo.parentElement).toBe(logo.parentElement?.parentElement?.parentElement)
+      expect(promo.nextElementSibling).toBe(logo.parentElement?.parentElement)
     } else {
-      const promo = screen.getByLabelText('Premios en juego')
-      if (panel === 'load-error') {
-        expect(promo.parentElement).toBe(logo.parentElement?.parentElement?.parentElement)
-        expect(promo.nextElementSibling).toBe(logo.parentElement?.parentElement)
-      } else {
-        expect(promo.parentElement).toHaveClass('overlay-game-host__prizes')
-        expect(promo.parentElement?.nextElementSibling).toBe(logo.parentElement?.parentElement)
-      }
-      expect(screen.getAllByRole('img', { name: type === 'EMPAREJA2' ? 'Mochila' : 'Auriculares' })).toHaveLength(1)
+      expect(promo.parentElement).toHaveClass('overlay-game-host__prizes')
+      expect(promo.parentElement?.nextElementSibling).toBe(logo.parentElement?.parentElement)
     }
+    expect(screen.getAllByRole('img', { name: type === 'EMPAREJA2' ? 'Mochila' : 'Auriculares' })).toHaveLength(1)
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     expect(document.querySelector('img.play-logo')).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.png`)
   })

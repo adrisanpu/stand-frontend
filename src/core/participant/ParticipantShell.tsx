@@ -1474,7 +1474,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               {step !== 'join' && !quizActive && gameType !== 'IMPOSTOR' && currentGameMeta?.formBannerUrl && (
                 <img src={currentGameMeta.formBannerUrl} alt="" className="participant-form-banner max-h-36 w-full rounded-xl object-cover" />
               )}
-              {logo && !((step === 'join' || quizActive) && gameMeta?.formLogoUrl) && (
+              {logo && !(gameType === 'EMPAREJA2' && step === 'result') && !((step === 'join' || quizActive) && gameMeta?.formLogoUrl) && (
                 <img
                   src={logo}
                   alt={currentGameMeta?.formLogoUrl ? t('Logo del cliente') : game?.name}

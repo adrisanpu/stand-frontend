@@ -37,7 +37,7 @@ it('links to the profile and warns only when non-following is confirmed', async 
 
 it('uses only a safe Instagram link and lets the player retry preparation', async () => {
   vi.spyOn(publicApi, 'getPlayer').mockResolvedValue({
-    ok: true, gameId: 'G1', raffleEnrollment: { enrolled: true },
+    ok: true, gameId: 'G1', raffleEnrollment: { enrolled: false },
   } as PlayerResponse)
   const create = vi.spyOn(publicApi, 'createInstagramRaffleLink')
     .mockResolvedValueOnce('https://example.test/m/fake?ref=token')
@@ -48,8 +48,7 @@ it('uses only a safe Instagram link and lets the player retry preparation', asyn
   fireEvent.click(await screen.findByRole('button', { name: /Reintentar/ }))
   expect(await screen.findByRole('link', { name: 'Participar sorteo' }))
     .toHaveAttribute('href', 'https://ig.me/m/brand?ref=opaque')
-  expect(screen.getByText(/PARTICIPAR SORTEO/)).toHaveTextContent('envía SORTEO')
-  expect(await screen.findByText(/Inscripción registrada/)).toHaveTextContent('condiciones del evento')
+  expect(screen.getByText(/PARTICIPAR SORTEO/)).toHaveTextContent('vuelve a abrir el chat')
   expect(create).toHaveBeenLastCalledWith('G1', 'token')
 })
 
@@ -66,7 +65,9 @@ it('refreshes enrollment after returning from Instagram and does not show stale 
   await screen.findByRole('link', { name: 'Participar sorteo' })
   expect(screen.queryByText(/Inscripción registrada/)).not.toBeInTheDocument()
   fireEvent.focus(window)
-  expect(await screen.findByText(/Inscripción registrada/)).toBeInTheDocument()
+  expect(await screen.findByText(/Inscripción registrada/)).toHaveTextContent('condiciones del evento')
+  expect(screen.queryByRole('link', { name: 'Participar sorteo' })).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Ayuda del sorteo')).not.toBeInTheDocument()
   fireEvent.focus(window)
   await vi.waitFor(() => expect(getPlayer).toHaveBeenCalledTimes(3))
   await vi.waitFor(() => expect(screen.queryByText(/Inscripción registrada/)).not.toBeInTheDocument())

@@ -85,6 +85,7 @@ export default function ParticipantRaffleNotice({ gameId, playerToken, entry, pr
   }, [gameId, playerToken, entry.mode, desktop, revision])
 
   const followNeeded = Boolean(entry.followRequired)
+  const joined = entry.mode === 'instagram' && enrolled
   const profile = username && /^[A-Za-z0-9._]{1,30}$/.test(username.replace(/^@/, '')) ? username.replace(/^@/, '') : null
   const profileLink = followNeeded && profile && <a
     href={`https://www.instagram.com/${profile}/`} target="_blank" rel="noopener noreferrer"
@@ -97,14 +98,14 @@ export default function ParticipantRaffleNotice({ gameId, playerToken, entry, pr
       {profileLink}
     </div>}
     {followNeeded && followStatus === 'following' && <p role="status">{t('Seguimiento verificado.', 'Follow verified.')}</p>}
-    {entry.mode === 'instagram' && enrolled && <p role="status">{followNeeded ? t(
+    {joined && <p role="status">{followNeeded ? t(
       'Inscripción registrada, sujeta a las condiciones y a la comprobación de seguimiento al sortear.',
       'Entry registered, subject to the event conditions and a follow check when the raffle is drawn.',
     ) : t('Inscripción registrada, sujeta a las condiciones del evento.', 'Entry registered, subject to the event conditions.')}</p>}
     {entry.mode === 'automatic' ? <p className="text-textSub">{t(
       'Tu registro cuenta para el sorteo si cumples las condiciones del evento.',
       'Your registration counts for the raffle if you meet the event conditions.',
-    )}</p> : desktop ? <p className="text-textSub">{t(
+    )}</p> : joined ? null : desktop ? <p className="text-textSub">{t(
       'Abre esta página en el móvil para participar desde Instagram.',
       'Open this page on your phone to enter through Instagram.',
     )}</p> : chatUrl ? <a href={chatUrl} rel="noreferrer" className={instagramButtonClass}>
@@ -113,7 +114,7 @@ export default function ParticipantRaffleNotice({ gameId, playerToken, entry, pr
     </a> : failed ? <button type="button" className="underline" onClick={() => setRevision(value => value + 1)}>
       {t('No se pudo preparar el chat. Reintentar', 'Could not prepare chat. Retry')}
     </button> : <p role="status">{t('Preparando el chat…', 'Preparing chat…')}</p>}
-    {entry.mode === 'instagram' && <details className="text-xs text-textSub">
+    {entry.mode === 'instagram' && !joined && <details className="text-xs text-textSub">
       <summary aria-label={t('Ayuda del sorteo', 'Raffle help')} title={t('Ayuda del sorteo', 'Raffle help')}
         className="mx-auto flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-current/40 text-sm font-bold [&::-webkit-details-marker]:hidden">
         ?
@@ -122,8 +123,8 @@ export default function ParticipantRaffleNotice({ gameId, playerToken, entry, pr
         {followNeeded && <p>{t('Para participar en el sorteo debes seguir la cuenta de Instagram.', 'You must follow the Instagram account to enter the raffle.')}</p>}
         {followStatus !== 'not_following' && profileLink}
         {!desktop && <p>{t(
-          'Abre el chat y pulsa «PARTICIPAR SORTEO». Si no aparece, envía SORTEO.',
-          'Open the chat and tap “PARTICIPAR SORTEO”. If it is missing, send SORTEO.',
+          'Abre el chat y pulsa «PARTICIPAR SORTEO». Si no aparece, vuelve a abrir el chat desde aquí.',
+          'Open the chat and tap “PARTICIPAR SORTEO”. If it is missing, reopen the chat from here.',
         )}</p>}
       </div>
     </details>}
