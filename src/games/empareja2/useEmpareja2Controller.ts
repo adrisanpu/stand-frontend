@@ -25,7 +25,7 @@ import type {
 
 const CATALOG_PAGE_LIMIT = 6
 const PRIZE_POLL_MS = 30000
-const PENDING_POLL_MS = 5000
+const PENDING_POLL_MS = 10000
 
 export interface UseEmpareja2ControllerOptions {
   enabled: boolean
@@ -89,6 +89,21 @@ export function useEmpareja2Controller({
   const onAssignmentSyncedRef = useRef(onAssignmentSynced)
   onValidatedRef.current = onValidated
   onAssignmentSyncedRef.current = onAssignmentSynced
+
+  // onValidated remounts the prize panel, so it must not repeat on every refresh.
+  const validatedNotifiedRef = useRef(false)
+  const syncedRef = useRef(false)
+  const pendingQrRef = useRef(false)
+  pendingQrRef.current = prizes.some((prize) => !prize.delivered)
+  const notifyValidated = useCallback(() => {
+    if (validatedNotifiedRef.current) return
+    validatedNotifiedRef.current = true
+    onValidatedRef.current?.()
+  }, [])
+  useEffect(() => {
+    validatedNotifiedRef.current = false
+    syncedRef.current = false
+  }, [gameId, playerToken])
 
   useEffect(() => {
     if (initialAssignment && isEmpareja2Assignment(initialAssignment)) {
@@ -163,7 +178,9 @@ export function useEmpareja2Controller({
       })
       if (refreshed.assignment.validated) {
         setValidationFeedback({ kind: 'validated' })
-        onValidatedRef.current?.()
+        notifyValidated()
+      } else {
+        validatedNotifiedRef.current = false
       }
     }
     setPrizes((prev) => mergeEmpareja2Prizes(prev, refreshed.prizes))
@@ -176,7 +193,7 @@ export function useEmpareja2Controller({
     setPrizeOutcome(refreshed.prizeOutcome)
     setPrizesError(false)
     setPrizesLoading(false)
-  }, [])
+  }, [notifyValidated])
 
   const recoverStatus = useCallback(async () => {
     if (!enabled || !gameId || !playerToken) return
@@ -202,7 +219,9 @@ export function useEmpareja2Controller({
     let cancelled = false
 
     const sync = async () => {
-      setPrizesLoading(true)
+      // Background refreshes stay silent so the panel does not flicker.
+      if (!syncedRef.current) setPrizesLoading(true)
+      syncedRef.current = true
       try {
         const refreshed = await refreshEmpareja2PlayerState({ gameId, playerToken })
         if (!cancelled) applyRefreshOutcome(refreshed)
@@ -216,9 +235,10 @@ export function useEmpareja2Controller({
 
     void sync()
 
-    // Until validated, poll quickly so the partner's phone moves on once the pair is validated elsewhere.
+    // Until validated, poll faster so the partner's phone moves on once the pair is validated elsewhere.
     const pollId = window.setInterval(() => {
-      if (validated || document.visibilityState === 'visible') void sync()
+      if (validated && !pendingQrRef.current) return
+      if (document.visibilityState === 'visible') void sync()
     }, validated ? PRIZE_POLL_MS : PENDING_POLL_MS)
     const onVisible = () => {
       if (document.visibilityState === 'visible') void sync()
@@ -259,7 +279,7 @@ export function useEmpareja2Controller({
         } else {
           setServerAssignment((prev) => (prev ? { ...prev, validated: true } : effectiveAssignment ? { ...effectiveAssignment, validated: true } : null))
           setValidationFeedback({ kind: 'validated' })
-          onValidatedRef.current?.()
+          notifyValidated()
           // Fetch authoritative prizes right after confirmation
           void recoverStatus()
         }
@@ -270,7 +290,7 @@ export function useEmpareja2Controller({
       submittingRef.current = false
       setSubmittingValidation(false)
     }
-  }, [enabled, gameId, playerToken, effectiveAssignment, language, applyRefreshOutcome, recoverStatus])
+  }, [enabled, gameId, playerToken, effectiveAssignment, language, applyRefreshOutcome, recoverStatus, notifyValidated])
 
   const assignmentState = useMemo(
     () => (effectiveAssignment ? toEmpareja2AssignmentState(effectiveAssignment) : null),

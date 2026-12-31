@@ -12,15 +12,37 @@ const catalog = [
 const initial: StackPrizeRule[] = [
   { id: 'original', condition: 'completed', groups: [{ allocations: [{ prizeId: 'pizza', quantity: 1 }] }] },
 ]
-function Harness({ raffles = true }: { raffles?: boolean }) {
+function Harness({ raffles = true, instagramDelivery = false }: { raffles?: boolean; instagramDelivery?: boolean }) {
   const [rules, setRules] = useState(initial)
   return <>
-    <StackRuleEditor rules={rules} catalog={catalog} raffles={raffles} onChange={setRules} />
+    <StackRuleEditor rules={rules} catalog={catalog} raffles={raffles} onChange={setRules} instagramDelivery={instagramDelivery} />
     <button disabled={invalidStackRules(rules)}>Guardar condiciones</button>
     <output data-testid="rules">{JSON.stringify(rules)}</output>
   </>
 }
 const value = () => JSON.parse(screen.getByTestId('rules').textContent!) as StackPrizeRule[]
+
+it('allows requiring a follow per rule only when Instagram delivery is selected', () => {
+  const { rerender } = render(<Harness />)
+  expect(screen.queryByRole('checkbox', { name: /Exigir que siga/ })).not.toBeInTheDocument()
+  rerender(<Harness instagramDelivery />)
+  const toggle = screen.getByRole('checkbox', { name: /Exigir que siga/ })
+  expect(toggle).not.toBeChecked()
+  fireEvent.click(toggle)
+  expect(value()[0].instagramFollowRequired).toBe(true)
+})
+
+it('allows only one raffle rule', () => {
+  render(<Harness />)
+  fireEvent.change(screen.getByLabelText('Condición 1'), { target: { value: 'raffle' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Añadir regla' }))
+  const second = screen.getByLabelText('Condición 2')
+  expect(second.querySelector('option[value="raffle"]')).toBeDisabled()
+  expect(invalidStackRules([
+    { ...initial[0], condition: 'raffle' },
+    { ...initial[0], id: 'other', condition: 'raffle' },
+  ])).toBe(true)
+})
 
 it('edits OR groups, AND prizes and quantities while replacing only the edited rule identity', () => {
   render(<Harness />)

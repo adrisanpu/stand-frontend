@@ -199,7 +199,7 @@ export default function PrizeConditionsPanel({ data, readOnly, frame, frameStatu
         setReloadingConditions(true)
         setConditionReload(value => value + 1)
       }}>{t('Recargar condiciones', 'Reload conditions')}</button>}
-      <RewardConditions data={data} readOnly={readOnly || conditionUncertain}
+      <RewardConditions data={data} readOnly={readOnly || conditionUncertain} instagramDelivery={draft?.instagram === true}
         onBusyChange={conditionsBusy} onDirtyChange={setConditionDirty} onReadyChange={setConditionReady}
         onPreviewChange={setPreview} onSaveControllerChange={setController} reloadToken={conditionReload}
         onReloadComplete={success => {

@@ -9,7 +9,7 @@ const conditions: StackPrizeCondition[] = ['completed', 'top_finish', 'top_final
 const operators: StackPrizeScoreOperator[] = ['>', '>=', '=', '<=', '<', 'between']
 
 export function invalidStackRules(rules: StackPrizeRule[], allowedConditions?: readonly StackPrizeCondition[]): boolean {
-  return rules.length > 8 || rules.some(rule =>
+  return rules.length > 8 || rules.filter(rule => rule.condition === 'raffle').length > 1 || rules.some(rule =>
     (allowedConditions !== undefined && !allowedConditions.includes(rule.condition)) ||
     rule.groups.length === 0 || rule.groups.some(group => group.allocations.length === 0
       || group.allocations.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10))
@@ -21,7 +21,7 @@ export function invalidStackRules(rules: StackPrizeRule[], allowedConditions?: r
 
 const interactive = (event: MouseEvent) => !!(event.target as HTMLElement).closest('input,select,button,label')
 
-export default function StackRuleEditor({ rules, catalog, available = catalog, raffles, allowedConditions, onChange, onAddPrize, stock, onStockChange, headerAside, autoClose }: {
+export default function StackRuleEditor({ rules, catalog, available = catalog, raffles, allowedConditions, onChange, onAddPrize, stock, onStockChange, headerAside, autoClose, instagramDelivery = false }: {
   rules: StackPrizeRule[]
   catalog: StackPrizeItem[]
   available?: StackPrizeItem[]
@@ -33,6 +33,7 @@ export default function StackRuleEditor({ rules, catalog, available = catalog, r
   stock?: Record<string, string>
   onStockChange?: (prizeId: string, value: string) => void
   headerAside?: ReactNode
+  instagramDelivery?: boolean
   autoClose?: {
     duration: StackAutoCloseDuration | null
     savedAt?: number
@@ -68,6 +69,11 @@ export default function StackRuleEditor({ rules, catalog, available = catalog, r
     .join(` · ${t('O', 'OR')} · `)
 
   const detail = (rule: StackPrizeRule, index: number) => <section aria-label={`${t('Premios de la regla', 'Rule prizes')} ${index + 1}`} className="space-y-2 py-2">
+    {instagramDelivery && <label className="flex items-center gap-2">
+      <input type="checkbox" checked={rule.instagramFollowRequired === true}
+        onChange={event => update(index, { ...rule, instagramFollowRequired: event.target.checked })} />
+      {t('Exigir que siga la cuenta de Instagram', 'Require following the Instagram account')}
+    </label>}
     <table className="admin-table w-full text-left text-sm">
       <thead><tr>
         {[t('Grupo', 'Group'), t('Premio', 'Prize'), ...(withSubstock ? [t('Substock', 'Sub-stock')] : []),
@@ -218,7 +224,9 @@ export default function StackRuleEditor({ rules, catalog, available = catalog, r
                   }}>
                   {conditions.filter(condition => (allowedConditions === undefined || allowedConditions.includes(condition))
                     && (condition !== 'raffle' || raffles || rule.condition === 'raffle'))
-                    .map(condition => <option key={condition} value={condition}>{label(condition)}</option>)}
+                    .map(condition => <option key={condition} value={condition}
+                      disabled={condition === 'raffle' && rule.condition !== 'raffle' && rules.some(item => item.condition === 'raffle')}>
+                      {label(condition)}</option>)}
                 </select>
               </td>
               <td className="p-2">

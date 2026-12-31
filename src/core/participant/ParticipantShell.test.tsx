@@ -309,8 +309,8 @@ describe('ParticipantShell STACK integration', () => {
       igUsername: null, chatUrl: 'https://ig.me/m/marca?ref=opaque', verifiedAt: null, checkedAt: null,
     })
     renderParticipant()
-    expect(await screen.findByRole('link', { name: 'Abrir chat en Instagram' })).toHaveAttribute('href', 'https://ig.me/m/marca?ref=opaque')
-    expect(screen.getByText('PREMIO')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Reclamar premio' })).toHaveAttribute('href', 'https://ig.me/m/marca?ref=opaque')
+    expect(screen.getByText(/envía PREMIO|Envía PREMIO/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Comprobar/ })).not.toBeInTheDocument()
   })
 
@@ -433,7 +433,7 @@ describe('ParticipantShell STACK integration', () => {
       nativePrizes: [{ id: 'collected', name: 'SHOT', state: 'delivered', token: null }],
     })
     renderParticipant()
-    expect(await screen.findByText('Hay un sorteo: Camiseta')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Camiseta' })).toBeInTheDocument()
     expect(screen.getByText(/si cumples las condiciones/)).toBeInTheDocument()
   })
   it('restores an existing STACK session after definitive closure even when paused', async () => {
@@ -1517,7 +1517,7 @@ describe('ParticipantShell STACK integration', () => {
     })
     renderParticipant()
     expect(await screen.findByRole('heading', { name: '¡Pareja válida!' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Abrir chat en Instagram' })).toHaveAttribute('href', 'https://ig.me/m/playstand?ref=test-claim')
+    expect(await screen.findByRole('link', { name: 'Reclamar premio' })).toHaveAttribute('href', 'https://ig.me/m/playstand?ref=test-claim')
     expect(screen.getByRole('heading', { name: 'SHOT' })).toBeInTheDocument()
     expect(screen.queryByTestId('prize-spotlight-carousel')).not.toBeInTheDocument()
   })

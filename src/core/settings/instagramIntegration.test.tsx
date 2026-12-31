@@ -170,7 +170,7 @@ describe('Instagram integration frontend', () => {
       </ParticipantLanguageProvider>,
     )
 
-    const link = await screen.findByRole('link', { name: 'Abrir chat en Instagram' })
+    const link = await screen.findByRole('link', { name: 'Reclamar premio' })
     expect(linkSpy).toHaveBeenCalledWith('GAME01', 'tok-1')
     expect(link).toHaveAttribute('href', 'https://ig.me/m/mi_marca?ref=abc123')
     expect(link).not.toHaveAttribute('target')
@@ -226,12 +226,12 @@ describe('Instagram integration frontend', () => {
         />
       </ParticipantLanguageProvider>,
     )
-    expect(screen.getByText('PREMIO').parentElement).toHaveTextContent(claimButtonEnabled
+    expect(screen.getByText(claimButtonEnabled
       ? 'Pulsa el botón para recoger tu premio en el chat. Si no aparece, envía PREMIO.'
-      : 'Envía PREMIO por el chat y recibe allí tu premio.')
-    expect(screen.getByRole('status')).toHaveTextContent('Premio reservado. Sigue la cuenta y pulsa «Ya sigo» en el chat.')
-    expect(screen.getByRole('link', { name: 'Abrir chat en Instagram' })).toBeInTheDocument()
-    const help = screen.getByText('¿Necesitas ayuda?').closest('details')
+      : 'Envía PREMIO por el chat y recibe allí tu premio.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Sigue la cuenta y pulsa «Ya sigo» en el chat.')
+    expect(screen.getByRole('link', { name: 'Reclamar premio' })).toBeInTheDocument()
+    const help = screen.getByLabelText('Ayuda').closest('details')
     expect(help).not.toHaveAttribute('open')
     expect(screen.queryByRole('button', { name: /Comprobar/ })).not.toBeInTheDocument()
     expect(check).not.toHaveBeenCalled()

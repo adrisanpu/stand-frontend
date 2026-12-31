@@ -127,7 +127,7 @@ export type PublicGameResponse = {
     consentVersion: string
   }
   prizeCatalog?: PrizeCatalog
-  raffleEntry?: { mode: 'instagram' | 'automatic'; prizeName: string | null }
+  raffleEntry?: { mode: 'instagram' | 'automatic'; prizeName: string | null; followRequired?: boolean }
   playerCount: number
   validatedCount: number
   recentPairs: Array<{ label: string; characterNames: string[]; validatedAt: string }>
@@ -529,6 +529,7 @@ export type NativePrizeAward = PrizeVisual & {
   name: string
   imageUrl?: string | null
   state: 'available' | 'delivered' | 'instagram_required'
+  instagramFollowRequired?: boolean
   token?: string | null
   deliveryChannels?: PrizeNotification
   instagramDmState?: 'pending' | 'accepted' | 'expired' | 'resolution_failed' | 'failed' | 'uncertain'

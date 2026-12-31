@@ -62,7 +62,7 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
   const [retrying, setRetrying] = useState<string | null>(null)
   const [retryError, setRetryError] = useState(false)
   const [instagram, setInstagram] = useState<ParticipantInstagramState | null>(null)
-  const states: Record<StackAward['state'], string> = {
+  const states: Record<Exclude<StackAward['state'], 'instagram_required'>, string> = {
     available: t('Recógelo mostrando este QR.'),
     delivered: t('Premio recogido. ¡Disfrútalo!'),
     queued: t('Asignando automáticamente a tu cuenta del club…'),
@@ -70,7 +70,6 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
     confirmed: t('Asignado a tu cuenta del club. No necesitas reclamarlo aquí.'),
     reconciliation_required: t('La asignación requiere comprobación del equipo. No vuelvas a solicitarla.'),
     connection_required: t('No se pudo vincular el premio al club. Consulta al equipo del evento.'),
-    instagram_required: language === 'en' ? 'Reserved. Verify Instagram to claim.' : 'Reservado. Verifica Instagram para recogerlo.',
   }
   const emailStates: Record<NonNullable<StackAward['emailState']>, string> = {
     blocked: t('Premio pendiente de confirmación; correo aún no encolado'),
@@ -94,7 +93,6 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
     }
   }
   return <section aria-label={t('Tus premios')} className="space-y-3 text-left">
-    <h2 className="text-lg font-bold">{t('Tus premios')}</h2>
     {inventoryMessages.length > 0 && <p role="status" className="text-sm text-textSub">{inventoryMessages.join(' ')}</p>}
     {data.awards.length === 0 && inventoryMessages.length === 0
       && <p className="text-sm text-textSub">{t('Todavía no tienes premios asignados.')}</p>}
@@ -126,7 +124,7 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
         {award.instagramDmState === 'resolution_failed' && <p role="alert" className="text-sm text-amber-300">
           {language === 'en' ? 'The prize link could not be prepared. Contact event staff.' : 'No se pudo preparar el enlace del premio. Consulta al equipo del evento.'}
         </p>}
-        {!(award.source === 'stand' && ['available', 'delivered'].includes(award.state))
+        {award.state !== 'instagram_required' && !(award.source === 'stand' && ['available', 'delivered'].includes(award.state))
           && <p role="status" className={`text-sm text-center ${award.state.includes('required') ? 'text-amber-300' : 'text-textSub'}`}>
             {states[award.state]}
           </p>}
@@ -152,6 +150,7 @@ export default function StackAwardList({ data, locked = false, gameId, playerTok
     </article>)}
     {data.instagramDm && gameId && playerToken && (
       <ParticipantInstagramFollow gameId={gameId} playerToken={playerToken} dm dmStatus={data.instagramStatus}
+        followRequired={data.awards.some(award => award.state === 'instagram_required' && award.instagramFollowRequired !== false)}
         username={data.instagramUsername ?? null} state={null} onChange={setInstagram} onRefresh={onRefresh} />
     )}
     {data.awards.some(award => award.state === 'instagram_required' && (!data.instagramDm || (award.deliveryChannels && !award.deliveryChannels.instagram))) && gameId && playerToken && (

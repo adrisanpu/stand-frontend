@@ -1532,7 +1532,14 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                         showRanking={overlayModule.showRankingInOverlay}
                         hint={overlayModule.overlayHint}
                         onPlay={handleDismissOverlay}
-                      />
+                      >
+                        {playerToken && currentGameMeta?.raffleEntry?.mode === 'instagram'
+                          && currentGameMeta.raffleEntry.followRequired && (
+                          <ParticipantRaffleNotice gameId={gameId} playerToken={playerToken}
+                            prize={currentGameMeta.prizeCatalog?.raffle}
+                            entry={currentGameMeta.raffleEntry} username={currentGameMeta.instagram?.username} />
+                        )}
+                      </OverlayPreplayCard>
                     </>
                   )}
                   {step === 'result' && t1merResult && (
@@ -1672,7 +1679,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                     />
                   )}
                   {(step === 'result' || hasCollectedPrize) && playerToken && currentGameMeta?.raffleEntry && (
-                    <ParticipantRaffleNotice gameId={gameId} playerToken={playerToken} entry={currentGameMeta.raffleEntry} />
+                    <ParticipantRaffleNotice gameId={gameId} playerToken={playerToken} entry={currentGameMeta.raffleEntry} prize={currentGameMeta.prizeCatalog?.raffle} username={currentGameMeta.instagram?.username} />
                   )}
                 </ParticipantQuiz>
               )}
@@ -1808,7 +1815,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
           {(!sharedPrizeGame || !currentGameMeta?.lifecycleState || nativeAwards.length > 0) && playerToken
             && <NativePrizeClaims key={`${gameId}:${playerToken}`} gameId={gameId} playerToken={playerToken} initialAwards={nativeAwards} initialUnavailable={prizeUnavailable} initialEmailOnly={prizeEmailOnly} onOutcomeChange={setPrizeOutcome} onDelivered={handlePrizeDelivered} />}
           {(step === 'result' || hasCollectedPrize) && playerToken && currentGameMeta?.raffleEntry && (
-            <ParticipantRaffleNotice gameId={gameId} playerToken={playerToken} entry={currentGameMeta.raffleEntry} />
+            <ParticipantRaffleNotice gameId={gameId} playerToken={playerToken} entry={currentGameMeta.raffleEntry} prize={currentGameMeta.prizeCatalog?.raffle} username={currentGameMeta.instagram?.username} />
           )}
           </ParticipantQuiz>}
         </div>

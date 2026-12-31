@@ -126,10 +126,10 @@ describe('participant survey placement', () => {
       ] }
       await act(async () => { show(state) })
       fireEvent.click(screen.getByLabelText('Pizza'))
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
       expect(screen.getByLabelText('Pizza')).toBeChecked()
       vi.mocked(publicApi.getPlayer).mockResolvedValue(response({ ...state, revision: 'r2' }))
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
       expect(screen.getByText('El cuestionario ha cambiado. Revisa y responde de nuevo.')).toBeInTheDocument()
       expect(screen.getByLabelText('Pizza')).not.toBeChecked()
     } finally {
@@ -179,11 +179,11 @@ describe('participant survey placement', () => {
       if (moment === 'raffle') fireEvent.click(screen.getByRole('button', { name: 'Responder cuestionario' }))
       expect(screen.getByText('Tu opinión')).toBeInTheDocument()
       vi.mocked(publicApi.getPlayer).mockResolvedValue(response({ ...state, moment: 'disabled' }))
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
       expect(screen.queryByText('Tu opinión')).not.toBeInTheDocument()
       expect(screen.getByText('Jugar')).toBeInTheDocument()
       vi.mocked(publicApi.getPlayer).mockResolvedValue(response(state))
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
       expect(screen.getByText('Tu opinión')).toBeInTheDocument()
     } finally {
       vi.useRealTimers()

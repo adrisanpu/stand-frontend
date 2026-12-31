@@ -13,8 +13,8 @@ it('directs desktop users to the mobile app instead of opening the unsupported w
   render(<StackAwardList gameId="GAME" playerToken="token" data={{
     ...data, instagramDm: true, awards: [{ ...data.awards[0], state: 'instagram_required', token: null }],
   }} />)
-  expect(screen.getByText(/Abre la página de tu premio en el móvil/)).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: /Abrir chat/ })).not.toBeInTheDocument()
+  expect(screen.getByText(/Abre esta página en el móvil/)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Reclamar/ })).not.toBeInTheDocument()
   expect(create).not.toHaveBeenCalled()
 })
 
@@ -53,8 +53,8 @@ it('opens the personalized DM directly and refreshes the verified web backup wit
     data={{ ...data, instagramDm: true, instagramUsername: 'marca', awards: [{
       ...data.awards[0], state: 'instagram_required', token: null,
     }] }} />)
-  expect(await screen.findByRole('link', { name: 'Abrir chat en Instagram' })).toHaveAttribute('href', 'https://ig.me/m/marca?ref=opaque')
-  expect(screen.getByText('PREMIO')).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: 'Reclamar premio' })).toHaveAttribute('href', 'https://ig.me/m/marca?ref=opaque')
+  expect(screen.getByText(/envía PREMIO|Envía PREMIO/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Comprobar/ })).not.toBeInTheDocument()
   fireEvent(document, new Event('visibilitychange'))
   expect(onRefresh).toHaveBeenCalledOnce()
@@ -190,5 +190,5 @@ it('translates the wallet and award states to English', () => {
   render(<ParticipantLanguageProvider><ParticipantLanguageSelector /><StackWallet url={data.walletUrl} /><StackAwardList data={data} /></ParticipantLanguageProvider>)
   fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), { target: { value: 'en' } })
   expect(screen.getByRole('link', { name: 'Add to my club wallet' })).toBeInTheDocument()
-  expect(screen.getByText('Your prizes')).toBeInTheDocument()
+  expect(screen.getByLabelText('Your prizes')).toBeInTheDocument()
 })

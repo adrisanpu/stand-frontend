@@ -26,6 +26,7 @@ export type StackPrizeRule = {
   scoreValue?: number
   scoreMaxValue?: number
   requireInstagramFollow?: boolean
+  instagramFollowRequired?: boolean
 }
 export type StackPrizePromotion = {
   condition: StackPrizeCondition
@@ -51,6 +52,7 @@ export type StackAward = PrizeVisual & {
   imageUrl?: string | null
   condition: StackPrizeCondition
   state: 'available' | 'delivered' | 'queued' | 'sending' | 'confirmed' | 'reconciliation_required' | 'connection_required' | 'instagram_required'
+  instagramFollowRequired?: boolean
   instagramDmState?: 'pending' | 'accepted' | 'expired' | 'resolution_failed' | 'failed' | 'uncertain'
   token?: string | null
   deliveryChannels?: import('./publicApi').PrizeNotification

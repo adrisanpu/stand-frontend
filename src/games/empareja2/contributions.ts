@@ -1,7 +1,7 @@
 import { api } from '../../api/api'
 import { MAX_IMAGE_BYTES, toPng } from '../../api/normalizeImage'
 
-export const MAX_DRAFT_PAIRS = 10
+export const MAX_DRAFT_PAIRS = 1
 export { MAX_IMAGE_BYTES }
 export type PairVisibility = 'private' | 'shared'
 export type DraftCharacter = { name: string; file: File | null; uploadId: string }
@@ -16,7 +16,7 @@ export function newPair(): DraftPair {
 }
 
 export function validateDrafts(pairs: DraftPair[]): string | null {
-  if (pairs.length > MAX_DRAFT_PAIRS) return 'Se permiten hasta 10 parejas por guardado.'
+  if (pairs.length > MAX_DRAFT_PAIRS) return 'Solo se puede añadir una pareja por guardado.'
   for (const pair of pairs) {
     for (const character of pair.characters) {
       if (!character.name.trim() || character.name.trim().length > 80

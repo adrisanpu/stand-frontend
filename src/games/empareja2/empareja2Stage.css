@@ -32,25 +32,19 @@
 
 .empareja2-stage__brand {
   position: absolute;
-  top: 0.9rem;
-  left: 0.9rem;
+  top: max(0.9rem, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 6;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.76);
-  border: 1px solid rgba(190, 176, 152, 0.42);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 6px 18px rgba(45, 36, 24, 0.06);
+  max-width: 75%;
   pointer-events: none;
 }
 
 .empareja2-stage__brand-logo {
-  height: 1.45rem;
+  display: block;
+  height: 7rem;
   width: auto;
-  max-width: 7.5rem;
+  max-width: min(24rem, 100%);
   object-fit: contain;
 }
 
@@ -61,7 +55,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 3.35rem 0.95rem max(1rem, env(safe-area-inset-bottom));
+  padding: calc(max(0.9rem, env(safe-area-inset-top)) + 7.65rem) 0.95rem max(1rem, env(safe-area-inset-bottom));
   pointer-events: none;
 }
 

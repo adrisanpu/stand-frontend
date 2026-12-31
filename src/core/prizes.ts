@@ -25,6 +25,7 @@ export type GamePrize = PrizeVisual & {
   name: string
   limit: number | null
   deliveryChannel?: 'web' | 'instagram'
+  instagramFollowRequired?: boolean
   sharedPrizeId?: string
   topX?: number
   imageKey?: string | null

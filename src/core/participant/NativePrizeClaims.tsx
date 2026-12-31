@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { publicApi, type NativePrizeAward, type PlayerResponse, type PrizeOutcome } from '../../api/publicApi'
 import { inventoryReasonText } from '../inventoryReason'
-import { PrizeImage } from '../widgets/PrizePresentation'
 import QRCode from '../widgets/QRCode'
+import PrizeCardHeader, { prizeCardClass } from './PrizeCardHeader'
 import { useParticipantLanguage } from './participantLanguage'
 import PrizeEmailNotice from './PrizeEmailNotice'
 import ParticipantInstagramFollow from './ParticipantInstagramFollow'
@@ -46,14 +46,28 @@ export default function NativePrizeClaims({ gameId, playerToken, initialAwards, 
       }
     }
     if (refreshOnMount || refreshVersion > 0 || initialAwards.some(award => award.state === 'instagram_required')) void refresh()
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
     // The prize may be allocated a moment after validation: retry quickly until it shows up.
     let quickRetries = refreshOnMount ? 8 : 0
     const quickTimer = quickRetries > 0 ? window.setInterval(() => {
       if (quickRetries-- <= 0 || awardsRef.current.length > 0) { window.clearInterval(quickTimer); return }
-      void refresh()
+      refreshIfVisible()
     }, 3000) : undefined
-    const timer = window.setInterval(refresh, 30000)
-    return () => { cancelled = true; window.clearInterval(timer); window.clearInterval(quickTimer) }
+    // Keep polling only while a QR awaits collection (or no prize has shown up yet).
+    const timer = window.setInterval(() => {
+      const current = awardsRef.current
+      if (current.length && !current.some(award => award.state === 'available' && award.token)) return
+      refreshIfVisible()
+    }, 30000)
+    document.addEventListener('visibilitychange', refreshIfVisible)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      window.clearInterval(quickTimer)
+      document.removeEventListener('visibilitychange', refreshIfVisible)
+    }
   }, [gameId, playerToken, onOutcomeChange, refreshVersion, refreshOnMount])
   return <NativeAwardList awards={awards} unavailable={unavailable} emailOnly={emailOnly} error={error}
     gameId={gameId} playerToken={playerToken} instagram={instagram} instagramDm={instagramDm}
@@ -75,31 +89,18 @@ export function NativeAwardList({ awards, unavailable = [], emailOnly = false, e
 }) {
   const { t, language } = useParticipantLanguage()
   if (!awards.length && !unavailable.length && !error) return null
+  const followAwardId = [...awards].reverse().find(award => award.state === 'instagram_required')?.id
   return <section aria-label={t('Tus premios')} className="native-award-list space-y-3">
-    <h2 className="text-lg font-bold">{t('Tus premios')}</h2>
     {error && <p role="alert">{t('No se pudieron actualizar los premios.')}</p>}
     {!error && unavailable.length > 0 && <p role="status" className="text-sm text-textSub">
       {[...new Set(unavailable.map(item => inventoryReasonText(item.reason, language)))].join(' ')}
     </p>}
-    {gameId && playerToken && instagram && awards.some(award => award.state === 'instagram_required') &&
-      <ParticipantInstagramFollow
-        gameId={gameId}
-        playerToken={playerToken}
-        username={instagram.username}
-        state={instagram}
-        dm={instagramDm}
-        dmStatus={instagram.status}
-        onRefresh={onRefresh}
-        onChange={next => onInstagramChange?.(next)}
-      />}
-    {awards.map(award => <article key={award.id} className="native-award-card flex flex-col items-center gap-2 rounded-xl border border-current/20 p-3 text-center">
-      <PrizeImage prize={award} animated className="native-award-visual h-32 w-32" />
-      <h3 className="w-full font-semibold break-words">{award.name}</h3>
-      {award.state === 'instagram_required' && <p role="status">{t('Reservado. Verifica Instagram para recogerlo.')}</p>}
+    {awards.map(award => <article key={award.id} className={`native-award-card ${prizeCardClass}`}>
+      <PrizeCardHeader eyebrow={language === 'en' ? 'Your prize' : 'Tu premio'} name={award.name} prize={award} />
       {award.state === 'available' && (award.deliveryChannels ? award.deliveryChannels.email && !award.deliveryChannels.play : emailOnly)
         ? <PrizeEmailNotice />
         : award.state === 'available' && award.token && !error
-        ? <QRCode data={award.token} size={220} alt={`QR ${award.name}`} className="native-award-qr !bg-white !p-3" />
+        ? <QRCode data={award.token} size={220} alt={`QR ${award.name}`} className="native-award-qr mx-auto !bg-white !p-3" />
         : award.state === 'available' && award.deliveryChannels?.instagram
         ? <p role="status">{award.instagramDmState === 'expired'
           ? t('La ventana de mensajes de Instagram ha caducado. Consulta al equipo del evento.')
@@ -107,6 +108,18 @@ export function NativeAwardList({ awards, unavailable = [], emailOnly = false, e
           ? t('No se pudo preparar el premio. Consulta al equipo del evento.')
           : t('Consulta tu premio en el chat de Instagram.')}</p>
         : award.state === 'available' && <p>{t('No se pudieron actualizar los premios.')}</p>}
+      {award.id === followAwardId && gameId && playerToken && instagram &&
+        <ParticipantInstagramFollow
+          gameId={gameId}
+          playerToken={playerToken}
+          username={instagram.username}
+          state={instagram}
+          dm={instagramDm}
+          followRequired={awards.some(item => item.state === 'instagram_required' && item.instagramFollowRequired !== false)}
+          dmStatus={instagram.status}
+          onRefresh={onRefresh}
+          onChange={next => onInstagramChange?.(next)}
+        />}
     </article>)}
     {awards.length > 0 && awards.every(award => award.state === 'delivered') && (
       <p className="text-sm text-textSub">{t('Mirad la pantalla del evento para ver el resultado en vivo.')}</p>

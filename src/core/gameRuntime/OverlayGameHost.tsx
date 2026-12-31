@@ -78,6 +78,7 @@ export function OverlayPreplayCard({
   showRanking,
   hint,
   onPlay,
+  children,
 }: {
   player: GamePlayerSummary
   gameMeta: PublicGameResponse | null
@@ -85,6 +86,7 @@ export function OverlayPreplayCard({
   showRanking?: boolean
   hint?: string
   onPlay: () => void
+  children?: ReactNode
 }) {
   const { t } = useParticipantLanguage()
   const ranking: PublicRankingEntry[] = useMemo(
@@ -142,6 +144,7 @@ export function OverlayPreplayCard({
         </section>
       )}
 
+      {children}
       <button
         type="button"
         onClick={onPlay}

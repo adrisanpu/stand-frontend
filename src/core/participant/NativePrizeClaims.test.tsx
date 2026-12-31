@@ -75,6 +75,22 @@ it('updates collection state and removes the consumed QR', async () => {
   expect(screen.getByText('Mirad la pantalla del evento para ver el resultado en vivo.')).toBeInTheDocument()
 })
 
+it('pauses polling in the background and refreshes on return', async () => {
+  vi.useFakeTimers()
+  vi.mocked(publicApi.getPlayer).mockResolvedValue({
+    ok: true, gameId: 'GAME', gameType: 'T1MER', playerToken: 'session', assignment: null, prizes: [],
+    nativePrizes: [award],
+  })
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  render(<NativePrizeClaims gameId="GAME" playerToken="session" initialAwards={[award]} />)
+  await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+  expect(publicApi.getPlayer).not.toHaveBeenCalled()
+  visibility.mockReturnValue('visible')
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  expect(publicApi.getPlayer).toHaveBeenCalledTimes(1)
+  visibility.mockRestore()
+})
+
 it('keeps an update failure explicit and hides stale QR claims until recovery', async () => {
   vi.useFakeTimers()
   vi.mocked(publicApi.getPlayer).mockRejectedValue(new Error('Offline'))

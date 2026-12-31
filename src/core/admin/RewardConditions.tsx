@@ -29,6 +29,7 @@ type Props = {
   onPreviewChange?: (preview: PrizePreviewState) => void
   onSaveControllerChange?: (controller: ConditionsSaveController | null) => void
   reloadToken?: number
+  instagramDelivery?: boolean
   onReloadComplete?: (success: boolean) => void
 }
 
@@ -44,7 +45,7 @@ const validCount = (value: string) => /^\d+$/.test(value.trim()) && Number.isSaf
 const closeDuration = (value: StackPrizeSettingsResponse['autoClose']): StackAutoCloseDuration | null =>
   value ? { hours: value.hours, minutes: value.minutes } : null
 
-function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyChange, onReadyChange, onSaved, onPreviewChange, onSaveControllerChange, reloadToken = 0, onReloadComplete, basket = false }: Props & { basket?: boolean }) {
+function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyChange, onReadyChange, onSaved, onPreviewChange, onSaveControllerChange, reloadToken = 0, onReloadComplete, basket = false, instagramDelivery = false }: Props & { basket?: boolean }) {
   const { t } = useOperatorLanguage()
   const { plan, loading: planLoading, error: planError } = useCurrentUser()
   const [snapshot, setSnapshot] = useState<StackPrizeSettingsResponse | null>(null)
@@ -237,6 +238,7 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
       <fieldset disabled={readOnly || busy || !!error || !!planError || planLoading || snapshot.state !== 'open'}
         className="min-w-0">
         <StackRuleEditor rules={rules} catalog={catalog} available={available} raffles={!basket && getFeaturesByPlan(plan).raffles}
+          instagramDelivery={instagramDelivery}
           allowedConditions={allowedConditions}
           headerAside={headerAside}
           autoClose={{ duration: autoClose, savedAt: snapshot.autoClose?.closesAt,
@@ -302,13 +304,14 @@ function StackConditions({ data, readOnly, headerAside, onBusyChange, onDirtyCha
   </div>
 }
 
-function NativeConditions({ data, readOnly, headerAside, onBusyChange, onDirtyChange, onReadyChange, onSaved, onPreviewChange, onSaveControllerChange, reloadToken, onReloadComplete }: Props) {
+function NativeConditions({ data, readOnly, headerAside, onBusyChange, onDirtyChange, onReadyChange, onSaved, onPreviewChange, onSaveControllerChange, reloadToken, onReloadComplete, instagramDelivery }: Props) {
   const { t } = useOperatorLanguage()
   const catalog = data.prizeCatalog ?? {}
   const { plan } = useCurrentUser()
   const definition = getGameById(data.game.gameType)
   if (definition) return <LegacyPrizeSettings gameId={data.game.gameId} gameDefinition={definition}
     settings={data.configuration} plan={plan} editConditions readOnly={readOnly} conditionsHeaderAside={headerAside}
+    instagramDelivery={instagramDelivery}
     onPersist={() => onSaved?.()} onSavingChange={onBusyChange} onDirtyChange={onDirtyChange} onReadyChange={onReadyChange}
     onPreviewChange={onPreviewChange} onSaveControllerChange={onSaveControllerChange}
     reloadToken={reloadToken} onReloadComplete={onReloadComplete} />

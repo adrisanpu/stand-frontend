@@ -216,7 +216,19 @@
 
 .overlay-game-host--compact-result .play-card .play-logo {
   width: auto;
-  max-height: clamp(36px, calc(var(--play-viewport-height) * 0.075), 64px);
+  height: clamp(72px, calc(var(--play-viewport-height) * 0.15), 128px);
+  max-height: none;
+}
+
+/* Blur only behind the prize/raffle panels, not the whole game. */
+.overlay-game-host .participant-prize-card {
+  background: rgba(8, 12, 18, 0.62);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.overlay-game-host[data-overlay-theme="light"] .participant-prize-card {
+  background: rgba(248, 250, 252, 0.82);
 }
 
 .overlay-game-host--compact-result .participant-form-banner {
@@ -224,28 +236,7 @@
 }
 
 .overlay-game-host--compact-result .native-award-card {
-  padding: 8px;
-}
-
-.overlay-game-host--compact-result .native-award-card:has(.native-award-visual) {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  text-align: left;
-}
-
-.overlay-game-host--compact-result .native-award-visual {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  width: 56px;
-  height: 56px;
-}
-
-.overlay-game-host--compact-result .native-award-card > :not(.native-award-visual) {
-  grid-column: 2;
-}
-
-.overlay-game-host--compact-result .native-award-card > .native-award-qr {
-  grid-column: 1 / -1;
+  padding: 12px;
 }
 
 /* Typeform-style underline inputs & airy form flow */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PublicApiError, publicApi, type ParticipantInstagramState } from '../../api/publicApi'
 import { useParticipantLanguage } from './participantLanguage'
+import { instagramButtonClass, InstagramIcon } from './PrizeCardHeader'
 
 type Props = {
   gameId: string
@@ -9,6 +10,7 @@ type Props = {
   state: ParticipantInstagramState | null
   onChange: (next: ParticipantInstagramState) => void
   dm?: boolean
+  followRequired?: boolean
   dmStatus?: ParticipantInstagramState['status'] | null
   onRefresh?: () => void
 }
@@ -24,7 +26,7 @@ function isSafeIgLink(url: string | null | undefined): url is string {
   }
 }
 
-export default function ParticipantInstagramFollow({ gameId, playerToken, username, state, onChange, dm, dmStatus, onRefresh }: Props) {
+export default function ParticipantInstagramFollow({ gameId, playerToken, username, state, onChange, dm, dmStatus, onRefresh, followRequired = true }: Props) {
   const { language } = useParticipantLanguage()
   const tr = (es: string, en: string) => (language === 'en' ? en : es)
   const [checking, setChecking] = useState(false)
@@ -86,118 +88,55 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
     }
   }
 
+  const notice = desktop && !isFollowing
+    ? { tone: 'text-textSub', text: tr(
+      'Abre esta página en el móvil para reclamar tu premio.',
+      'Open this page on your phone to claim your prize.') }
+    : status === 'conflict'
+    ? { tone: 'text-red-300', text: tr(
+      'Esa cuenta de Instagram ya está vinculada a otro participante en este evento.',
+      'That Instagram account is already linked to another participant in this event.') }
+    : status === 'not_following'
+    ? { tone: 'text-amber-300', text: dm
+      ? tr('Sigue la cuenta y pulsa «Ya sigo» en el chat.', 'Follow the account and tap “Ya sigo” in the chat.')
+      : tr('Sigue la cuenta y vuelve a comprobar.', 'Follow the account and check again.') }
+    : status === 'no_consent'
+    ? { tone: 'text-amber-300', text: dm
+      ? tr('Instagram no ha permitido la comprobación. Tu premio sigue reservado.',
+        'Instagram did not allow verification. Your prize is still reserved.')
+      : tr('Envía un mensaje en el chat oficial para poder verificar tu seguimiento.',
+        'Send a message in the official chat so we can verify your follow.') }
+    : status === 'account_disconnected'
+    ? { tone: 'text-amber-300', text: tr(
+      'La verificación de Instagram no está disponible temporalmente.',
+      'Instagram verification is temporarily unavailable.') }
+    : null
+
   return (
     <section
       aria-label={tr('Verificación de Instagram', 'Instagram verification')}
-      className="w-full rounded-xl border border-white/15 bg-white/5 p-3 text-left text-sm space-y-2"
+      className="w-full space-y-2 text-center text-sm"
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-semibold">
-          {tr(`Sigue a ${handle} para recoger tu premio`, `Follow ${handle} to claim your prize`)}
-        </p>
-        {isFollowing && (
-          <span role="status" className="shrink-0 rounded-full bg-green-500/20 px-2 py-0.5 text-xs font-medium text-green-300">
-            {tr('Verificado', 'Verified')}
-          </span>
-        )}
-      </div>
-
+      {!dm && !isFollowing && followRequired && (
+        <p className="font-semibold">{tr(`Sigue a ${handle} para recoger tu premio`, `Follow ${handle} to claim your prize`)}</p>
+      )}
       {isFollowing ? (
-        <p className="text-xs text-green-200/90">
-          {tr(
-            'Seguimiento verificado.',
-            'Follow verified.',
-          )}
-        </p>
-      ) : desktop ? (
-        <p role="status" className="text-sm text-textSub">
-          {tr(
-            'Abre la página de tu premio en el móvil para continuar en la app de Instagram. El enlace al chat no funciona en Instagram Web.',
-            'Open your prize page on your phone to continue in the Instagram app. The chat link does not work on Instagram Web.',
-          )}
-        </p>
+        <p role="status" className="text-green-300">{tr('Seguimiento verificado.', 'Follow verified.')}</p>
       ) : (
         <>
-          {dm ? <p>
-            {claimButtons ? <>
-              {tr('Pulsa el botón para recoger tu premio en el chat. Si no aparece, envía ',
-                'Tap the prize claim button in the chat. If it is missing, send ')}
-              <strong>PREMIO</strong>.
-            </> : <>
-              {tr('Envía ', 'Send ')}<strong>PREMIO</strong>
-              {tr(' por el chat y recibe allí tu premio.', ' in the chat to receive your prize there.')}
-            </>}
-          </p> : <p className="text-xs text-textSub">
-            {tr(
-              'Envía un mensaje por el chat y pulsa Comprobar.',
-              'Send a chat message, then tap Check.',
-            )}
-          </p>}
-
-          {status === 'not_following' && (
-            <p role="status" className="text-xs text-amber-300">
-              {dm ? tr(
-                'Premio reservado. Sigue la cuenta y pulsa «Ya sigo» en el chat.',
-                'Prize reserved. Follow the account and tap “Ya sigo” in the chat.',
-              ) : tr(
-                'Sigue la cuenta y vuelve a comprobar.',
-                'Follow the account and check again.',
-              )}
-            </p>
-          )}
-          {status === 'conflict' && (
-            <p role="alert" className="text-xs text-red-300">
-              {tr(
-                'Esa cuenta de Instagram ya está vinculada a otro participante en este evento.',
-                'That Instagram account is already linked to another participant in this event.',
-              )}
-            </p>
-          )}
-          {dm && status === 'no_consent' && (
-            <p role="status" className="text-xs text-amber-300">
-              {tr('Instagram no ha permitido la comprobación. Tu premio sigue reservado.',
-                'Instagram did not allow verification. Your prize is still reserved.')}
-            </p>
-          )}
-          {!dm && status === 'no_consent' && (
-            <p role="status" className="text-xs text-amber-300">
-              {tr(
-                'Abre el chat oficial de Instagram y envía un mensaje para poder verificar tu seguimiento.',
-                'Open the official Instagram chat and send a message so we can verify your follow.',
-              )}
-            </p>
-          )}
-          {status === 'account_disconnected' && (
-            <p role="status" className="text-xs text-amber-300">
-              {tr(
-                'La verificación de Instagram no está disponible temporalmente.',
-                'Instagram verification is temporarily unavailable.',
-              )}
-            </p>
-          )}
-
-          <div className="space-y-2 pt-1">
-            {chatUrl ? (
-              <a href={chatUrl} rel="noreferrer"
-                className="block rounded-xl bg-primary px-4 py-3 text-center font-semibold text-black">
-                {tr('Abrir chat en Instagram', 'Open Instagram chat')}
-              </a>
-            ) : linkFailed ? (
-              <button type="button" className="underline" onClick={() => setRevision(value => value + 1)}>
-                {tr('No se pudo preparar el chat. Reintentar', 'Could not prepare chat. Retry')}
-              </button>
-            ) : <p role="status">{tr('Preparando el chat…', 'Preparing chat…')}</p>}
-            {dm && <details className="text-xs text-textSub">
-              <summary className="cursor-pointer">{tr('¿Necesitas ayuda?', 'Need help?')}</summary>
-              <p className="pt-1">{tr(
-                'Para seguir la cuenta, toca el nombre del chat. Si no recibes respuesta, vuelve a abrirlo desde aquí y envía PREMIO. Si persiste, avisa al equipo.',
-                'To follow the account, tap the chat name. No response? Reopen the chat here and send PREMIO. If it persists, contact staff.',
-              )}</p>
-            </details>}
-            {dm && onRefresh && <button type="button" className="underline" onClick={onRefresh}>
-              {tr('Actualizar mis premios', 'Refresh my prizes')}
-            </button>}
-            {!dm && <button
+          {notice && <p role={status === 'conflict' && !desktop ? 'alert' : 'status'} className={notice.tone}>{notice.text}</p>}
+          {!desktop && (chatUrl ? (
+            <a href={chatUrl} rel="noreferrer" className={instagramButtonClass}>
+              <InstagramIcon />
+              {tr('Reclamar premio', 'Claim prize')}
+            </a>
+          ) : linkFailed ? (
+            <button type="button" className="underline" onClick={() => setRevision(value => value + 1)}>
+              {tr('No se pudo preparar el chat. Reintentar', 'Could not prepare chat. Retry')}
+            </button>
+          ) : <p role="status">{tr('Preparando el chat…', 'Preparing chat…')}</p>)}
+          {!desktop && !dm && (
+            <button
               type="button"
               disabled={checking}
               onClick={() => void verifyFollow()}
@@ -206,8 +145,33 @@ export default function ParticipantInstagramFollow({ gameId, playerToken, userna
               {checking
                 ? tr('Comprobando…', 'Checking…')
                 : tr('Ya lo sigo · Comprobar', 'I follow · Check')}
-            </button>}
-          </div>
+            </button>
+          )}
+          <details className="text-xs text-textSub">
+            <summary aria-label={tr('Ayuda', 'Help')} title={tr('Ayuda', 'Help')}
+              className="mx-auto flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-current/40 text-sm font-bold [&::-webkit-details-marker]:hidden">
+              ?
+            </summary>
+            <div className="space-y-2 pt-2 text-left">
+              {dm && followRequired && (
+                <p>{tr(`Sigue a ${handle} para recoger tu premio. Toca el nombre del chat para seguir la cuenta.`,
+                  `Follow ${handle} to claim your prize. Tap the chat name to follow the account.`)}</p>
+              )}
+              <p>
+                {!dm ? tr('Envía un mensaje por el chat y pulsa Comprobar.', 'Send a chat message, then tap Check.')
+                  : claimButtons
+                  ? tr('Pulsa el botón para recoger tu premio en el chat. Si no aparece, envía PREMIO.',
+                    'Tap the prize claim button in the chat. If it is missing, send PREMIO.')
+                  : tr('Envía PREMIO por el chat y recibe allí tu premio.',
+                    'Send PREMIO in the chat to receive your prize there.')}
+              </p>
+              <p>{tr('¿Sin respuesta? Vuelve a abrir el chat desde aquí. Si persiste, avisa al equipo.',
+                'No response? Reopen the chat from here. If it persists, contact staff.')}</p>
+              {dm && onRefresh && <button type="button" className="underline" onClick={onRefresh}>
+                {tr('Actualizar mis premios', 'Refresh my prizes')}
+              </button>}
+            </div>
+          </details>
         </>
       )}
 

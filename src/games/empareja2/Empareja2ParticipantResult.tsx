@@ -26,7 +26,6 @@ export interface Empareja2ParticipantResultProps {
  * Displays only server-confirmed pair validation and verifiable backend prizes (no ranking or scores).
  */
 export default function Empareja2ParticipantResult({
-  result,
   prizeOutcome,
   prizes = [],
   prizeCatalog,
@@ -40,15 +39,10 @@ export default function Empareja2ParticipantResult({
 
   return (
     <div className="text-center space-y-3" data-testid="empareja2-result-card">
-      <div className="space-y-1">
-        <h2 className="flex items-center justify-center gap-2 text-2xl font-bold text-textMain">
-          <span className="text-emerald-500" aria-hidden="true">✓</span>
-          {t('¡Pareja válida!')}
-        </h2>
-        <p className="text-sm text-textSub">
-          {result.yourCharacterName} &amp; {result.partnerCharacterName}
-        </p>
-      </div>
+      <h2 className="flex items-center justify-center gap-2 text-2xl font-bold text-textMain">
+        <span className="text-emerald-500" aria-hidden="true">✓</span>
+        {t('¡Pareja válida!')}
+      </h2>
 
       {pending.length === 0 && delivered.length > 0 && (
         <p className="text-sm text-textSub">
@@ -100,11 +94,6 @@ export default function Empareja2ParticipantResult({
 
       {!loading && pending.length === 0 && delivered.length === 0 && (
         <>
-          {prizeOutcome === 'won' && (
-            <p className="text-sm font-semibold text-emerald-400">
-              {t('¡Premio confirmado! Consulta abajo cómo recogerlo.')}
-            </p>
-          )}
           {prizeOutcome === 'lost' && (
             <p className="text-sm text-textSub">
               {t('No quedan premios disponibles para esta ronda. ¡Gracias por participar!')}

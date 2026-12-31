@@ -35,6 +35,7 @@ type Props = {
   onPreviewChange?: (preview: PrizePreviewState) => void
   onSaveControllerChange?: (controller: ConditionsSaveController | null) => void
   reloadToken?: number
+  instagramDelivery?: boolean
   onReloadComplete?: (success: boolean) => void
 }
 type Draft = NativePrizeDraft
@@ -51,6 +52,7 @@ function draftsFrom(catalog: PrizeCatalog): Record<PrizeSlot, Draft> {
       name: prize?.name ?? '', limit: prize?.limit == null ? '' : String(prize.limit),
       topX: String(prize?.topX ?? 3), ...prizeVisual(prize),
       deliveryChannel: prize?.deliveryChannel ?? 'web',
+      instagramFollowRequired: prize?.instagramFollowRequired === true,
       imageKey: prize?.imageKey ?? null,
       imageUrl: prize?.imageUrl ?? null, sharedPrizeId: prize?.sharedPrizeId ?? '',
     }]
@@ -92,6 +94,7 @@ export default function OperatorPrizeSettings(props: Props) {
 export function LegacyPrizeSettings({
   gameId, gameDefinition, settings, plan, onPersist, onSavingChange, onDirtyChange, onReadyChange,
   editConditions = false, readOnly = false, conditionsHeaderAside, onPreviewChange, onSaveControllerChange, reloadToken = 0, onReloadComplete,
+  instagramDelivery = false,
 }: Props) {
   const { t } = useOperatorLanguage()
   const slots = getOperatorPrizeSlotVisibility(gameDefinition, getFeaturesByPlan(plan))
@@ -202,6 +205,7 @@ export function LegacyPrizeSettings({
         const prize: GamePrize = {
           name: draft.name.trim(), limit: draft.limit.trim() === '' ? null : Number(draft.limit),
           deliveryChannel: draft.deliveryChannel,
+          instagramFollowRequired: draft.instagramFollowRequired,
           sharedPrizeId: draft.sharedPrizeId || undefined, ...prizeVisual(draft),
           imageKey: draft.imageKey,
           imageUrl: draft.imageUrl,
@@ -300,12 +304,13 @@ export function LegacyPrizeSettings({
       <fieldset disabled={readOnly || loading || loadError || saving || refreshWarning} className="space-y-2 min-w-0">
         {editConditions ? !loading && !loadError && <NativePrizeRuleEditor slots={slots} drafts={drafts}
           available={sharedCatalog} inventory={inventory} errors={numberErrors} onChange={changeDraft}
-          headerAside={conditionsHeaderAside}
+          headerAside={conditionsHeaderAside} instagramDelivery={instagramDelivery}
           onValidityChange={setNativeRulesValid}
           onRulesChange={setActiveRules}
           onMove={(from, to) => {
             setDrafts(current => ({ ...current, [to]: { ...current[from] },
-              [from]: { name: '', limit: '', topX: '3', modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '' } }))
+              [from]: { name: '', limit: '', topX: '3', deliveryChannel: 'web', instagramFollowRequired: false,
+                modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '' } }))
             setSaved(false)
             onDirtyChange?.(true)
           }} /> : slotNames.filter(slot => slots[slot]).map(slot => {

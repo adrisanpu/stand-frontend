@@ -117,10 +117,14 @@ export default function ParticipantQuiz({ gameId, playerToken, gameMeta, childre
           questions.some(q => q.id === id && (validQuizAnswer(q, value)
             || (q.type === 'multiple' && Array.isArray(value) && value.length === 0))))))
         setError(false)
-        if (!data.quiz.completed) timer = setTimeout(refresh, 5000)
+        if (!data.quiz.completed) timer = setTimeout(poll, 10000)
       } catch {
         if (!cancelled) setError(true)
       }
+    }
+    const poll = () => {
+      if (document.visibilityState === 'visible') void refresh()
+      else timer = setTimeout(poll, 10000)
     }
     void refresh()
     return () => { cancelled = true; clearTimeout(timer) }

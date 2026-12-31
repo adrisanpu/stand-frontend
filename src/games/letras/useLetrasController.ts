@@ -108,6 +108,16 @@ export function useLetrasController({
   onValidatedRef.current = onValidated
   onAssignmentSyncedRef.current = onAssignmentSynced
 
+  // onValidated remounts the prize panel, so it must not repeat on every refresh.
+  const validatedNotifiedRef = useRef(false)
+  const syncedRef = useRef(false)
+  const pendingQrRef = useRef(false)
+  pendingQrRef.current = prizes.some((prize) => !prize.delivered)
+  useEffect(() => {
+    validatedNotifiedRef.current = false
+    syncedRef.current = false
+  }, [gameId, playerToken])
+
   useEffect(() => {
     if (initialAssignment && isLetrasAssignment(initialAssignment)) {
       setServerAssignment((prev) => {
@@ -160,7 +170,10 @@ export function useLetrasController({
           onAssignmentSyncedRef.current?.(merged)
           return merged
         })
-        if (nextValidated) {
+        if (!nextValidated) {
+          validatedNotifiedRef.current = false
+        } else if (!validatedNotifiedRef.current) {
+          validatedNotifiedRef.current = true
           onValidatedRef.current?.()
         }
       }
@@ -200,7 +213,9 @@ export function useLetrasController({
     let cancelled = false
 
     const sync = async () => {
-      setPrizesLoading(true)
+      // Background refreshes stay silent so the panel does not flicker.
+      if (!syncedRef.current) setPrizesLoading(true)
+      syncedRef.current = true
       try {
         const refreshed = await refreshLetrasPlayerState({ gameId, playerToken })
         if (!cancelled) applyRefreshOutcome(refreshed)
@@ -219,13 +234,18 @@ export function useLetrasController({
       }
     }
 
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') void sync()
+    }
     const pollId = window.setInterval(() => {
-      void sync()
+      if (pendingQrRef.current) refreshIfVisible()
     }, PRIZE_POLL_MS)
+    document.addEventListener('visibilitychange', refreshIfVisible)
 
     return () => {
       cancelled = true
       window.clearInterval(pollId)
+      document.removeEventListener('visibilitychange', refreshIfVisible)
     }
   }, [enabled, gameId, playerToken, validated, applyRefreshOutcome])
 

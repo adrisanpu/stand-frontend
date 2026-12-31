@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import { publicApi } from '../../api/publicApi'
 import { useParticipantLanguage } from './participantLanguage'
+import PrizeCardHeader, { instagramButtonClass, InstagramIcon, prizeCardClass } from './PrizeCardHeader'
+import type { GamePrize } from '../prizes'
 
 type Props = {
   gameId: string
   playerToken: string
-  entry: { mode: 'instagram' | 'automatic'; prizeName: string | null }
+  entry: { mode: 'instagram' | 'automatic'; prizeName: string | null; followRequired?: boolean }
+  prize?: GamePrize
+  username?: string | null
 }
 
 function safeChatUrl(value: string): boolean {
@@ -18,17 +22,19 @@ function safeChatUrl(value: string): boolean {
   }
 }
 
-export default function ParticipantRaffleNotice({ gameId, playerToken, entry }: Props) {
+export default function ParticipantRaffleNotice({ gameId, playerToken, entry, prize, username }: Props) {
   const { language } = useParticipantLanguage()
   const t = (es: string, en: string) => language === 'en' ? en : es
   const [chatUrl, setChatUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const [revision, setRevision] = useState(0)
   const [enrolled, setEnrolled] = useState(false)
+  const [followStatus, setFollowStatus] = useState<string | null>(null)
   const desktop = window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches && !navigator.maxTouchPoints
 
   useEffect(() => {
     setEnrolled(false)
+    setFollowStatus(null)
     if (entry.mode !== 'instagram') return
     let cancelled = false
     let busy = false
@@ -37,20 +43,31 @@ export default function ParticipantRaffleNotice({ gameId, playerToken, entry }: 
       busy = true
       try {
         const player = await publicApi.getPlayer(playerToken, gameId)
-        if (!cancelled) setEnrolled(player.ok && player.gameId === gameId && player.raffleEnrollment?.enrolled === true)
+        if (!cancelled) {
+          setEnrolled(player.ok && player.gameId === gameId && player.raffleEnrollment?.enrolled === true)
+          setFollowStatus(player.ok && player.gameId === gameId ? player.instagram?.status ?? null : null)
+        }
       } catch {
-        if (!cancelled) setEnrolled(false)
+        if (!cancelled) {
+          setEnrolled(false)
+          setFollowStatus(null)
+        }
       } finally {
         busy = false
       }
     }
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
     void refresh()
-    const timer = window.setInterval(() => { void refresh() }, 10000)
+    const timer = window.setInterval(refreshIfVisible, 10000)
     window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refreshIfVisible)
     return () => {
       cancelled = true
       window.clearInterval(timer)
       window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refreshIfVisible)
     }
   }, [gameId, playerToken, entry.mode])
 
@@ -67,30 +84,48 @@ export default function ParticipantRaffleNotice({ gameId, playerToken, entry }: 
     return () => { cancelled = true }
   }, [gameId, playerToken, entry.mode, desktop, revision])
 
-  return <section aria-label={t('Sorteo', 'Raffle')} className="w-full space-y-2 rounded-xl border border-white/15 bg-white/5 p-3 text-left text-sm">
-    <p className="font-semibold">{entry.prizeName
-      ? t(`Hay un sorteo: ${entry.prizeName}`, `There is a raffle: ${entry.prizeName}`)
-      : t('Hay un sorteo', 'There is a raffle')}</p>
-    {entry.mode === 'instagram' && enrolled && <p role="status">{t(
+  const followNeeded = Boolean(entry.followRequired)
+  const profile = username && /^[A-Za-z0-9._]{1,30}$/.test(username.replace(/^@/, '')) ? username.replace(/^@/, '') : null
+  const profileLink = followNeeded && profile && <a
+    href={`https://www.instagram.com/${profile}/`} target="_blank" rel="noopener noreferrer"
+    className="inline-block underline">{t('Seguir en Instagram', 'Follow on Instagram')} · @{profile}</a>
+
+  return <section aria-label={t('Sorteo', 'Raffle')} className={`${prizeCardClass} text-sm`}>
+    <PrizeCardHeader eyebrow={t('Sorteo', 'Raffle')} name={entry.prizeName} prize={prize} />
+    {followNeeded && followStatus === 'not_following' && <div className="space-y-1">
+      <p role="status" className="text-amber-300">{t('Aún no sigues la cuenta. Síguela y vuelve a comprobarlo en el chat.', 'You are not following the account yet. Follow it and check again in the chat.')}</p>
+      {profileLink}
+    </div>}
+    {followNeeded && followStatus === 'following' && <p role="status">{t('Seguimiento verificado.', 'Follow verified.')}</p>}
+    {entry.mode === 'instagram' && enrolled && <p role="status">{followNeeded ? t(
       'Inscripción registrada, sujeta a las condiciones y a la comprobación de seguimiento al sortear.',
       'Entry registered, subject to the event conditions and a follow check when the raffle is drawn.',
-    )}</p>}
-    {entry.mode === 'automatic' ? <p>{t(
+    ) : t('Inscripción registrada, sujeta a las condiciones del evento.', 'Entry registered, subject to the event conditions.')}</p>}
+    {entry.mode === 'automatic' ? <p className="text-textSub">{t(
       'Tu registro cuenta para el sorteo si cumples las condiciones del evento.',
       'Your registration counts for the raffle if you meet the event conditions.',
-    )}</p> : desktop ? <p>{t(
+    )}</p> : desktop ? <p className="text-textSub">{t(
       'Abre esta página en el móvil para participar desde Instagram.',
       'Open this page on your phone to enter through Instagram.',
-    )}</p> : <>
-      <p>{t(
-        'Abre el chat y pulsa «PARTICIPAR SORTEO». Si no aparece, envía SORTEO.',
-        'Open the chat and tap “PARTICIPAR SORTEO”. If it is missing, send SORTEO.',
-      )}</p>
-      {chatUrl ? <a href={chatUrl} rel="noreferrer" className="block rounded-xl bg-primary px-4 py-3 text-center font-semibold text-black">
-        {t('Abrir chat para participar', 'Open chat to enter')}
-      </a> : failed ? <button type="button" className="underline" onClick={() => setRevision(value => value + 1)}>
-        {t('No se pudo preparar el chat. Reintentar', 'Could not prepare chat. Retry')}
-      </button> : <p role="status">{t('Preparando el chat…', 'Preparing chat…')}</p>}
-    </>}
+    )}</p> : chatUrl ? <a href={chatUrl} rel="noreferrer" className={instagramButtonClass}>
+      <InstagramIcon />
+      {t('Participar sorteo', 'Enter raffle')}
+    </a> : failed ? <button type="button" className="underline" onClick={() => setRevision(value => value + 1)}>
+      {t('No se pudo preparar el chat. Reintentar', 'Could not prepare chat. Retry')}
+    </button> : <p role="status">{t('Preparando el chat…', 'Preparing chat…')}</p>}
+    {entry.mode === 'instagram' && <details className="text-xs text-textSub">
+      <summary aria-label={t('Ayuda del sorteo', 'Raffle help')} title={t('Ayuda del sorteo', 'Raffle help')}
+        className="mx-auto flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-current/40 text-sm font-bold [&::-webkit-details-marker]:hidden">
+        ?
+      </summary>
+      <div className="space-y-2 pt-2 text-left">
+        {followNeeded && <p>{t('Para participar en el sorteo debes seguir la cuenta de Instagram.', 'You must follow the Instagram account to enter the raffle.')}</p>}
+        {followStatus !== 'not_following' && profileLink}
+        {!desktop && <p>{t(
+          'Abre el chat y pulsa «PARTICIPAR SORTEO». Si no aparece, envía SORTEO.',
+          'Open the chat and tap “PARTICIPAR SORTEO”. If it is missing, send SORTEO.',
+        )}</p>}
+      </div>
+    </details>}
   </section>
 }

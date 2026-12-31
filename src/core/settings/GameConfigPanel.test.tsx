@@ -244,7 +244,7 @@ describe('unified game configuration save', () => {
     }, { 'If-Match': '4' })
   })
 
-  it('publishes multiple complete pair drafts only when saving the configuration', async () => {
+  it('allows one pair at a time and publishes it only when saving the configuration', async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url.startsWith('/v2/events/ABC123/catalog')) return { ok: true, pairs: [] }
       return { ...gameResponse({ gameId: 'ABC123', gameName: 'Game', gameType: 'EMPAREJA2' }),
@@ -252,7 +252,6 @@ describe('unified game configuration save', () => {
     })
     const upload = vi.spyOn(empareja2Contributions, 'uploadDrafts').mockResolvedValue([
       [{ name: 'Uno', imageKey: 'key1' }, { name: 'Dos', imageKey: 'key2' }],
-      [{ name: 'Tres', imageKey: 'key3' }, { name: 'Cuatro', imageKey: 'key4' }],
     ])
     URL.createObjectURL = vi.fn().mockReturnValue('blob:preview')
     URL.revokeObjectURL = vi.fn()
@@ -261,17 +260,23 @@ describe('unified game configuration save', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Añadir pareja' }))
     expect(screen.getByRole('button', { name: 'Añadir pareja' }).compareDocumentPosition(screen.getByRole('region', { name: 'Catálogo de parejas' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('group', { name: 'Pareja nueva 1' }).compareDocumentPosition(screen.getByRole('region', { name: 'Catálogo de parejas' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Añadir pareja' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar pareja' }))
+    expect(screen.getByRole('button', { name: 'Añadir pareja' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Añadir pareja' }))
-    const names = ['Uno', 'Dos', 'Tres', 'Cuatro']
+    const names = ['Uno', 'Dos']
     const inputs = screen.getAllByLabelText(/Personaje .* · Nombre/)
     const files = screen.getAllByLabelText(/Personaje .* · Imagen/)
     names.forEach((name, index) => {
       fireEvent.change(inputs[index], { target: { value: name } })
       fireEvent.change(files[index], { target: { files: [new File(['image'], `${name}.png`, { type: 'image/png' })] } })
     })
+    expect(screen.getByText('Uno.png')).toBeInTheDocument()
+    expect(screen.getAllByText('Cambiar imagen')).toHaveLength(2)
     expect(api.put).not.toHaveBeenCalled()
     fireEvent.click(footer())
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: 'Añadir pareja' })).toBeEnabled()
     expect(upload).toHaveBeenCalledTimes(1)
     expect(api.put).toHaveBeenCalledWith('/v2/events/ABC123/catalog', expect.objectContaining({
       gameId: 'ABC123', numPairs: 2, pairs: expect.arrayContaining([expect.any(Array)]),

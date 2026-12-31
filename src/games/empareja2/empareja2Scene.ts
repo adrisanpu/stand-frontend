@@ -648,6 +648,7 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
       camera.far = camera.position.z + 30
     }
     camera.position.y = isPortrait && state.assignment && state.interactive && !state.focusedCard ? -0.45 : 0.04
+    if (isPortrait && !state.focusedCard && !options.demoImages) camera.position.y += 0.5
     camera.updateProjectionMatrix()
   }
 

@@ -12,6 +12,7 @@ export type NativePrizeDraft = PrizeVisual & {
   limit: string
   topX: string
   deliveryChannel: 'web' | 'instagram'
+  instagramFollowRequired: boolean
   imageKey: string | null
   imageUrl: string | null
   sharedPrizeId: string
@@ -20,10 +21,10 @@ export type NativePrizeDraft = PrizeVisual & {
 const field = 'h-9 min-w-0 rounded-md border border-current/20 bg-surface px-2 text-sm text-textMain'
 const slotOrder: PrizeSlot[] = ['validation', 'ranking', 'raffle']
 const emptyPrize = (): NativePrizeDraft => ({
-  name: '', limit: '', topX: '3', deliveryChannel: 'web', modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '',
+  name: '', limit: '', topX: '3', deliveryChannel: 'web', instagramFollowRequired: false, modelId: null, imageKey: null, imageUrl: null, sharedPrizeId: '',
 })
 
-export default function NativePrizeRuleEditor({ slots, drafts, available, inventory, onChange, onMove, errors, onValidityChange, onRulesChange, headerAside }: {
+export default function NativePrizeRuleEditor({ slots, drafts, available, inventory, onChange, onMove, errors, onValidityChange, onRulesChange, headerAside, instagramDelivery = false }: {
   slots: OperatorPrizeSlotVisibility
   drafts: Record<PrizeSlot, NativePrizeDraft>
   available: SharedPrize[]
@@ -34,6 +35,7 @@ export default function NativePrizeRuleEditor({ slots, drafts, available, invent
   onValidityChange: (valid: boolean) => void
   onRulesChange?: (rules: PrizeSlot[]) => void
   headerAside?: ReactNode
+  instagramDelivery?: boolean
 }) {
   const { t } = useOperatorLanguage()
   const supported = slotOrder.filter(slot => slots[slot])
@@ -121,6 +123,11 @@ export default function NativePrizeRuleEditor({ slots, drafts, available, invent
             </tr>
             {isSelected && <tr className="bg-primary/5"><td colSpan={5} className="px-3 pb-3">
               <section aria-label={`${t('Premios de la regla', 'Rule prizes')} ${index + 1}`} className="space-y-2 py-2">
+                {instagramDelivery && <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={draft.instagramFollowRequired}
+                    onChange={event => onChange(slot, { instagramFollowRequired: event.target.checked })} />
+                  {t('Exigir que siga la cuenta de Instagram', 'Require following the Instagram account')}
+                </label>}
                 <table className="admin-table w-full text-left text-sm">
                   <thead><tr>{[t('Premio', 'Prize'), t('Substock', 'Sub-stock'), t('Cantidad por victoria', 'Quantity per win')]
                     .map(heading => <th key={heading} scope="col" className="whitespace-nowrap p-2">{heading}</th>)}</tr></thead>
