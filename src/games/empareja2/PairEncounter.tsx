@@ -18,6 +18,7 @@ export default function PairEncounter({ pair, english, onFinish, onReplayError, 
     && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
   const [failed, setFailed] = useState(false)
   const [playing, setPlaying] = useState(false)
+  const [portrait, setPortrait] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
   const video = useRef<HTMLVideoElement>(null)
@@ -73,7 +74,7 @@ export default function PairEncounter({ pair, english, onFinish, onReplayError, 
   }, [playing, fallback])
 
   const scene = <>
-    <div className="match-scene" data-leaving={leaving} data-playing={playing || fallback}
+    <div className="match-scene" data-portrait={portrait && !fallback} data-leaving={leaving} data-playing={playing || fallback}
       data-opening={!fallback && !playing && !!a.imageUrl}>
       {fallback ? <div className="pair-match-still">
         <CardPortrait card={a}/><CardPortrait card={b}/>
@@ -81,6 +82,7 @@ export default function PairEncounter({ pair, english, onFinish, onReplayError, 
         <canvas className="match-light" ref={light} width={64} height={48} aria-hidden="true" />
         <video ref={video} className="encounter-video" key={clip} aria-label={label}
           src={'/games/empareja2/' + clip + '.mp4'} muted playsInline autoPlay={!intro} preload="auto"
+          onLoadedMetadata={({ currentTarget }) => setPortrait(currentTarget.videoHeight > currentTarget.videoWidth)}
           disablePictureInPicture onPlaying={() => setPlaying(true)}
           onError={onReplayError ?? (() => setFailed(true))} onEnded={() => setLeaving(true)} />
       </>}

@@ -110,6 +110,16 @@ it('limits a trial to verified pairs in link order without duplicates or substit
   expect(screen.getByTestId('game-preview')).toHaveAttribute('data-pair', 'Romeo')
 })
 
+it('can preview the other phone without changing the catalog order', async () => {
+  vi.mocked(loadPreviewPairs).mockImplementationOnce(async (_, __, ___, update) => {
+    update([{ characters: [{ name: 'Naruto' }, { name: 'Sasuke' }] }])
+    return 1
+  })
+  showPairs('?gameId=ABC123&demo=aldea&lado=2')
+  expect(await screen.findByTestId('game-preview')).toHaveAttribute('data-pair', 'Sasuke')
+  expect(screen.getByRole('option')).toHaveTextContent('Naruto · Sasuke')
+})
+
 it('never opens the full catalog for an unavailable shortlist', async () => {
   vi.mocked(loadPreviewPairs).mockImplementationOnce(async (_, __, ___, update) => {
     update([{ characters: [{ name: 'Romeo' }, { name: 'Julieta' }] }])

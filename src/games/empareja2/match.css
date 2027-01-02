@@ -98,6 +98,19 @@ body:has(dialog.pair-match[open]) { overflow: hidden; }
     mask-image: linear-gradient(90deg, transparent, #000 13% 87%, transparent);
   }
 }
+/* Keep the whole portrait frame on tall phones. The ambient layer fills any extra space. */
+.match-scene[data-portrait=true] .encounter-video {
+  width: min(100cqw, 56.25cqh);
+  height: min(100cqh, 177.78cqw);
+  mask-image: linear-gradient(transparent, #000 8% 92%, transparent);
+}
+@container (aspect-ratio > 9/16) {
+  .match-scene[data-portrait=true] .encounter-video {
+    mask-image: linear-gradient(90deg, transparent, #000 6% 94%, transparent);
+  }
+}
+.pair-match .match-scene[data-portrait=true] h2 { top: max(7%, env(safe-area-inset-top)); }
+.match-scene[data-portrait=true] .match-credit { bottom: max(9%, 52px); }
 .match-scene::before {
   content: "";
   z-index: 1;

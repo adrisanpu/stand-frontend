@@ -4,11 +4,25 @@ export function encounterClip(pair: Empareja2CatalogPair) {
   return encounterForNames(pair.characters[0].name, pair.characters[1].name)
 }
 
+// The second cut opens on the partner's portrait, then joins the same scene.
+const encounterClips: Partial<Record<number, [string, string?]>> = {
+  5: ['burbujas', 'burbujas-2'],
+  6: ['montana', 'montana-2'],
+  9: ['queso', 'queso-2'],
+  10: ['mansion', 'mansion-2'],
+  11: ['chispa', 'chispa-2'],
+  12: ['aldea', 'aldea-2'],
+  25: ['verona'],
+  31: ['galia', 'galia-2'],
+  34: ['mancha'],
+}
+
 export function encounterForNames(first: string, second: string) {
-  const names = [normalize(first), normalize(second)]
-  if (names.includes('don quijote') && names.includes('sancho panza')) return 'mancha'
-  if (names.includes('romeo') && names.includes('julieta')) return 'verona'
-  return null
+  const { row } = findArtwork({ characters: [{ name: first }, { name: second }] })
+  if (!row) return null
+  const clips = encounterClips[row[0]]
+  if (!clips) return null
+  return normalize(first) === normalize(row[2]) && clips[1] ? clips[1] : clips[0]
 }
 
 // Stable artwork IDs. Match both names, never the position in an event's selection.

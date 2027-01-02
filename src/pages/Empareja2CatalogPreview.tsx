@@ -124,6 +124,10 @@ function CatalogTrial({ gameId, operator, children }: { gameId: string; operator
   }, [gameId, operator, retry, shortlist])
 
   const selected = pairs[index]
+  const secondPhone = params.get('lado') === '2'
+  const assigned: Empareja2CatalogPair = secondPhone && selected
+    ? { characters: [selected.characters[1], selected.characters[0]] }
+    : selected
   const step = (direction: number) => setIndex((index + direction + pairs.length) % pairs.length)
   return <div className="empareja2-catalog-preview">
     <StandBackdrop />
@@ -142,9 +146,9 @@ function CatalogTrial({ gameId, operator, children }: { gameId: string; operator
           : t('No hay parejas seleccionadas con las dos imágenes disponibles.', 'No selected pairs have both images available.')}</p>
         <button className={action} onClick={() => setRetry(value => value + 1)}>{t('Reintentar', 'Retry')}</button>
       </div> : <>
-        <GamePlayPreview key={index} gameType="EMPAREJA2" showReset={false} settings={{
+        <GamePlayPreview key={`${index}-${secondPhone}`} gameType="EMPAREJA2" showReset={false} settings={{
           storybook: true, numPairs: pairs.length, showCards: !!character,
-          catalogPairs: [...pairs.slice(index), ...pairs.slice(0, index)],
+          catalogPairs: [assigned, ...pairs.slice(index + 1), ...pairs.slice(0, index)],
         }} />
         <nav className="pair-picker" aria-label={t('Catálogo de parejas', 'Pair catalog')}>
           <button className="pair-grid-toggle" aria-label={t('Ver todas las parejas', 'View all pairs')}

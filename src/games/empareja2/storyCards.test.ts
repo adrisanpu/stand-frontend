@@ -57,7 +57,21 @@ it('preserves both server names and only shows Mary Jane for her own assignment'
   expect(participantPair(custom)).toBe(custom)
 })
 
+it.each([
+  ['Bob Esponja', 'Patricio Estrella', 'burbujas'],
+  ['Phineas', 'Ferb', 'montana'],
+  ['Tom', 'Jerry', 'queso'],
+  ['Shaggy', 'Scooby-Doo', 'mansion'],
+  ['Ash Ketchum', 'Pikachu', 'chispa'],
+  ['Naruto', 'Sasuke', 'aldea'],
+  ['Asterix', 'Obelix', 'galia'],
+])('opens the encounter for %s and %s on each player’s own portrait', (a, b, clip) => {
+  expect(encounterClip({ characters: [makeCard(a), makeCard(b)] })).toBe(clip)
+  expect(encounterClip({ characters: [makeCard(b), makeCard(a.toUpperCase())] })).toBe(clip + '-2')
+})
+
 it('selects encounter videos only when both characters match', () => {
+  expect(encounterClip({ characters: [makeCard('Tom'), makeCard('Pikachu')] })).toBeNull()
   expect(encounterClip({characters:[makeCard('Julieta'),makeCard('Romeo')]})).toBe('verona')
   expect(encounterClip({characters:[makeCard('Sancho Panza'),makeCard('Julieta')]})).toBeNull()
 })
