@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import GamePlayPreview from '../core/admin/GamePlayPreview'
+import Empareja2CatalogPreview from './Empareja2CatalogPreview'
 import { OperatorLanguageProvider } from '../core/shell/operatorLanguage'
 import { ThemeProvider } from '../core/theme'
 import { getGameById } from '../games'
@@ -34,6 +35,7 @@ export default function GamePreviewPage() {
   const { gameType = '' } = useParams()
   const [params] = useSearchParams()
   const type = gameType.toUpperCase()
+  const catalog = type === 'EMPAREJA2' && params.get('embedded') !== '1'
   const language = params.get('lang') === 'en' ? 'en' : 'es'
   const supported = Object.prototype.hasOwnProperty.call(DEMOS, type)
   const game = supported ? getGameById(type) ?? null : null
@@ -59,11 +61,12 @@ export default function GamePreviewPage() {
     observer.observe(content)
     fit()
     return () => observer.disconnect()
-  }, [])
+  }, [catalog])
 
   return (
     <OperatorLanguageProvider key={language} initialLanguage={language}>
       <ThemeProvider game={game}>
+        {catalog ? <main className="pair-studio"><Empareja2CatalogPreview /></main> :
         <main ref={viewportRef} className="relative h-dvh overflow-hidden bg-[var(--color-background)] text-textMain">
           <div ref={contentRef} className="absolute left-1/2 top-1/2 w-[calc(100%-1rem)] max-w-xl"
             style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
@@ -71,7 +74,7 @@ export default function GamePreviewPage() {
               ? <p role="alert">{language === 'en' ? 'This game preview is not available.' : 'La vista previa de este juego no está disponible.'}</p>
               : <GamePlayPreview gameType={type} settings={settings} showReset={params.get('embedded') !== '1'} />}
           </div>
-        </main>
+        </main>}
       </ThemeProvider>
     </OperatorLanguageProvider>
   )

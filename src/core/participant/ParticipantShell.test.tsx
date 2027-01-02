@@ -159,13 +159,21 @@ function renderParticipant(strict = false, gameId = 'GAME1234') {
   return render(strict ? <StrictMode>{participant}</StrictMode> : participant)
 }
 
+async function spinReel(english = false) {
+  fireEvent.click(screen.getByRole('button', { name: english ? 'Spin reel' : 'Girar ruleta' }))
+  await act(async () => { vi.advanceTimersByTime(5000) })
+  await act(async () => { vi.advanceTimersByTime(1550) })
+  await act(async () => { vi.advanceTimersByTime(850) })
+  fireEvent.click(screen.getByRole('button', { name: english ? 'Start searching →' : 'Empezar búsqueda →' }))
+}
+
 async function revealEmpareja2Assignment() {
   const play = await screen.findByRole('button', { name: 'Jugar' })
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   try {
     fireEvent.click(play)
     await act(async () => { vi.advanceTimersByTime(260) })
-    await act(async () => { vi.advanceTimersByTime(5000) })
+    await spinReel()
   } finally {
     vi.useRealTimers()
   }
@@ -1096,7 +1104,7 @@ describe('ParticipantShell STACK integration', () => {
       try {
         fireEvent.click(screen.getByRole('button', { name: 'Play' }))
         await act(async () => { vi.advanceTimersByTime(260) })
-        await act(async () => { vi.advanceTimersByTime(5000) })
+        await spinReel(true)
       } finally {
         vi.useRealTimers()
       }
@@ -1268,7 +1276,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(publicApi.join).not.toHaveBeenCalled()
   })
 
-  it('cycles EMPAREJA2 cards for five seconds on first play but shows the assignment immediately on return', async () => {
+  it('spins on first play and restores the assignment after starting the search', async () => {
     mockGame('EMPAREJA2', 'mobile', 'web')
     savePlayerSession('GAME1234', 'token', pairAssignment)
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pairAssignment))
@@ -1283,10 +1291,10 @@ describe('ParticipantShell STACK integration', () => {
     try {
       fireEvent.click(play)
       await act(async () => { vi.advanceTimersByTime(260) })
-      await act(async () => { vi.advanceTimersByTime(4999) })
-      expect(stage).toHaveAttribute('data-assignment-state', 'cycling')
+      await act(async () => { vi.advanceTimersByTime(6000) })
+      expect(stage).toHaveAttribute('data-assignment-state', 'reel')
       expect(screen.queryByRole('button', { name: 'Validar pareja' })).not.toBeInTheDocument()
-      await act(async () => { vi.advanceTimersByTime(1) })
+      await spinReel()
       expect(stage).toHaveAttribute('data-assignment-state', 'assigned')
       expect(screen.getByRole('button', { name: 'Ampliar Sol' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
@@ -1302,7 +1310,7 @@ describe('ParticipantShell STACK integration', () => {
     expect(publicApi.validate).not.toHaveBeenCalled()
   })
 
-  it.each([false, true])('remembers whether Jugar was pressed before leaving an unfinished intro: %s', async (pressedPlay) => {
+  it.each([false, true])('keeps the reveal available before completing it, pressed play: %s', async (pressedPlay) => {
     mockGame('EMPAREJA2', 'mobile', 'web')
     savePlayerSession('GAME1234', 'token', pairAssignment)
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pairAssignment))
@@ -1312,14 +1320,8 @@ describe('ParticipantShell STACK integration', () => {
     first.unmount()
 
     const restored = renderParticipant()
-    if (pressedPlay) {
-      expect(await screen.findByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
-      expect(restored.container.querySelector('.empareja2-stage')).toHaveAttribute('data-assignment-state', 'assigned')
-      expect(screen.queryByRole('button', { name: 'Jugar' })).not.toBeInTheDocument()
-    } else {
-      expect(await screen.findByRole('button', { name: 'Jugar' })).toBeInTheDocument()
-      expect(restored.container.querySelector('.empareja2-stage')).toHaveAttribute('data-assignment-state', 'cycling')
-    }
+    expect(await screen.findByRole('button', { name: 'Jugar' })).toBeInTheDocument()
+    expect(restored.container.querySelector('.empareja2-stage')).toHaveAttribute('data-assignment-state', 'cycling')
   })
 
   it.each(['player', 'game'])('does not skip the first EMPAREJA2 intro for a different %s', async (scope) => {
@@ -1458,6 +1460,68 @@ describe('ParticipantShell STACK integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
     expect(await screen.findByText('¡Pareja válida!')).toBeInTheDocument()
     expect(loadAssignment('GAME1234')).toMatchObject({ ...pairAssignment, validated: true })
+  })
+
+  it.each([false, true])('shows the assigned portraits and validated encounter with reduced motion = %s', async (reduced) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: reduced && query === '(prefers-reduced-motion: reduce)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    mockGame('EMPAREJA2', 'mobile', 'web')
+    const pair = { ...pairAssignment, characterName: 'Julieta', partnerCharacterName: 'Romeo' }
+    savePlayerSession('GAME1234', 'token', pair)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pair))
+    renderParticipant()
+    await revealEmpareja2Assignment()
+    const scenes = createEmpareja2SceneMock.mock.results
+    const scene = scenes[scenes.length - 1].value
+    expect(scene.updateState).toHaveBeenCalledWith(expect.objectContaining({
+      assignment: expect.objectContaining({
+        yourCharacter: expect.objectContaining({ name: 'Julieta', imageUrl: '/games/empareja2/portraits/hd-50.webp' }),
+        partnerCharacter: expect.objectContaining({ name: 'Romeo', imageUrl: '/games/empareja2/portraits/hd-49.webp' }),
+      }),
+    }))
+    fireEvent.change(screen.getByLabelText('Código de tu pareja'), { target: { value: '1234' } })
+    vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: false, gameId: 'GAME1234', message: 'No sois la pareja correcta.' })
+    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
+    expect(await screen.findByText('No sois la pareja correcta.')).toBeInTheDocument()
+    expect(document.querySelector('video')).toBeNull()
+    vi.mocked(publicApi.getPlayer).mockResolvedValue({
+      ...playerResponse('EMPAREJA2', { ...pair, validated: true }),
+      prizes: [{ kind: 'validation', token: 'test-award', delivered: false }],
+    })
+    vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: true, gameId: 'GAME1234' })
+    fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
+    if (reduced) {
+      const play = await screen.findByRole('button', { name: 'Ver encuentro' })
+      expect(document.querySelector('video')).toBeNull()
+      fireEvent.click(play)
+    }
+    const video = await screen.findByLabelText('Encuentro de Julieta y Romeo')
+    expect(video).toHaveAttribute('src', '/games/empareja2/verona.mp4')
+    expect(video).toHaveAttribute('autoplay')
+    const prize = await screen.findByRole('img', { name: 'QR Premio por pareja' })
+    if (reduced) fireEvent.ended(video)
+    else fireEvent.click(screen.getByRole('button', { name: 'Saltar vídeo' }))
+    expect(video).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver encuentro' }))
+    fireEvent.error(screen.getByLabelText('Encuentro de Julieta y Romeo'))
+    expect(screen.getByText('No se pudo cargar el vídeo')).toBeInTheDocument()
+    expect(prize).toBeInTheDocument()
+    expect(loadAssignment('GAME1234')).toMatchObject({ ...pair, validated: true })
+  })
+
+  it('offers a manual replay for an already confirmed encounter', async () => {
+    mockGame('EMPAREJA2', 'mobile', 'web')
+    const pair = { ...pairAssignment, characterName: 'Sancho Panza', partnerCharacterName: 'Don Quijote', validated: true }
+    savePlayerSession('GAME1234', 'token', pair)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pair))
+    renderParticipant()
+    const replay = await screen.findByRole('button', { name: 'Ver encuentro' })
+    expect(document.querySelector('video')).toBeNull()
+    fireEvent.click(replay)
+    expect(screen.getByLabelText('Encuentro de Sancho Panza y Don Quijote')).toHaveAttribute('src', '/games/empareja2/mancha.mp4')
   })
 
   it('offers Web registration when stored access is Instagram-only', async () => {

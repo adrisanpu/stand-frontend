@@ -238,6 +238,38 @@ describe('isolated playable previews', () => {
     expect(screen.getByLabelText('Código de tu pareja')).toHaveValue('')
   })
 
+  it('plays the La Mancha encounter on a match and allows replay and direct preview', () => {
+    const { container } = render(<GamePlayPreview gameType="EMPAREJA2" settings={{
+      storybook: true, numPairs: 1, catalogPairs: [{ characters: [
+        { name: 'Don Quijote', imageUrl: 'blob:a' }, { name: 'Sancho Panza', imageUrl: 'blob:b' },
+      ] }],
+    }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar ruleta' }))
+    const validate = (value: string) => {
+      fireEvent.change(screen.getByLabelText('Código de tu pareja'), { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
+    }
+    validate('1002')
+    expect(screen.getByRole('alert')).toHaveTextContent('no es el de tu pareja')
+    expect(container.querySelector('video')).toBeNull()
+    validate('1001')
+    expect(screen.getByRole('heading', { name: '¡Pareja encontrada!' })).toBeInTheDocument()
+    const first = container.querySelector('.encounter-video')
+    expect(first).toHaveAttribute('src', '/games/empareja2/mancha.mp4')
+    fireEvent.click(screen.getByRole('button', { name: /Repetir encuentro/ }))
+    expect(container.querySelector('.encounter-video')).not.toBe(first)
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a jugar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar ruleta' }))
+    expect(screen.getByLabelText('Código de tu pareja')).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir ruleta' }))
+    expect(screen.getByRole('button', { name: 'Estela' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar ruleta' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver encuentro' }))
+    expect(container.querySelector('.encounter-video')).toBeInTheDocument()
+    fireEvent.error(container.querySelector('video')!)
+    expect(screen.getByText('No se pudo cargar el vídeo')).toBeInTheDocument()
+  })
+
   it('uses the selected event catalog pairs in the EMPAREJA2 preview animation', async () => {
     allowCatalogRead = true
     vi.mocked(api.get).mockResolvedValueOnce({

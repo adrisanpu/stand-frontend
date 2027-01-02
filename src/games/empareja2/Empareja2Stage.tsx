@@ -4,14 +4,16 @@ import type { FormEvent } from 'react'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
 import { createEmpareja2Scene, type Empareja2SceneController } from './empareja2Scene'
-import Empareja2ValidationDock from './Empareja2ValidationDock'
 import type {
   Empareja2CardSide,
   Empareja2GraphicsStatus,
   Empareja2StageConfig,
   Empareja2StageResult,
 } from './empareja2Types'
+import Empareja2ValidationDock from './Empareja2ValidationDock'
 import './empareja2Stage.css'
+import PairReel from './PairReel'
+import RevealFlight, { type Flight } from './RevealFlight'
 
 /**
  * Decoupled EMPAREJA2 3D stage (minimalist ivory backdrop + Three.js WebGL 3D white cards).
@@ -33,6 +35,7 @@ export default function Empareja2Stage({
   const { language } = useParticipantLanguage()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const storybook = config?.storybook === true
   const sceneRef = useRef<Empareja2SceneController | null>(null)
   const selfChipRef = useRef<HTMLButtonElement | null>(null)
   const partnerChipRef = useRef<HTMLButtonElement | null>(null)
@@ -53,37 +56,30 @@ export default function Empareja2Stage({
   const [partnerCode, setPartnerCode] = useState('')
   const [localInputError, setLocalInputError] = useState<string | null>(null)
 
-  const [assignmentRevealed, setAssignmentRevealed] = useState(false)
-  const revealDelayMs = config?.revealDelayMs ?? 0
-  const revealLocked = phase === 'overlay_locked'
-  const skipRevealDelay = reducedMotion || phase === 'finished' || revealDelayMs <= 0
-  const assignment = revealDelayMs > 0 && (revealLocked || (!skipRevealDelay && !assignmentRevealed))
-    ? null
-    : config?.assignment ?? null
+  const [flight, setFlight] = useState<Flight | null>(null)
+  const finishFlight = useCallback(() => setFlight(null), [])
+  const pending = config?.onRevealComplete && !config.assignment?.validated && phase !== 'finished'
+  const showReel = pending && phase === 'playing' && Boolean(config?.assignment)
+  const assignment = pending ? null : config?.assignment ?? null
+  const pauseScene = tabHidden || Boolean(showReel)
   const catalogPairs = useMemo(() => config?.catalogPairs ?? [], [config?.catalogPairs])
   const effectiveRetryKey = (config?.webglRetryKey ?? 0) + localRetryKey
   const assets = useContext(VisualAssetsContext)
   const interactive = phase !== 'overlay_locked' && assignment !== null
-  // The assignment is downloaded during the reveal delay, before it is shown.
+  // Warm only the first page plus the assignment. The scene loads the next pair
+  // as it rotates. Preloading a full catalog would evict pending textures from
+  // its 32-image cache and restart their downloads on each load callback.
   const preloadUrls = useMemo(() => [
-    ...catalogPairs.flatMap(pair => pair.characters.map(card => card?.imageUrl)),
+    ...catalogPairs.slice(0, 6).flatMap(pair => pair.characters.map(card => card?.imageUrl)),
     config?.assignment?.yourCharacter.imageUrl,
     config?.assignment?.partnerCharacter.imageUrl,
+    config?.assignment?.yourCharacter.sceneUrl,
+    config?.assignment?.partnerCharacter.sceneUrl,
   ].filter((url): url is string => Boolean(url)), [catalogPairs, config?.assignment])
   const catalogSettled = Boolean(config?.assignment?.validated)
     || (config?.catalogStatus !== 'idle' && config?.catalogStatus !== 'loading')
   const onAssetsReadyRef = useRef(config?.onAssetsReady)
   onAssetsReadyRef.current = config?.onAssetsReady
-
-  useEffect(() => {
-    if (revealLocked) {
-      setAssignmentRevealed(false)
-      return
-    }
-    if (skipRevealDelay) return
-    const timer = window.setTimeout(() => setAssignmentRevealed(true), revealDelayMs)
-    return () => window.clearTimeout(timer)
-  }, [revealLocked, skipRevealDelay, revealDelayMs])
 
   const copy = useMemo(() => (language === 'en'
     ? {
@@ -177,13 +173,14 @@ export default function Empareja2Stage({
   // Mount & lifecycle of Three.js WebGL scene
   useEffect(() => {
     const canvas = canvasRef.current
-    const container = containerRef.current
+    const container = storybook ? canvas?.parentElement : containerRef.current
     if (!canvas || !container) return
 
     setGraphicsStatus('loading')
     onWebglStatusChangeRef.current?.('loading')
 
     const controller = createEmpareja2Scene({
+      storybook,
       assets,
       canvas,
       container,
@@ -192,7 +189,7 @@ export default function Empareja2Stage({
         catalogPairs,
         focusedCard,
         reducedMotion,
-        tabHidden,
+        tabHidden: pauseScene,
         interactive,
         labels: copy,
         preloadUrls,
@@ -227,7 +224,7 @@ export default function Empareja2Stage({
       controller.dispose()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectiveRetryKey, assets])
+  }, [effectiveRetryKey, assets, storybook])
 
   // Push reactive state updates into existing Three.js scene without recreating WebGL context
   useEffect(() => {
@@ -236,13 +233,14 @@ export default function Empareja2Stage({
       catalogPairs,
       focusedCard,
       reducedMotion,
-      tabHidden,
+      tabHidden: pauseScene,
+      arriving: Boolean(flight),
       interactive,
       labels: copy,
       preloadUrls,
       catalogSettled,
     })
-  }, [assignment, catalogPairs, focusedCard, reducedMotion, tabHidden, interactive, copy, preloadUrls, catalogSettled])
+  }, [assignment, catalogPairs, focusedCard, reducedMotion, pauseScene, flight, interactive, copy, preloadUrls, catalogSettled])
 
   const ownCode = player?.validationCode != null ? String(player.validationCode) : ''
   const showValidationDock =
@@ -289,7 +287,9 @@ export default function Empareja2Stage({
       ref={containerRef}
       className="empareja2-stage"
       data-webgl-status={graphicsStatus}
-      data-assignment-state={assignment ? 'assigned' : 'cycling'}
+      data-arriving={flight?.mode}
+      data-assignment-state={showReel ? 'reel' : assignment ? 'assigned' : 'cycling'}
+      data-expanded={focusedCard ?? undefined}
       aria-label={copy.stageLabel}
     >
       <div className="empareja2-stage__canvas-wrap">
@@ -300,7 +300,17 @@ export default function Empareja2Stage({
         />
       </div>
 
-      {theme.clientLogoUrl && (
+      {showReel && config?.assignment && config.onRevealComplete && !showLocalWebglBlocker && (
+        <PairReel assignment={config.assignment} catalog={catalogPairs} reducedMotion={reducedMotion}
+          english={language === 'en'} preview={storybook} onPreviewEncounter={config.onPreviewEncounter} onComplete={launch => {
+            if (launch) setFlight(launch)
+            config.onRevealComplete?.()
+          }} />
+      )}
+
+      {flight && <RevealFlight flight={flight} scene={sceneRef} onFinish={finishFlight} />}
+
+      {!showReel && theme.clientLogoUrl && (
         <div className="empareja2-stage__brand">
           <img
             src={theme.clientLogoUrl}

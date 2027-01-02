@@ -22,6 +22,7 @@ import type {
   Empareja2StageResult,
   Empareja2ValidationFeedback,
 } from './empareja2Types'
+import { participantPair } from './storyCards'
 
 const CATALOG_PAGE_LIMIT = 6
 const PRIZE_POLL_MS = 30000
@@ -292,10 +293,15 @@ export function useEmpareja2Controller({
     }
   }, [enabled, gameId, playerToken, effectiveAssignment, language, applyRefreshOutcome, recoverStatus, notifyValidated])
 
-  const assignmentState = useMemo(
-    () => (effectiveAssignment ? toEmpareja2AssignmentState(effectiveAssignment) : null),
-    [effectiveAssignment],
-  )
+  const displayPairs = useMemo(() => catalogPairs.map(participantPair), [catalogPairs])
+  const assignmentState = useMemo(() => {
+    if (!effectiveAssignment) return null
+    const state = toEmpareja2AssignmentState(effectiveAssignment)
+    const [yourCharacter, partnerCharacter] = participantPair({
+      characters: [state.yourCharacter, state.partnerCharacter],
+    }).characters
+    return { ...state, yourCharacter, partnerCharacter }
+  }, [effectiveAssignment])
 
   const result = useMemo<Empareja2StageResult | null>(() => {
     if (!effectiveAssignment || !validated) return null
@@ -307,7 +313,7 @@ export function useEmpareja2Controller({
   }, [effectiveAssignment, validated])
 
   return {
-    catalogPairs,
+    catalogPairs: displayPairs,
     catalogStatus,
     assignment: assignmentState,
     validated,
