@@ -1,7 +1,20 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { reelProgress } from './PairReel'
 import Empareja2Stage from './Empareja2Stage'
 import type { Empareja2SceneController, Empareja2SceneOptions } from './empareja2Scene'
+
+it.each([13, 21, 33])('pauses on the last three pairs and stops on the server assignment after %i steps', steps => {
+  const positions = Array.from({ length: 101 }, (_, n) => reelProgress(n / 100, steps) * steps)
+  expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  expect(positions[0]).toBe(0)
+  for (const [i, t] of [51, 64, 79].entries()) {
+    expect(positions[t]).toBeCloseTo(steps - 3 + i)
+    expect(positions[t + 2]).toBe(positions[t])
+  }
+  expect(positions[99]).toBeLessThan(steps)
+  expect(positions[100]).toBe(steps)
+})
 
 const { createEmpareja2SceneMock, sceneHandle } = vi.hoisted(() => {
   const handle: Empareja2SceneController = {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import ScratchCard from './ScratchCard'
 import { foilCoordinates, prizeHeight, scratchStroke, width } from './scratchFoil'
@@ -14,6 +14,34 @@ it.each([-1.3, 0, .7, 1.3])('follows the finger on both fields when frozen at %s
     const point = map({ x: 200 + 90 * c - 24 * s, y: 400 + 90 * s + 24 * c })
     expect(point.x).toBeCloseTo(width / 2 + 180)
     expect(point.y).toBeCloseTo(height / 2 + 48)
+  }
+})
+
+it('turns the same ticket over once even when the prize refreshes during the spin', () => {
+  vi.useFakeTimers()
+  const finish = vi.fn()
+  const reveal = vi.fn()
+  const ticket = (name: string, spin: boolean) => <ScratchCard english={false} prizeName={name}
+    revealed={false} onReveal={reveal} token="test-prize" opening={spin ? {
+      pair: { characters: [{ name: 'Ana' }, { name: 'Luis' }] }, onFinish: () => finish(),
+    } : undefined} />
+  const view = render(ticket('Comprobando premio…', true))
+  try {
+    const foil = view.container.querySelector('.ticket-code canvas')!
+    expect(screen.queryByRole('img', { name: /QR/ })).toBeNull()
+    act(() => vi.advanceTimersByTime(1800))
+    view.rerender(ticket('Camiseta', true))
+    act(() => vi.advanceTimersByTime(1799))
+    expect(finish).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(finish).toHaveBeenCalledTimes(1)
+    view.rerender(ticket('Camiseta', false))
+    expect(view.container.querySelector('.ticket-code canvas')).toBe(foil)
+    expect(screen.getByRole('button', { name: 'Ver resultado sin rascar' })).toBeVisible()
+    expect(reveal).not.toHaveBeenCalled()
+  } finally {
+    view.unmount()
+    vi.useRealTimers()
   }
 })
 

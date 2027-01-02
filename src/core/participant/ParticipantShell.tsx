@@ -20,6 +20,7 @@ import AssignmentView from './AssignmentView'
 import ValidateView from './ValidateView'
 import ResultView from './ResultView'
 import PairEncounter from '../../games/empareja2/PairEncounter'
+import { encounterClip } from '../../games/empareja2/storyCards'
 import ScratchCard from '../../games/empareja2/ScratchCard'
 import { pairTicketReward } from '../../games/empareja2/pairTicketReward'
 import NativePrizeClaims from './NativePrizeClaims'
@@ -53,7 +54,7 @@ import Empareja2ParticipantResult from '../../games/empareja2/Empareja2Participa
 import { isEmpareja2Assignment } from '../../games/empareja2/empareja2Adapter'
 import { useEmpareja2Controller } from '../../games/empareja2/useEmpareja2Controller'
 import { hasStartedEmpareja2Intro, markEmpareja2IntroStarted } from '../../games/empareja2/empareja2IntroStorage'
-import type { Empareja2GraphicsStatus } from '../../games/empareja2/empareja2Types'
+import type { Empareja2CatalogPair, Empareja2GraphicsStatus } from '../../games/empareja2/empareja2Types'
 import LetrasParticipantResult from '../../games/letras/LetrasParticipantResult'
 import { isLetrasAssignment } from '../../games/letras/letrasAdapter'
 import { useLetrasController } from '../../games/letras/useLetrasController'
@@ -502,8 +503,9 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
 
   const match = gameType === 'EMPAREJA2' && step === 'result' && empareja2Controller.result?.validated
     ? empareja2Controller.assignment : null
-  const showEncounter = match && matchStep === 'encounter' && !prefersReducedMotion
-  const ticket = match && !showEncounter
+  const openingPair: Empareja2CatalogPair | null = match && matchStep === 'encounter' && !prefersReducedMotion
+    ? { characters: [match.yourCharacter, match.partnerCharacter] } : null
+  const ticket = match
     ? pairTicketReward(empareja2Controller, prizeEmailOnly, language === 'en', currentGameMeta?.prizeCatalog?.validation?.name)
     : null
   const scratch = ticket && matchStep !== 'result'
@@ -1484,9 +1486,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               : <ParticipantPrizePromo catalog={currentGameMeta?.prizeCatalog} stickers />
           }
           overlayContent={
-            showEncounter && match ? <PairEncounter
-              pair={{ characters: [match.yourCharacter, match.partnerCharacter] }}
-              english={language === 'en'} onFinish={() => setMatchStep('scratch')} /> : <>
+            openingPair && !ticket && empareja2Controller.prizesLoading
+              ? <div role="status">{language === 'en' ? 'Checking prize…' : 'Comprobando premio…'}</div>
+              : openingPair && (!ticket || encounterClip(openingPair))
+                ? <PairEncounter pair={openingPair} english={language === 'en'} onFinish={() => setMatchStep('scratch')} />
+                : <>
               {step !== 'join' && !quizActive && gameType !== 'IMPOSTOR' && currentGameMeta?.formBannerUrl && (
                 <img src={currentGameMeta.formBannerUrl} alt="" className="participant-form-banner max-h-36 w-full rounded-xl object-cover" />
               )}
@@ -1573,6 +1577,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                     <RuletaParticipantResult result={ruletaResult} prizeOutcome={prizeOutcome} />
                   )}
                   {ticket && <ScratchCard english={language === 'en'} {...ticket}
+                    opening={openingPair ? {
+                      pair: openingPair,
+                      onFinish: () => setMatchStep('scratch'),
+                    } : undefined}
                     revealed={!scratch} onReveal={() => setMatchStep('result')} />}
                   {!scratch && step === 'result' && gameType === 'EMPAREJA2' && empareja2Controller.result && (
                     <Empareja2ParticipantResult

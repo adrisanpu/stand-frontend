@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { artwork, illustratedPair, participantPair, encounterClip } from './storyCards'
+import { artwork, illustratedPair, participantPair, encounterClip, previewDemo } from './storyCards'
 
 const makeCard = (name: string) => ({ name, imageUrl: 'blob:' + name })
 
@@ -65,9 +65,10 @@ it.each([
   ['Ash Ketchum', 'Pikachu', 'chispa'],
   ['Naruto', 'Sasuke', 'aldea'],
   ['Asterix', 'Obelix', 'galia'],
-])('opens the encounter for %s and %s on each player’s own portrait', (a, b, clip) => {
-  expect(encounterClip({ characters: [makeCard(a), makeCard(b)] })).toBe(clip)
-  expect(encounterClip({ characters: [makeCard(b), makeCard(a.toUpperCase())] })).toBe(clip + '-2')
+])('keeps the %s and %s demo link and turns the cards on both phones', (a, b, clip) => {
+  expect(previewDemo({ characters: [makeCard(a), makeCard(b)] })).toBe(clip)
+  expect(encounterClip({ characters: [makeCard(a), makeCard(b)] })).toBeNull()
+  expect(encounterClip({ characters: [makeCard(b), makeCard(a.toUpperCase())] })).toBeNull()
 })
 
 it('selects encounter videos only when both characters match', () => {

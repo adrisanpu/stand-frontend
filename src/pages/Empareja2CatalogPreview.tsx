@@ -8,7 +8,7 @@ import type { Empareja2CatalogPair } from '../games/empareja2/empareja2Types'
 import { loadPreviewPairs, previewEventCode } from '../games/empareja2/previewCatalog'
 import StandBackdrop from '../games/empareja2/StandBackdrop'
 import CardPortrait from '../games/empareja2/CardPortrait'
-import { previewSelection, encounterClip } from '../games/empareja2/storyCards'
+import { previewSelection, previewDemo } from '../games/empareja2/storyCards'
 import '../games/empareja2/story.css'
 
 const field = 'min-w-0 flex-1 rounded-xl border border-white/20 bg-[#202027] px-3 py-2.5 text-sm text-white'
@@ -104,7 +104,7 @@ function CatalogTrial({ gameId, operator, children }: { gameId: string; operator
   const [selection, setIndex] = useState<number | null>(null)
   const index = selection ?? Math.max(0, pairs.findIndex(pair => character
     ? pair.characters.some(card => card.name.toLowerCase() === character)
-    : !!preferred && encounterClip(pair) === preferred))
+    : !!preferred && previewDemo(pair) === preferred))
   const [retry, setRetry] = useState(0)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 

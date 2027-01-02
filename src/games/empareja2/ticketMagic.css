@@ -1,0 +1,156 @@
+.pair-ticket[data-turning=true] {
+  /* Keep the same stock mounted from the first frame through redemption. */
+  position: relative;
+  z-index: 20;
+  isolation: isolate;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pair-ticket[data-turned=true] .ticket-stock[data-idle=true] {
+    animation: ticket-sway 4.6s ease-in-out infinite;
+  }
+}
+.pair-ticket[data-turning=true] :is(.ticket-stock[data-idle=true], .ticket-gesture) {
+  animation: none;
+  pointer-events: none;
+}
+.turn-sky, .turn-blast, .pair-ticket .pair-aura {
+  position: absolute;
+  inset: 0 0 44px;
+  pointer-events: none;
+}
+.turn-sky {
+  background: radial-gradient(ellipse, #fc9905 0%, #a44104 25%, #401802 46%, #0c0811 71%);
+  box-shadow: 0 0 0 120vmax #0c0811;
+  animation: turn-sky 3.6s both;
+}
+.turn-sky::before, .turn-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from 25deg, #ffdc7f55 0deg, transparent 3deg 11deg, #ffb20e22 12deg, transparent 17deg);
+  mask-image: radial-gradient(ellipse, black, transparent 69%);
+  animation: turn-rays 3.6s both;
+}
+.turn-sky::after {
+  background: radial-gradient(circle closest-side, #fffbbc77 50%, #ff952a33 69%, #ffd872 70%, transparent 71% 75%, #ffb64a77 76%, transparent 77%);
+  mask-image: none;
+  animation: turn-pulse 3.6s both;
+}
+.pair-ticket .pair-aura { width: 100%; height: calc(100% - 44px); }
+.turn-title {
+  position: absolute;
+  left: 0; top: 7%; width: 100%; margin: 0;
+  font: 800 7cqw/1.05 "Space Grotesk",sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -.025em;
+  color: #fff5cb;
+  text-shadow: 0 0 21px #ff9a19, 0 2px 6px #441c02;
+  animation: turn-title 1.36s both;
+}
+.turn-partner {
+  position: absolute;
+  inset: 0 0 44px;
+  display: grid;
+  place-items: center;
+  animation: turn-partner 1.32s both;
+}
+.turn-face, .turn-partner canvas {
+  width: 100%;
+  aspect-ratio: 512 / 706;
+  border-radius: 8% / 6%;
+  box-shadow: 0 0 0 3px #fff1ad,0 0 24px #ff9417,0 10px 40px #09020ad9;
+}
+.turn-face {
+  position: absolute;
+  top: 50%; left: 0;
+  transform: translateY(-50%) rotateY(180deg) translateZ(1px);
+  backface-visibility: hidden;
+  overflow: hidden;
+  background: #18120e;
+}
+.turn-face canvas { width: 100%; height: 100%; }
+.turn-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 27%, #ffdf7544 41%, #fffbdbbd 48%, transparent 57%);
+  animation: turn-glint .77s .26s both;
+}
+.pair-ticket[data-turning=true] .ticket-rotor {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: turn-card 3.6s both;
+}
+.pair-ticket[data-turning=true] .ticket-stock {
+  transform: translateZ(.5px);
+  backface-visibility: hidden;
+}
+/* During fast revolutions the back is sealed. Only the final turn shows the real foil. */
+.pair-ticket[data-turning=true] .ticket-rotor::after {
+  content: "✦";
+  display: grid; place-items: center;
+  position: absolute; inset: -1%;
+  border-radius: 6%;
+  transform: translateZ(1px);
+  backface-visibility: hidden;
+  font-size: 41cqw; color: #fff6bf;
+  background: radial-gradient(circle, #ffd978, transparent 29%),
+    repeating-conic-gradient(#ffce5144 0deg, transparent 7deg 15deg),
+    linear-gradient(120deg, #7d2803, #ffa115 37%, #9d3e05 72%);
+  box-shadow: inset 0 0 0 1cqw #fff3a7,inset 0 0 0 2cqw #9a4006,inset 0 0 0 2.4cqw #ffdb83,0 0 60px #ff9815;
+  animation: turn-seal 3.6s both;
+  pointer-events: none;
+}
+.turn-blast {
+  z-index: 3;
+  background: radial-gradient(ellipse, #fff 7%, #ffedc5e0 37%, transparent 72%);
+  animation: turn-flash 3.6s both;
+}
+.turn-blast::before {
+  content: ""; position: absolute; top: 50%; left: 0; width: 100%; height: 3px;
+  background: #fff; box-shadow: 0 0 18px 9px #fff6b8,0 0 65px 40px #ff9e14;
+}
+.turn-skip {
+  position: absolute; bottom: 0; right: 0; left: 0; z-index: 4; width: 100%;
+  font-size: 14px; font-weight: 600; min-height: 44px; color: #ffdfa3;
+}
+@keyframes turn-card {
+  0% { transform: perspective(1050px) translateX(-82%) rotateZ(-24deg) rotateY(-947deg) scale(.36); }
+  9% { transform: perspective(1050px) translateX(-22%) rotateZ(-9deg) rotateY(-900deg) scale(.54); }
+  24% { transform: perspective(1050px) translateX(-22%) rotateZ(-5deg) rotateY(-900deg) scale(.50); }
+  35% { transform: perspective(1050px) translateX(0) rotateZ(9deg) rotateY(-920deg) scale(.78); animation-timing-function: ease-in; }
+  49% { transform: perspective(1050px) translateX(0) rotateZ(-14deg) rotateY(-582deg) scale(.56); }
+  62% { transform: perspective(1050px) translateX(0) rotateZ(7deg) rotateY(-143deg) scale(.62); animation-timing-function: ease-out; }
+  70% { transform: perspective(1050px) translateX(0) rotateZ(2deg) rotateY(-100deg) scale(.73); }
+  75% { transform: perspective(1050px) translateX(0) rotateZ(0deg) rotateY(-94deg) scale(.69); animation-timing-function: cubic-bezier(.16,.76,.31,1); }
+  84% { transform: perspective(1050px) translateX(0) rotateZ(-2deg) rotateY(5deg) scale(1.035); }
+  91% { transform: perspective(1050px) translateX(0) rotateZ(1deg) rotateY(-2deg) scale(.987); }
+  100% { transform: perspective(1050px) translateX(0) rotateZ(0deg) rotateY(0deg) scale(1); }
+}
+@keyframes turn-partner {
+  from { transform: translateX(81%) rotate(25deg) scale(.36); opacity: 0; }
+  24% { transform: translateX(22%) rotate(9deg) scale(.54); opacity: 1; }
+  65% { transform: translateX(22%) rotate(5deg) scale(.50); opacity: 1; }
+  to { transform: translateX(0) rotate(-5deg) scale(.6); opacity: 0; }
+}
+@keyframes turn-title {
+  from { opacity: 0; transform: scale(.66); }
+  23%, 72% { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-28%); }
+}
+@keyframes turn-sky { from, to { opacity: 0; } 7%, 83% { opacity: 1; } }
+@keyframes turn-rays { from { transform: rotate(0); } to { transform: rotate(145deg); } }
+@keyframes turn-pulse {
+  0%, 100% { transform: scale(.1); opacity: 0; }
+  11%, 42% { transform: scale(1.26); opacity: .8; }
+  74% { transform: scale(.5); opacity: .95; }
+  84% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes turn-glint { from { transform: translateX(-90%); } to { transform: translateX(90%); } }
+@keyframes turn-seal { 0%, 68% { opacity: 1; } 69%, 100% { opacity: 0; } }
+@keyframes turn-flash {
+  0%, 62%, 95%, 100% { opacity: 0; }
+  75% { opacity: .29; }
+  77% { opacity: 1; }
+}

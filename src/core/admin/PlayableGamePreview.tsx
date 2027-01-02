@@ -635,9 +635,11 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
       <div className={story ? 'story-scene' : editor && validated
         ? 'relative flex-1 min-h-0 w-full overflow-auto bg-[#101014] px-2' : 'relative flex-1 min-h-0 w-full'}>
         {interactive && validated ? (
-          rewardStep === 'intro' && !still
+          rewardStep === 'intro' && !still && clip
             ? <PairEncounter key={replay} contained={editor} pair={samplePairs[0]} english={language === 'en'} onFinish={() => setRewardStep('scratch')} />
-            : <ScratchCard english={language === 'en'} prizeName={trialPrize} preview
+            : <ScratchCard key={replay} english={language === 'en'} prizeName={trialPrize} preview
+                opening={rewardStep === 'intro' && !still
+                  ? { pair: samplePairs[0], onFinish: () => setRewardStep('scratch') } : undefined}
                 revealed={rewardStep === 'revealed'} onReveal={() => setRewardStep('revealed')} />
         ) : <Empareja2Stage
           key={replay}
@@ -659,7 +661,7 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
           config={{
             storybook: story,
             onRevealComplete: sealed ? () => setSealed(false) : undefined,
-            onPreviewEncounter: clip ? () => { setSealed(false); setValidated(true) } : undefined,
+            onPreviewEncounter: interactive ? () => { setSealed(false); setValidated(true) } : undefined,
             assignment,
             catalogPairs: adapter.getCatalogPairs(),
             catalogStatus: 'ready',
@@ -696,7 +698,7 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
           {viewMode === 'assigned' ? <>
             <span>{t('Código de prueba', 'Test code')} <b>1001</b></span>
             <button type="button" className="story-watch" onClick={resetTrial}>{t('Repetir ruleta', 'Replay reel')}</button>
-            {clip && <button className="story-watch" type="button" onClick={() => setValidated(true)}>
+            {interactive && <button className="story-watch" type="button" onClick={() => setValidated(true)}>
               <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M1 1L11 7 1 13Z"/></svg>
               {t('Ver encuentro', 'Watch encounter')}
             </button>}
