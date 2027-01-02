@@ -9,6 +9,7 @@ import IconButton from '../ui/IconButton'
 import TimerDisplay from '../../games/t1mer/TimerDisplay'
 import { DEFAULT_CROSS_CONFIG } from '../../games/cross/crossTypes'
 import { api } from '../../api/api'
+import { participantPair } from '../../games/empareja2/storyCards'
 import type { Empareja2CatalogPair } from '../../games/empareja2/empareja2Types'
 
 export type GamePlayPreviewProps = {
@@ -25,6 +26,7 @@ export type GamePlayPreviewProps = {
 export default function GamePlayPreview({ gameType, settings, gameId, frame, showReset = true, controlsTarget }: GamePlayPreviewProps) {
   const { language, t } = useOperatorLanguage()
   const type = normalizeGameType(gameType)
+  const [trialId, setTrialId] = useState('')
   const [reset, setReset] = useState(0)
   const [hidden, setHidden] = useState(document.hidden)
   if (gameType.toUpperCase() === 'CROSS' && settings === undefined) settings = DEFAULT_CROSS_CONFIG
@@ -93,17 +95,24 @@ export default function GamePlayPreview({ gameType, settings, gameId, frame, sho
   const chosenPairs = selectedIds
     ? selectedIds.map(id => availablePairs.find(pair => pair.id === id)).filter((pair): pair is NonNullable<typeof pair> => !!pair)
     : catalog?.pairs ?? []
-  const previewPairs: Empareja2CatalogPair[] = chosenPairs.flatMap(pair =>
-    pair.characters.length === 2 ? [{ characters: [pair.characters[0], pair.characters[1]] }] : [])
+  const selectedPairs = chosenPairs.slice(0, Number(settings?.numPairs) || chosenPairs.length)
+  const trialIndex = Math.max(0, selectedPairs.findIndex(pair => pair.id === trialId))
+  const previewPairs = [...selectedPairs.slice(trialIndex), ...selectedPairs.slice(0, trialIndex)].flatMap(pair =>
+    pair.characters.length === 2 ? [participantPair({ characters: pair.characters })] : [])
   if (type === 'EMPAREJA2' && gameId && catalogReady && (!previewPairs.length || (selectedIds && previewPairs.length !== selectedIds.length))) {
     return <p role="alert">{t('No se pudieron cargar las parejas seleccionadas del catálogo.', 'Could not load the selected catalog pairs.')}</p>
   }
   const previewSettings = type === 'EMPAREJA2' && gameId && catalogReady
-    ? { ...(mechanics.current.settings ?? {}), catalogPairs: previewPairs }
+    ? { ...(mechanics.current.settings ?? {}), catalogPairs: previewPairs, eventTrial: true, trialPrize: frame?.prizeCatalog?.validation?.name }
     : mechanics.current.settings
   const error = previewConfigurationError(type, settings ?? {}, t)
   const controls = <>
     {changed && <p role="status">{t('La configuración ha cambiado. La prueba se ha reiniciado con el borrador.', 'Settings changed. The preview restarted with the draft.')}</p>}
+    {type === 'EMPAREJA2' && catalogReady && <select className="min-w-0 max-w-full rounded-lg bg-club px-2 py-1 text-sm text-textMain"
+      aria-label={t('Pareja de prueba', 'Preview pair')} value={selectedPairs[trialIndex]?.id}
+      onChange={event => setTrialId(event.target.value)}>
+      {selectedPairs.map(pair => <option key={pair.id} value={pair.id}>{pair.characters.map(c => c.name).join(' · ')}</option>)}
+    </select>}
     {showReset && <div className="flex justify-end">
       <IconButton icon="reset" label={t('Reiniciar prueba', 'Reset preview')} onClick={() => {
         setReset(value => value + 1)
@@ -121,7 +130,7 @@ export default function GamePlayPreview({ gameType, settings, gameId, frame, sho
         language={language}
         {...frame}
         label={t('Vista en el móvil del participante', 'Participant phone view')}>
-        <PlayableGamePreview key={`${type}:${gameId ?? ''}:${signature}:${reset}`} gameType={type} settings={previewSettings ?? {}}
+        <PlayableGamePreview key={`${type}:${gameId ?? ''}:${signature}:${trialIndex}:${reset}`} gameType={type} settings={previewSettings ?? {}}
           gameId={gameId} />
       </ParticipantPhonePreview>}
   </section>

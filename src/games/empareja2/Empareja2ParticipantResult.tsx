@@ -16,7 +16,6 @@ const PRIZE_LABEL: Record<string, string> = {
 
 export interface Empareja2ParticipantResultProps {
   result: Empareja2StageResult
-  autoPlayEncounter?: boolean
   prizeOutcome: PrizeOutcome
   prizes?: PlayerPrize[]
   prizeCatalog?: PrizeCatalog
@@ -31,7 +30,6 @@ export interface Empareja2ParticipantResultProps {
  */
 export default function Empareja2ParticipantResult({
   result,
-  autoPlayEncounter = false,
   prizeOutcome,
   prizes = [],
   prizeCatalog,
@@ -42,7 +40,7 @@ export default function Empareja2ParticipantResult({
   const { t, language } = useParticipantLanguage()
   const { yourCharacterName, partnerCharacterName } = result
   const clip = result.validated && encounterForNames(yourCharacterName, partnerCharacterName)
-  const [video, setVideo] = useState<'open' | 'closed' | 'failed'>(autoPlayEncounter ? 'open' : 'closed')
+  const [video, setVideo] = useState<'open' | 'closed' | 'failed'>('closed')
   const english = language === 'en'
   const pending = prizes.filter((p) => !p.delivered)
   const delivered = prizes.filter((p) => p.delivered)

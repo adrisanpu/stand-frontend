@@ -280,9 +280,15 @@ describe('isolated playable previews', () => {
       settings={{ numPairs: 1, selectedPairIds: ['pair-1'] }} />)
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(api.get).toHaveBeenCalledWith('/v2/events/SELECTED/catalog?includePrivate=true')
-    expect(screen.getByText(/Los personajes de esta prueba vienen del catálogo/)).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Pareja de prueba' })).toHaveValue('pair-1')
+    expect(screen.getByRole('button', { name: 'Girar ruleta' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar ruleta' }))
     expect(screen.getByRole('button', { name: 'Ampliar Ana' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ampliar Luis' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Simular encuentro' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver resultado sin rascar' }))
+    expect(screen.getByText('Simulación sin premio real')).toBeInTheDocument()
   })
 
   it('collects repeated letters from different local players in the real LETRAS stage; resets', async () => {

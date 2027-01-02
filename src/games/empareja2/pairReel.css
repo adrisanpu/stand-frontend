@@ -25,6 +25,16 @@
   text-align:center; user-select:none;
   display:flex; flex-direction:column;
 }
+/* The setup preview occupies a phone-sized panel even on a large desktop. */
+.configuration-play .empareja2-stage[data-assignment-state="reel"] { container-type:size; }
+.configuration-play .pair-reel {
+  --row:clamp(74px,min(32cqw,calc((100cqh - 158px) / 3)),163px);
+  --tile:min(calc(1.28 * var(--row)),39cqw);
+  --hero:min(calc(2.28 * var(--row)),68cqw);
+}
+.configuration-play .reel-content h1 { font-size:clamp(20px,7cqw,32px); }
+.configuration-play .reel-content footer { min-height:58px; }
+.configuration-play .reel-content .reel-cta { min-height:42px; font-size:14px; }
 .pair-reel.reel-preview {
   position:relative; inset:auto; padding:0; overflow:visible; background:transparent;
   --row:clamp(85px,min(34vw,calc((100dvh - 381px) / 3)),190px);

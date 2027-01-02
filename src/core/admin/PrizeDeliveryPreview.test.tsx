@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import PrizeDeliveryPreview from './PrizeDeliveryPreview'
 import type { PrizePreviewState } from './prizePreviewTypes'
@@ -20,6 +20,10 @@ it.each([
   const raffle = screen.getByRole('region', { name: 'Sorteo' })
   expect(within(raffle).getByText('Camiseta')).toBeInTheDocument()
   expect(within(raffle).getByText('Participar sorteo').tagName).toBe('DIV')
+  if (hasPrize) {
+    expect(screen.queryByText('Sigue la cuenta y abre el chat para recibir tu premio.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver resultado sin rascar' }))
+  } else expect(screen.queryByText('Rasca y descubre')).toBeNull()
   expect(screen.queryByText('Sigue la cuenta y abre el chat para recibir tu premio.') !== null).toBe(hasPrize)
   expect(screen.getByText('Vista previa: no genera premios ni inscripciones reales.')).toBeInTheDocument()
   expect(view.container.querySelector('a')).toBeNull()

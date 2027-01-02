@@ -29,6 +29,7 @@ import CrossPreview from '../../games/cross/CrossPreview'
 import { isCrossConfig } from '../../games/cross/crossTypes'
 import { useLocalDrivePreviewController } from '../../games/drive/useDriveController'
 import Empareja2Stage from '../../games/empareja2/Empareja2Stage'
+import ScratchCard from '../../games/empareja2/ScratchCard'
 import PairEncounter from '../../games/empareja2/PairEncounter'
 import { encounterClip } from '../../games/empareja2/storyCards'
 import { createLocalEmpareja2PreviewAdapter, type LocalEmpareja2PreviewSimulation } from '../../games/empareja2/empareja2Adapter'
@@ -527,17 +528,21 @@ function LetrasPreview({ settings, theme }: { settings: PreviewSettings; theme?:
 function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; theme?: GameStageTheme }) {
   const { language, t } = useOperatorLanguage()
   const story = settings.storybook === true
-  const [sealed, setSealed] = useState(story && settings.showCards !== true)
+  const editor = settings.eventTrial === true
+  const interactive = story || editor
+  const [sealed, setSealed] = useState(interactive && settings.showCards !== true)
+  const [rewardStep, setRewardStep] = useState<'intro' | 'scratch' | 'revealed'>('intro')
+  const trialPrize = typeof settings.trialPrize === 'string' ? settings.trialPrize : t('Premio de ejemplo', 'Sample prize')
   const [replay, setReplay] = useState(0)
   const [still, setStill] = useState(false)
   useEffect(() => {
-    if (!story || !window.matchMedia) return
+    if (!interactive || !window.matchMedia) return
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
     const update = () => setStill(preference.matches)
     update()
     preference.addEventListener('change', update)
     return () => preference.removeEventListener('change', update)
-  }, [story])
+  }, [interactive])
   const count = Math.max(1, Number(settings.numPairs) || 1)
   const usesCatalog = Array.isArray(settings.catalogPairs) && settings.catalogPairs.length > 0
   const samplePairs = useMemo<readonly Empareja2CatalogPair[]>(() => {
@@ -547,7 +552,7 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
   }, [count, settings.catalogPairs])
 
   const adapter = useMemo(() => createLocalEmpareja2PreviewAdapter(samplePairs), [samplePairs])
-  const clip = story && encounterClip(samplePairs[0])
+  const clip = interactive && encounterClip(samplePairs[0])
   const [viewMode, setViewMode] = useState<'assigned' | 'pre_assign'>('assigned')
   const [simMode, setSimMode] = useState<LocalEmpareja2PreviewSimulation>('ok')
   const [validated, setValidated] = useState(false)
@@ -587,7 +592,8 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
   }
 
   const resetTrial = () => {
-    setSealed(story)
+    setSealed(interactive)
+    setRewardStep('intro')
     setValidated(false)
     setSimulatedOutcome('not_applicable')
     setViewMode('assigned')
@@ -596,6 +602,10 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
     setReplay(value => value + 1)
   }
 
+  const repeatMatch = () => {
+    setRewardStep('intro')
+    setReplay(n => n + 1)
+  }
   const controls = (
     <div className="pair-options">
       <button type="button" onClick={resetTrial}>{t('Reiniciar prueba', 'Reset preview')}</button>
@@ -618,13 +628,24 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
 
   return (
     <div className={story ? 'story-play' : 'relative flex h-full w-full flex-col'}>
-      {story && !sealed && <div key={replay} className="story-title">
-        <div><i/> EMPAREJA2 <i/></div>
-        <h1>{validated ? t('¡Pareja encontrada!', 'It’s a match!') : t('Encuentra a tu pareja', 'Find your match')}</h1>
+      {story && !sealed && !validated && <div key={replay} className="story-title">
+        <div><i/> <img src="/images/empareja2-logo.svg" alt="EMPAREJA2" className="w-44" /> <i/></div>
+        <h1>{t('Encuentra a tu pareja', 'Find your match')}</h1>
       </div>}
-      <div className={story ? 'story-scene' : 'relative flex-1 min-h-0 w-full'}>
-        {clip && validated ? <PairEncounter key={replay} clip={clip} pair={samplePairs[0]}
-          still={still} english={language === 'en'} /> : <Empareja2Stage
+      <div className={story ? 'story-scene' : editor && validated
+        ? 'relative flex-1 min-h-0 w-full overflow-auto bg-[#101014] px-2' : 'relative flex-1 min-h-0 w-full'}>
+        {interactive && validated ? (
+          rewardStep === 'intro' && !still
+            ? <PairEncounter key={replay} pair={samplePairs[0]} english={language === 'en'} onFinish={() => setRewardStep('scratch')} />
+            : rewardStep !== 'revealed'
+              ? <ScratchCard english={language === 'en'} prizeName={trialPrize} onReveal={() => setRewardStep('revealed')} />
+              : <section className="pair-demo-reward">
+                <img alt="EMPAREJA2" src="/images/empareja2-logo.svg" />
+                <h2>{t('¡Has ganado!', 'You won!')}</h2>
+                <strong>{trialPrize}</strong>
+                <p>{t('Simulación sin premio real', 'Preview only. No prize is awarded.')}</p>
+              </section>
+        ) : <Empareja2Stage
           key={replay}
           contractVersion={GAME_MODULE_CONTRACT_VERSION}
           phase={validated ? 'finished' : viewMode === 'pre_assign' ? 'overlay_locked' : 'playing'}
@@ -659,19 +680,23 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
         />}
       </div>
 
-      {story ? !sealed && <div data-simulation-controls className="story-tools">
+      {editor ? <div data-simulation-controls className="relative z-10 flex flex-wrap items-center justify-center gap-2 bg-[#101014] p-2 text-center text-xs text-white">
+        {sealed && <button type="button" className="underline" onClick={() => setSealed(false)}>{t('Saltar ruleta', 'Skip reel')}</button>}
+        {!validated && <span>{t('Código de prueba', 'Test code')} <b>1001</b></span>}
+        {!validated && <button type="button" className="underline" onClick={() => { setSealed(false); setValidated(true) }}>
+          {t('Simular encuentro', 'Simulate match')}
+        </button>}
+        {validated && <button type="button" className="underline" onClick={repeatMatch}>{t('Repetir encuentro', 'Replay encounter')}</button>}
+        {!sealed && <button type="button" className="underline" onClick={resetTrial}>{t('Volver a jugar', 'Play again')}</button>}
+      </div> : story ? !sealed && <div data-simulation-controls className="story-tools">
         {validated ? <>
           <p role="status">{t('Pareja validada en modo prueba. No se entrega ningún premio.', 'Match confirmed in preview mode. No prize is awarded.')}</p>
           <div className="story-replay">
-            {clip && <button type="button" onClick={() => setReplay(n => n + 1)}>{t('↻  Repetir encuentro', '↻  Replay encounter')}</button>}
+            <button type="button" onClick={repeatMatch}>{t('↻  Repetir encuentro', '↻  Replay encounter')}</button>
             <button type="button" onClick={resetTrial}>{t('Volver a jugar', 'Play again')}</button>
-            {!clip && <select aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')} value={simulatedOutcome}
-              onChange={e => setSimulatedOutcome(e.target.value as PrizeOutcome)}>
-              <option value="not_applicable">{t('Neutral', 'Neutral')}</option>
-              <option value="pending">{t('Pendiente', 'Pending')}</option>
-              <option value="won">{t('Premio', 'Won')}</option>
-              <option value="lost">{t('Sin premio', 'Lost')}</option>
-            </select>}
+            {rewardStep === 'revealed' && <button type="button" onClick={() => setRewardStep('scratch')}>
+              {t('Repetir rasca', 'Try scratching again')}
+            </button>}
           </div>
         </> : <>
           {viewMode === 'assigned' ? <>

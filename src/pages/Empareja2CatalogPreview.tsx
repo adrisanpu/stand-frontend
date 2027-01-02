@@ -62,7 +62,7 @@ export default function Empareja2CatalogPreview() {
   </CatalogTrial>
 
   return <section className="mx-auto max-w-md rounded-3xl border border-white/10 bg-[#15151b] p-6 text-white shadow-xl">
-    <img src="/images/empareja2-logo.png" alt="EMPAREJA2" className="mb-5 h-16 max-w-full object-contain" />
+    <img src="/images/empareja2-logo.svg" alt="EMPAREJA2" className="mb-5 h-16 max-w-full object-contain" />
     <h1 className="text-2xl font-bold">{t('Prueba las parejas de tu evento', 'Try your event’s pairs')}</h1>
     {!isAuthenticated ? <>
       <p className="mb-5 mt-2 text-sm leading-6 text-gray-300">{t(

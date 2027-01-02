@@ -130,7 +130,7 @@ export default function PairReel({ assignment, catalog, english, reducedMotion, 
         </label>
       </div>}
       <header aria-live="polite">
-        <div>EMPAREJA2</div>
+        <div><img src="/images/empareja2-logo.svg" alt="EMPAREJA2" className="w-[45%] max-w-[218px]" /></div>
         <h1 key={rolling ? 'reel' : phase === 'hit' ? 'hit' : 'hero'}>{idle ? t('Gira la ruleta', 'Spin the reel') : phase === 'spin' ? t('¿Quién te tocará?', 'Who will you be?')
           : phase === 'hit' ? t('¡Os ha tocado!', 'Your pair!') : <>{t('Tú eres ', 'You are ')}<em>{self.name}</em></>}</h1>
       </header>

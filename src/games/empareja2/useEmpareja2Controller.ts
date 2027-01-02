@@ -27,9 +27,11 @@ import { participantPair } from './storyCards'
 const CATALOG_PAGE_LIMIT = 6
 const PRIZE_POLL_MS = 30000
 const PENDING_POLL_MS = 10000
+const SEARCH_POLL_MS = 2000
 
 export interface UseEmpareja2ControllerOptions {
   enabled: boolean
+  searching: boolean
   gameId: string
   playerToken: string | null
   initialAssignment: Empareja2Assignment | null
@@ -62,6 +64,7 @@ export interface Empareja2ControllerState {
 
 export function useEmpareja2Controller({
   enabled,
+  searching,
   gameId,
   playerToken,
   initialAssignment,
@@ -95,7 +98,7 @@ export function useEmpareja2Controller({
   const validatedNotifiedRef = useRef(false)
   const syncedRef = useRef(false)
   const pendingQrRef = useRef(false)
-  pendingQrRef.current = prizes.some((prize) => !prize.delivered)
+  pendingQrRef.current = prizes.some((prize) => !prize.delivered) || prizeOutcome === 'pending'
   const notifyValidated = useCallback(() => {
     if (validatedNotifiedRef.current) return
     validatedNotifiedRef.current = true
@@ -219,7 +222,10 @@ export function useEmpareja2Controller({
     if (!enabled || !gameId || !playerToken) return
     let cancelled = false
 
+    let inFlight = false
     const sync = async () => {
+      if (cancelled || inFlight || submittingRef.current) return
+      inFlight = true
       // Background refreshes stay silent so the panel does not flicker.
       if (!syncedRef.current) setPrizesLoading(true)
       syncedRef.current = true
@@ -231,6 +237,8 @@ export function useEmpareja2Controller({
           setPrizesLoading(false)
           setPrizesError(true)
         }
+      } finally {
+        inFlight = false
       }
     }
 
@@ -240,18 +248,20 @@ export function useEmpareja2Controller({
     const pollId = window.setInterval(() => {
       if (validated && !pendingQrRef.current) return
       if (document.visibilityState === 'visible') void sync()
-    }, validated ? PRIZE_POLL_MS : PENDING_POLL_MS)
+    }, validated ? PRIZE_POLL_MS : searching ? SEARCH_POLL_MS : PENDING_POLL_MS)
     const onVisible = () => {
       if (document.visibilityState === 'visible') void sync()
     }
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('participant-quiz-completed', onVisible)
 
     return () => {
       cancelled = true
       window.clearInterval(pollId)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('participant-quiz-completed', onVisible)
     }
-  }, [enabled, gameId, playerToken, validated, applyRefreshOutcome])
+  }, [enabled, gameId, playerToken, validated, searching, applyRefreshOutcome])
 
   const submitPartnerCode = useCallback(async (partnerCode: string) => {
     if (!enabled || !gameId || !playerToken || !effectiveAssignment) return
