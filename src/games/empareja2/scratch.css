@@ -1,18 +1,58 @@
 .pair-ticket {
   margin: 0 auto;
-  width: min(100%, 410px, 54dvh);
+  width: min(100%, 410px, max(242px, 51dvh));
   container-type: inline-size;
   text-align: center;
   font-family: "DM Sans", sans-serif;
   text-shadow: none;
 }
+.ticket-stock {
+  padding: 3.2cqw 2.5cqw 1.5cqw;
+  color: #38160a;
+  background: repeating-linear-gradient(116deg,#b38a4312 0 1px,transparent 1px 3px), #fff6db;
+  mask: radial-gradient(circle at 50% 0, transparent 1.05cqw, black 1.2cqw) top / 4% 52% repeat-x,
+        radial-gradient(circle at 50% 100%, transparent 1.05cqw, black 1.2cqw) bottom / 4% 52% repeat-x;
+  transform-origin: 50% 66%;
+}
+.ticket-stock[data-idle=true] {
+  animation: ticket-arrive .55s cubic-bezier(.16,.88,.34,1.08) both, ticket-sway 4.6s ease-in-out .55s infinite;
+}
+@keyframes ticket-arrive {
+  from { opacity: 0; transform: translateY(28px) scale(.86); filter: brightness(2.4); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes ticket-sway {
+  0%, 50%, 100% { transform: none; }
+  25% { transform: translateX(1%) rotate(1.3deg); }
+  75% { transform: translateX(-1%) rotate(-1.3deg); }
+}
+.ticket-stub {
+  margin-top: 2.1cqw;
+  border-top: 1px dashed #785538;
+  display: flex;
+  height: 8.5cqw;
+  gap: 3cqw;
+  align-items: center;
+  font: bold 3cqw/1 monospace;
+  letter-spacing: .12em;
+  user-select: none;
+}
+.ticket-stub b { font: 900 3.4cqw/1 "DM Sans", sans-serif; letter-spacing: -.04em; }
+.ticket-stub i {
+  flex: 1;
+  height: 4.4cqw;
+  background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 3px,
+    currentColor 3px 6px, transparent 6px 8px, currentColor 8px 10px, transparent 10px 11px,
+    currentColor 11px 12px, transparent 12px 14px, currentColor 14px 18px, transparent 18px 20px);
+}
 .ticket-print {
+  container-type: inline-size;
   position: relative;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  border-radius: 2cqw;
+  border-radius: .4cqw;
   background: #d81004;
-  box-shadow: 0 10px 24px #0005;
+  box-shadow: 0 0 0 .4cqw #fff9b2, 0 0 0 .8cqw #ab661f, 0 0 0 1.2cqw #8a1908;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -59,7 +99,7 @@
 .ticket-paper { display: grid; place-items: center; font: bold 4.6cqw/1.15 "DM Sans", sans-serif; padding: 3cqw; }
 .ticket-paper img { image-rendering: pixelated; }
 .ticket-fields canvas { touch-action: none; cursor: crosshair; }
-.ticket-fields canvas[data-cleared=true] { opacity: 0; pointer-events: none; transition: opacity .65s ease-out; }
+.ticket-fields canvas[data-cleared=true] { visibility: hidden; pointer-events: none; }
 .ticket-gesture {
   position: absolute;
   width: 32%;
@@ -94,6 +134,5 @@
 .pair-ticket .ticket-action button { color: inherit; text-decoration: underline; min-height: 44px; padding: 0 8px; }
 .overlay-game-host__layer--result .overlay-game-host__center:has(.pair-ticket) { justify-content: flex-start; }
 @media (prefers-reduced-motion: reduce) {
-  .ticket-gesture { animation: none; }
-  .ticket-fields canvas[data-cleared=true] { transition: none; }
+  .ticket-gesture, .ticket-stock[data-idle=true] { animation: none; }
 }

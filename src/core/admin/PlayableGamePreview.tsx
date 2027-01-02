@@ -636,7 +636,7 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
         ? 'relative flex-1 min-h-0 w-full overflow-auto bg-[#101014] px-2' : 'relative flex-1 min-h-0 w-full'}>
         {interactive && validated ? (
           rewardStep === 'intro' && !still
-            ? <PairEncounter key={replay} pair={samplePairs[0]} english={language === 'en'} onFinish={() => setRewardStep('scratch')} />
+            ? <PairEncounter key={replay} contained={editor} pair={samplePairs[0]} english={language === 'en'} onFinish={() => setRewardStep('scratch')} />
             : <ScratchCard english={language === 'en'} prizeName={trialPrize} preview
                 revealed={rewardStep === 'revealed'} onReveal={() => setRewardStep('revealed')} />
         ) : <Empareja2Stage

@@ -1,28 +1,199 @@
+/* A modal fills the mobile viewport. Inside the CRM the phone frame owns the same scene. */
 .pair-match {
-  position: relative; isolation: isolate; overflow: hidden;
-  color: #fafaff; background: radial-gradient(ellipse at 50% 0%, #49240f, transparent 62%), #101014;
-  border: 1px solid #ff984455; border-radius: 24px; box-shadow: 0 16px 48px #0005;
-  margin: 12px auto; width: min(100%, 410px); padding: clamp(14px, 4vw, 22px);
-  text-align: center; text-shadow: none; font-family: "DM Sans", sans-serif;
-  animation: pair-ticket-in .42s cubic-bezier(.18,.84,.21,1.14) both;
+  container-type: size;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  color: #fff8df;
+  background: #100906;
+  font-family: "DM Sans", sans-serif;
+  text-align: center;
+  touch-action: none;
 }
-.configuration-play .pair-match { padding: 14px; }
-.configuration-play .pair-match h2 { font-size: 23px; }
-.pair-match h2 {
-  font: bold clamp(22px,6.6vw,32px)/1.1 "Space Grotesk",sans-serif;
-  color: white; margin: 0 0 16px; padding: 0 !important; letter-spacing: -.035em;
+dialog.pair-match { position: fixed; height: 100dvh; }
+dialog.pair-match::backdrop { background: #090605; }
+body:has(dialog.pair-match[open]) { overflow: hidden; }
+.match-scene, .match-dust, .match-scene::before, .match-scene::after, .match-flare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
-.pair-match button { display: block; margin: 6px auto -6px; min-height: 44px; padding: 0 12px; color: #dedee4; text-decoration: underline; font-size: 14px; }
-.pair-match { max-width: 490px; --signal: #ff8c26; }
-.pair-match video { display: block; width: 100%; max-height: 49dvh; border-radius: 14px; aspect-ratio: 4/3; background: black; }
-.pair-match p { margin-top: 12px; font-size: 17px; font-weight: 700; }
-.pair-match b { color: #ff8b20; }
-.pair-match-still { display: flex; justify-content: center; align-items: center; padding: 20px 0; }
-.pair-match-still canvas { width: 46%; border-radius: 16%; border: 2px solid #ff9634; animation: pair-link .75s both; }
-.pair-match-still canvas + canvas { animation-name: pair-link-right; border-color: white; }
-@keyframes pair-ticket-in { from { opacity: 0; transform: translateY(28px) scale(.93); } }
-@keyframes pair-link { from { transform: translateX(-120%) rotate(-24deg); } to { transform: translateX(4%) rotate(-7deg); } }
-@keyframes pair-link-right { from { transform: translateX(120%) rotate(24deg); } to { transform: translateX(-4%) rotate(7deg); } }
+.match-scene {
+  isolation: isolate;
+  background: radial-gradient(ellipse at 50% 46%, #ffb13c 0, #9d401a 23%, #361418 53%, #0c060d 86%);
+}
+.match-light {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  max-width: none;
+  filter: blur(7cqmin) saturate(1.45);
+}
+.match-scene .encounter-video {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: min(100cqh, 103cqw);
+  max-height: none;
+  object-fit: cover;
+  mask-image: linear-gradient(transparent, #000 19% 81%, transparent);
+}
+.match-scene[data-playing=true] .encounter-video { animation: match-push 5s ease-out both; }
+@keyframes match-push {
+  from { transform: translate(-50%, -50%) scale(1.025); }
+  to { transform: translate(-50%, -50%); }
+}
+@container (aspect-ratio > 4/3) {
+  .match-scene .encounter-video {
+    width: 133.34cqh;
+    mask-image: linear-gradient(90deg, transparent, #000 13% 87%, transparent);
+  }
+}
+.match-scene::before {
+  content: "";
+  z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 37%, #19071244 78%, #120710aa),
+    linear-gradient(#130514cc 0%, #230b1559 20%, transparent 36% 61%, #1c080fad 80%, #0b040af5);
+}
+.match-scene::after {
+  content: "";
+  z-index: 4;
+  background: radial-gradient(ellipse, #fffde0 0%, #ffd781cc 38%, transparent 74%);
+  animation: match-impact .88s ease-out both;
+}
+.match-scene[data-leaving=true]::after {
+  animation: match-out .44s ease-in both;
+}
+.match-flare {
+  z-index: 3;
+  top: 49%;
+  height: 2px;
+  background: linear-gradient(90deg,transparent,#ffc043,#fffef0,#ffc043,transparent);
+  box-shadow: 0 0 18px #ffa316;
+  animation: match-ray 1s ease-out both;
+}
+.match-flare::after {
+  content: "";
+  position: absolute;
+  width: 16cqmin;
+  aspect-ratio: 1;
+  top: 50%; left: 50%;
+  background: #ffffec;
+  transform: translate(-50%,-50%);
+  clip-path: polygon(50% 0,55% 43%,100% 50%,55% 57%,50% 100%,45% 57%,0 50%,45% 43%);
+}
+.match-dust { z-index: 2; overflow: hidden; }
+.match-dust i {
+  position: absolute;
+  border-radius: 50%;
+  width: clamp(2px, .7cqmin, 5px);
+  aspect-ratio: 1;
+  background: #fffada;
+  box-shadow: 0 0 5px 1px #ffba37, 0 0 14px 2px #ff8a17;
+  animation: match-mote 4.1s linear infinite;
+}
+.match-dust i:nth-child(4n) { width: .32cqmin; }
+.match-dust i:nth-child(5n) { width: 1.1cqmin; filter: blur(1px); }
+.match-scene h2, .match-credit {
+  position: absolute;
+  z-index: 3;
+  width: 100%;
+  left: 0;
+  margin: 0;
+  text-shadow: 0 2px 20px #2c0f0b, 0 2px 5px #1a0807a8;
+}
+.pair-match .match-scene h2 {
+  top: 15%;
+  padding: 0 4cqw !important;
+  color: #fff7db;
+  font: 800 min(6.6cqw,5.1cqh,52px)/1.1 "Space Grotesk",sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .025em;
+  text-wrap: balance;
+  animation: match-heading .94s .08s both;
+}
+.match-scene h2::after {
+  content: "";
+  display: block;
+  width: 55cqmin;
+  margin: 2.8cqmin auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffce6d, #ffffdf, #ffce6d, transparent);
+}
+.match-credit {
+  bottom: 14%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3cqmin;
+  font: bold min(7cqw,5.8cqh,60px)/1.05 Georgia,serif;
+  letter-spacing: -.025em;
+  animation: match-names .85s .45s both;
+}
+.match-credit span { max-width: 39%; overflow-wrap: anywhere; text-wrap: balance; }
+.match-credit b { font-style: italic; font-size: 1.38em; font-weight: normal; color: #ffd476; }
+.pair-match .match-skip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  right: max(8px,env(safe-area-inset-right));
+  bottom: max(8px,env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0 16px;
+  font: 600 14px "DM Sans",sans-serif;
+  color: white;
+  background: transparent;
+  text-shadow: 0 1px 5px black;
+  cursor: pointer;
+}
+.match-skip:focus-visible { outline: 2px solid #ffd476; outline-offset: -3px; }
+.pair-match small { position: absolute; bottom: 8%; left: 0; width: 100%; }
+.pair-match-still { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; }
+.pair-match-still canvas {
+  width: 46cqmin;
+  aspect-ratio: 1;
+  border-radius: 12%;
+  border: 2px solid #ffdc97;
+  box-shadow: 0 0 40px #ffae46aa;
+  animation: match-left .82s cubic-bezier(.15,.83,.3,1.26) both;
+}
+.pair-match-still canvas + canvas { animation-name: match-right; }
+@keyframes match-impact {
+  from { opacity: 0; transform: scale(.1); }
+  26% { opacity: .9; }
+  to { opacity: 0; transform: scale(2); }
+}
+@keyframes match-out {
+  from { opacity: 0; transform: scale(.2); }
+  to { opacity: 1; transform: scale(3); }
+}
+@keyframes match-ray {
+  from { opacity: 0; transform: scale(.04); }
+  26% { opacity: 1; transform: scale(.9); }
+  to { opacity: 0; transform: scale(1.6); }
+}
+@keyframes match-heading { from { opacity: 0; transform: scale(.75); } }
+@keyframes match-names { from { opacity: 0; transform: translateY(28px); } }
+@keyframes match-mote {
+  from { opacity: 0; transform: translate(0,20cqh) scale(.5); }
+  22%, 62% { opacity: .9; }
+  to { opacity: 0; transform: translate(var(--drift),-25cqh) scale(1.2); }
+}
+@keyframes match-left { from { transform: translateX(-120%) rotate(-24deg); } to { transform: translateX(4%) rotate(-7deg); } }
+@keyframes match-right { from { transform: translateX(120%) rotate(24deg); } to { transform: translateX(-4%) rotate(7deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .pair-match, .pair-match-still canvas { animation: none; }
+  .pair-match *, .pair-match *::after { animation: none !important; }
+  .match-flare, .match-scene::after, .match-dust { display: none; }
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { EncounterVideo } from './PairEncounter'
+import PairEncounter from './PairEncounter'
 import { encounterForNames } from './storyCards'
 import type { PlayerPrize } from '../../api/publicApi'
 import type { PrizeOutcome } from '../../core/gameRuntime/contract'
@@ -55,15 +55,11 @@ export default function Empareja2ParticipantResult({
       {clip && (
         <div className="space-y-1">
           {video === 'open' && (
-            <EncounterVideo
-              clip={clip}
-              label={english
-                ? `${yourCharacterName} meets ${partnerCharacterName}`
-                : `Encuentro de ${yourCharacterName} y ${partnerCharacterName}`}
-              className="mx-auto max-h-[28dvh] w-full rounded-xl bg-black object-contain"
-              autoPlay
-              onError={() => setVideo('failed')}
-              onEnded={() => setVideo('closed')}
+            <PairEncounter
+              pair={{ characters: [{ name: yourCharacterName }, { name: partnerCharacterName }] }}
+              english={english}
+              onReplayError={() => setVideo('failed')}
+              onFinish={() => setVideo('closed')}
             />
           )}
           {video === 'failed' && (
