@@ -40,6 +40,20 @@ function show(state = quiz, meta = game, token: string | null = 'token') {
 }
 
 describe('participant survey placement', () => {
+  it('keeps the scratch card hidden until the post-match questionnaire has loaded and been answered', async () => {
+    const post = { ...quiz, moment: 'after_game' as const, finished: true }
+    vi.mocked(publicApi.getPlayer).mockResolvedValue(response(post))
+    vi.mocked(publicApi.submitQuiz).mockResolvedValue(response({ ...post, completed: true }))
+    render(<ParticipantQuiz gameId="ABC123" playerToken="token" waitForPostGameQuiz gameMeta={{
+      ...game, gameType: 'EMPAREJA2', formConfig: { ...game.formConfig!, quizMoment: 'after_game' },
+    }}><button>Rascar</button></ParticipantQuiz>)
+    expect(screen.queryByText('Rascar')).toBeNull()
+    const pizza = await screen.findByText('Pizza')
+    expect(screen.queryByText('Rascar')).toBeNull()
+    fireEvent.click(pizza)
+    expect(await screen.findByText('Rascar')).toBeInTheDocument()
+  })
+
   it('sizes the questionnaire card to its content instead of the full viewport', async () => {
     show()
     const heading = await screen.findByRole('heading', { name: 'Tu opinión' })

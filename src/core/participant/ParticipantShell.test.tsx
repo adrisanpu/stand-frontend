@@ -934,7 +934,7 @@ describe('ParticipantShell STACK integration', () => {
     })
     renderParticipant()
     const logo = await screen.findByRole('img', { name: 'EMPAREJA2' })
-    expect(logo).toHaveAttribute('src', '/images/empareja2-logo.png')
+    expect(logo).toHaveAttribute('src', '/images/empareja2-logo.svg')
     expect(logo).toHaveClass('mx-auto')
     expect(logo.parentElement).toHaveClass('card', 'relative')
     expect(logo.nextElementSibling?.tagName).toBe('FORM')
@@ -994,7 +994,7 @@ describe('ParticipantShell STACK integration', () => {
     }
     const logo = document.querySelector('img.play-logo')!
     expect(logo).toHaveAttribute('alt', type)
-    expect(logo).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.png`)
+    expect(logo).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.${type === 'EMPAREJA2' ? 'svg' : 'png'}`)
     expect(document.querySelectorAll('img.play-logo')).toHaveLength(1)
     expect(screen.queryByRole('combobox', { name: 'Idioma' })).not.toBeInTheDocument()
     expect(logo.parentElement).toHaveClass('card', 'relative', 'play-card')
@@ -1009,7 +1009,7 @@ describe('ParticipantShell STACK integration', () => {
     }
     expect(screen.getAllByRole('img', { name: type === 'EMPAREJA2' ? 'Mochila' : 'Auriculares' })).toHaveLength(1)
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
-    expect(document.querySelector('img.play-logo')).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.png`)
+    expect(document.querySelector('img.play-logo')).toHaveAttribute('src', `/images/${type.toLowerCase()}-logo.${type === 'EMPAREJA2' ? 'svg' : 'png'}`)
   })
 
   it.each([true, false])('waits for branding before rendering any logo (client logo: %s)', async (custom) => {
@@ -1124,8 +1124,16 @@ describe('ParticipantShell STACK integration', () => {
       })
       vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: true, gameId: 'GAME1234' })
       fireEvent.click(screen.getByRole('button', { name: 'Validate pair' }))
+      expect(await screen.findByText('It’s a match!')).toBeInTheDocument()
+      const ticket = screen.getByLabelText('Scratch card')
+      expect(ticket).toHaveAttribute('data-turning', 'true')
+      expect(screen.queryByRole('img', { name: 'QR Pair prize' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: /Skip animation/ }))
+      expect(ticket).toHaveAttribute('data-turning', 'false')
+      fireEvent.click(await screen.findByRole('button', { name: 'Reveal without scratching' }))
+      expect(screen.getByLabelText('Scratch card')).toBe(ticket)
       expect(await screen.findByText('Pair validated!')).toBeInTheDocument()
-      expect(await screen.findByRole('img', { name: 'QR Pair prize' })).toHaveAttribute('src', expect.stringContaining('data=prize-token'))
+      expect(await screen.findByRole('img', { name: 'QR Pair prize' })).toHaveAttribute('src', expect.stringMatching(/^data:image\//))
       expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
@@ -1356,7 +1364,7 @@ describe('ParticipantShell STACK integration', () => {
     vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', illustrated))
     renderParticipant()
     expect(await screen.findByText('@ana')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'EMPAREJA2' })).toHaveAttribute('src', '/images/empareja2-logo.png')
+    expect(screen.getByRole('img', { name: 'EMPAREJA2' })).toHaveAttribute('src', '/images/empareja2-logo.svg')
     expect(screen.getByText('5678')).toBeInTheDocument()
     await revealEmpareja2Assignment()
     expect(await screen.findByRole('button', { name: 'Ampliar Sol' })).toBeInTheDocument()
@@ -1380,7 +1388,7 @@ describe('ParticipantShell STACK integration', () => {
     }))
     renderParticipant()
     const logo = await screen.findByRole('img', { name: 'EMPAREJA2' })
-    expect(logo).toHaveAttribute('src', '/images/empareja2-logo.png')
+    expect(logo).toHaveAttribute('src', '/images/empareja2-logo.svg')
   })
 
   it.each([true, false])('enforces the fixed Stand palette and ignores custom and browser colors (custom: %s)', async (custom) => {
@@ -1458,6 +1466,8 @@ describe('ParticipantShell STACK integration', () => {
     expect(await screen.findByText('Error de conexión al validar. Inténtalo de nuevo.')).toBeInTheDocument()
     vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: true, gameId: 'GAME1234' })
     fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
+    expect(await screen.findByText('¡Pareja encontrada!')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
     expect(await screen.findByText('¡Pareja válida!')).toBeInTheDocument()
     expect(loadAssignment('GAME1234')).toMatchObject({ ...pairAssignment, validated: true })
   })
@@ -1493,23 +1503,66 @@ describe('ParticipantShell STACK integration', () => {
     })
     vi.mocked(publicApi.validate).mockResolvedValueOnce({ valid: true, gameId: 'GAME1234' })
     fireEvent.click(screen.getByRole('button', { name: 'Validar pareja' }))
-    if (reduced) {
-      const play = await screen.findByRole('button', { name: 'Ver encuentro' })
-      expect(document.querySelector('video')).toBeNull()
-      fireEvent.click(play)
+    if (!reduced) {
+      const video = await screen.findByLabelText('Encuentro de Julieta y Romeo')
+      expect(video).toHaveAttribute('src', '/games/empareja2/verona.mp4')
+      expect(document.querySelector('.match-opening')).toHaveAttribute('data-card', 'Julieta')
+      await waitFor(() => expect(video).toHaveAttribute('autoplay'))
+      expect(screen.queryByRole('img', { name: 'QR Premio por pareja' })).toBeNull()
+      fireEvent.ended(video)
     }
-    const video = await screen.findByLabelText('Encuentro de Julieta y Romeo')
-    expect(video).toHaveAttribute('src', '/games/empareja2/verona.mp4')
-    expect(video).toHaveAttribute('autoplay')
+    const reveal = await screen.findByRole('button', { name: 'Ver resultado sin rascar' })
+    expect(document.querySelector('video')).toBeNull()
+    expect(screen.queryByRole('img', { name: 'QR Premio por pareja' })).toBeNull()
+    fireEvent.click(reveal)
     const prize = await screen.findByRole('img', { name: 'QR Premio por pareja' })
-    if (reduced) fireEvent.ended(video)
-    else fireEvent.click(screen.getByRole('button', { name: 'Saltar vídeo' }))
-    expect(video).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Ver encuentro' }))
     fireEvent.error(screen.getByLabelText('Encuentro de Julieta y Romeo'))
     expect(screen.getByText('No se pudo cargar el vídeo')).toBeInTheDocument()
     expect(prize).toBeInTheDocument()
     expect(loadAssignment('GAME1234')).toMatchObject({ ...pair, validated: true })
+  })
+
+  it('plays the encounter on the other phone when the server confirms the match and keeps its native award concealed', async () => {
+    mockGame('EMPAREJA2', 'mobile', 'web')
+    const pair = { ...pairAssignment, characterName: 'Romeo', partnerCharacterName: 'Julieta' }
+    savePlayerSession('GAME1234', 'token', pair)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue(playerResponse('EMPAREJA2', pair))
+    renderParticipant()
+    await revealEmpareja2Assignment()
+    vi.mocked(publicApi.getPlayer).mockResolvedValue({
+      ...playerResponse('EMPAREJA2', { ...pair, validated: true }),
+      nativePrizes: [{ id: 'native', name: 'Gorra', state: 'available', token: 'native-test' }],
+    })
+    // The second participant never submits a code or changes tabs.
+    const encounter = await screen.findByLabelText('Encuentro de Romeo y Julieta', {}, { timeout: 3500 })
+    expect(document.querySelector('.match-opening')).toHaveAttribute('data-card', 'Romeo')
+    await waitFor(() => expect(encounter).toHaveAttribute('autoplay'))
+    expect(publicApi.validate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar vídeo' }))
+    expect(screen.queryByRole('img', { name: 'QR Gorra' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver resultado sin rascar' }))
+    expect(await screen.findByRole('img', { name: 'QR Gorra' })).toBeInTheDocument()
+    fireEvent(document, new Event('visibilitychange'))
+    await act(async () => {})
+    expect(screen.getByLabelText('Rasca de premios')).toContainElement(screen.getByRole('img', { name: 'QR Gorra' }))
+    expect(screen.queryByRole('button', { name: 'Ver resultado sin rascar' })).toBeNull()
+    expect(document.querySelector('video')).toBeNull()
+  })
+
+  it('restores a confirmed validation QR on the same revealed ticket without replaying the encounter', async () => {
+    mockGame('EMPAREJA2', 'mobile', 'web')
+    const pair = { ...pairAssignment, validated: true }
+    savePlayerSession('GAME1234', 'token', pair)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue({
+      ...playerResponse('EMPAREJA2', pair),
+      nativePrizes: [{ id: 'native', name: 'Gorra', state: 'available', token: 'native-restore' }],
+    })
+    renderParticipant()
+    const ticket = await screen.findByLabelText('Rasca de premios')
+    expect(ticket).toContainElement(screen.getByRole('img', { name: 'QR Gorra' }))
+    expect(screen.queryByRole('button', { name: 'Ver resultado sin rascar' })).toBeNull()
+    expect(document.querySelector('video')).toBeNull()
   })
 
   it('offers a manual replay for an already confirmed encounter', async () => {

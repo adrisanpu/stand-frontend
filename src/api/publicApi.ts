@@ -526,6 +526,7 @@ export type PrizeOutcome = 'pending' | 'won' | 'lost' | 'not_applicable'
 
 export type NativePrizeAward = PrizeVisual & {
   id: string
+  condition?: string
   name: string
   imageUrl?: string | null
   state: 'available' | 'delivered' | 'instagram_required'

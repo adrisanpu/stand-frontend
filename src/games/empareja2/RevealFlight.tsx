@@ -5,32 +5,6 @@ import type { Empareja2SceneController } from './empareja2Scene'
 export type Transition = 'glide' | 'jump' | 'trail'
 export type Flight = { origin: DOMRect; mode: Transition; source: HTMLCanvasElement | null; tone: string }
 
-// Short filtered air sweep triggered by the tap. No remote audio or background music.
-export function whoosh() {
-  if (!window.AudioContext) return
-  try {
-    const audio = new AudioContext()
-    const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * .52), audio.sampleRate)
-    const noise = buffer.getChannelData(0)
-    for (let i = 0; i < noise.length; i++) noise[i] = Math.random() * 2 - 1
-    const air = audio.createBufferSource()
-    air.buffer = buffer
-    const filter = audio.createBiquadFilter()
-    filter.type = 'bandpass'
-    const gain = audio.createGain()
-    const start = audio.currentTime + .12
-    filter.frequency.setValueAtTime(340, start)
-    filter.frequency.exponentialRampToValueAtTime(2400, start + .29)
-    filter.frequency.exponentialRampToValueAtTime(185, start + .5)
-    gain.gain.setValueAtTime(0, start)
-    gain.gain.linearRampToValueAtTime(.32, start + .27)
-    gain.gain.exponentialRampToValueAtTime(.0001, start + .51)
-    air.connect(filter).connect(gain).connect(audio.destination)
-    air.onended = () => { void audio.close() }
-    air.start(start)
-  } catch { /* Audio may be disabled on the device. */ }
-}
-
 type Props = {
   flight: Flight
   scene: React.RefObject<Empareja2SceneController | null>

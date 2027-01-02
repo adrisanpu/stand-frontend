@@ -8,7 +8,7 @@ import type { Empareja2CatalogPair } from '../games/empareja2/empareja2Types'
 import { loadPreviewPairs, previewEventCode } from '../games/empareja2/previewCatalog'
 import StandBackdrop from '../games/empareja2/StandBackdrop'
 import CardPortrait from '../games/empareja2/CardPortrait'
-import { illustratedPair, encounterClip } from '../games/empareja2/storyCards'
+import { previewSelection, previewDemo } from '../games/empareja2/storyCards'
 import '../games/empareja2/story.css'
 
 const field = 'min-w-0 flex-1 rounded-xl border border-white/20 bg-[#202027] px-3 py-2.5 text-sm text-white'
@@ -41,6 +41,7 @@ export default function Empareja2CatalogPreview() {
   function changeCode(next: string) {
     const query = new URLSearchParams(params)
     query.delete('demo')
+    query.delete('parejas')
     if (next) query.set('gameId', next)
     else query.delete('gameId')
     setParams(query)
@@ -62,7 +63,7 @@ export default function Empareja2CatalogPreview() {
   </CatalogTrial>
 
   return <section className="mx-auto max-w-md rounded-3xl border border-white/10 bg-[#15151b] p-6 text-white shadow-xl">
-    <img src="/images/empareja2-logo.png" alt="EMPAREJA2" className="mb-5 h-16 max-w-full object-contain" />
+    <img src="/images/empareja2-logo.svg" alt="EMPAREJA2" className="mb-5 h-16 max-w-full object-contain" />
     <h1 className="text-2xl font-bold">{t('Prueba las parejas de tu evento', 'Try your event’s pairs')}</h1>
     {!isAuthenticated ? <>
       <p className="mb-5 mt-2 text-sm leading-6 text-gray-300">{t(
@@ -95,6 +96,7 @@ function CatalogTrial({ gameId, operator, children }: { gameId: string; operator
   const { t } = useOperatorLanguage()
   const [params] = useSearchParams()
   const preferred = params.get('demo') === 'copa' ? 'mancha' : params.get('demo')
+  const shortlist = params.get('parejas')
   const character = params.get('personaje')?.trim().toLowerCase()
   const [pairs, setPairs] = useState<Empareja2CatalogPair[]>([])
   const gallery = useRef<HTMLDialogElement>(null)
@@ -102,7 +104,7 @@ function CatalogTrial({ gameId, operator, children }: { gameId: string; operator
   const [selection, setIndex] = useState<number | null>(null)
   const index = selection ?? Math.max(0, pairs.findIndex(pair => character
     ? pair.characters.some(card => card.name.toLowerCase() === character)
-    : !!preferred && encounterClip(pair) === preferred))
+    : !!preferred && previewDemo(pair) === preferred))
   const [retry, setRetry] = useState(0)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
@@ -112,15 +114,20 @@ function CatalogTrial({ gameId, operator, children }: { gameId: string; operator
     setStatus('loading')
     setPairs([])
     setIndex(null)
-    loadPreviewPairs(gameId, operator, signal, setPairs).then(() => {
+    loadPreviewPairs(gameId, operator, signal, ready => {
+      setPairs(previewSelection(ready, shortlist))
+    }).then(() => {
       if (signal.aborted) return
-      setPairs(ready => ready.map(illustratedPair))
       setStatus('ready')
     }).catch(() => { if (!signal.aborted) setStatus('error') })
     return () => controller.abort()
-  }, [gameId, operator, retry])
+  }, [gameId, operator, retry, shortlist])
 
   const selected = pairs[index]
+  const secondPhone = params.get('lado') === '2'
+  const assigned: Empareja2CatalogPair = secondPhone && selected
+    ? { characters: [selected.characters[1], selected.characters[0]] }
+    : selected
   const step = (direction: number) => setIndex((index + direction + pairs.length) % pairs.length)
   return <div className="empareja2-catalog-preview">
     <StandBackdrop />
@@ -139,9 +146,9 @@ function CatalogTrial({ gameId, operator, children }: { gameId: string; operator
           : t('No hay parejas seleccionadas con las dos imágenes disponibles.', 'No selected pairs have both images available.')}</p>
         <button className={action} onClick={() => setRetry(value => value + 1)}>{t('Reintentar', 'Retry')}</button>
       </div> : <>
-        <GamePlayPreview key={index} gameType="EMPAREJA2" showReset={false} settings={{
+        <GamePlayPreview key={`${index}-${secondPhone}`} gameType="EMPAREJA2" showReset={false} settings={{
           storybook: true, numPairs: pairs.length, showCards: !!character,
-          catalogPairs: [...pairs.slice(index), ...pairs.slice(0, index)],
+          catalogPairs: [assigned, ...pairs.slice(index + 1), ...pairs.slice(0, index)],
         }} />
         <nav className="pair-picker" aria-label={t('Catálogo de parejas', 'Pair catalog')}>
           <button className="pair-grid-toggle" aria-label={t('Ver todas las parejas', 'View all pairs')}

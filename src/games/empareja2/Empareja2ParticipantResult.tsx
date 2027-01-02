@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { EncounterVideo } from './PairEncounter'
-import { encounterForNames } from './storyCards'
+import PairEncounter from './PairEncounter'
+import { encounterForNames, participantPair } from './storyCards'
 import type { PlayerPrize } from '../../api/publicApi'
 import type { PrizeOutcome } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
@@ -16,7 +16,6 @@ const PRIZE_LABEL: Record<string, string> = {
 
 export interface Empareja2ParticipantResultProps {
   result: Empareja2StageResult
-  autoPlayEncounter?: boolean
   prizeOutcome: PrizeOutcome
   prizes?: PlayerPrize[]
   prizeCatalog?: PrizeCatalog
@@ -31,7 +30,6 @@ export interface Empareja2ParticipantResultProps {
  */
 export default function Empareja2ParticipantResult({
   result,
-  autoPlayEncounter = false,
   prizeOutcome,
   prizes = [],
   prizeCatalog,
@@ -42,7 +40,7 @@ export default function Empareja2ParticipantResult({
   const { t, language } = useParticipantLanguage()
   const { yourCharacterName, partnerCharacterName } = result
   const clip = result.validated && encounterForNames(yourCharacterName, partnerCharacterName)
-  const [video, setVideo] = useState<'open' | 'closed' | 'failed'>(autoPlayEncounter ? 'open' : 'closed')
+  const [video, setVideo] = useState<'open' | 'closed' | 'failed'>('closed')
   const english = language === 'en'
   const pending = prizes.filter((p) => !p.delivered)
   const delivered = prizes.filter((p) => p.delivered)
@@ -57,15 +55,11 @@ export default function Empareja2ParticipantResult({
       {clip && (
         <div className="space-y-1">
           {video === 'open' && (
-            <EncounterVideo
-              clip={clip}
-              label={english
-                ? `${yourCharacterName} meets ${partnerCharacterName}`
-                : `Encuentro de ${yourCharacterName} y ${partnerCharacterName}`}
-              className="mx-auto max-h-[28dvh] w-full rounded-xl bg-black object-contain"
-              autoPlay
-              onError={() => setVideo('failed')}
-              onEnded={() => setVideo('closed')}
+            <PairEncounter
+              pair={participantPair({ characters: [{ name: yourCharacterName }, { name: partnerCharacterName }] })}
+              english={english}
+              onReplayError={() => setVideo('failed')}
+              onFinish={() => setVideo('closed')}
             />
           )}
           {video === 'failed' && (

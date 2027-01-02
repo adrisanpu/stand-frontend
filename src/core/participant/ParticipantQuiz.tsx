@@ -70,7 +70,8 @@ export function QuizCard({ title, description, logoUrl, bannerUrl, questions, an
   </div>
 }
 
-export default function ParticipantQuiz({ gameId, playerToken, gameMeta, children, onActiveChange }: {
+export default function ParticipantQuiz({ gameId, playerToken, gameMeta, children, onActiveChange, waitForPostGameQuiz }: {
+  waitForPostGameQuiz?: boolean
   gameId: string
   playerToken: string | null
   gameMeta: PublicGameResponse
@@ -132,6 +133,7 @@ export default function ParticipantQuiz({ gameId, playerToken, gameMeta, childre
 
   const mandatory = (quiz?.moment ?? gameMeta.formConfig?.quizMoment) === 'after_registration'
     || (quiz?.moment === 'after_game' && quiz.finished)
+    || (!quiz && waitForPostGameQuiz === true && gameMeta.formConfig?.quizMoment === 'after_game')
   const needsQuiz = !!quiz && quiz.moment !== 'disabled' && !quiz.completed && (mandatory || open)
   const invitation = quiz && !quiz.completed && !mandatory
     && (quiz.moment === 'raffle' || (quiz.moment === 'prize' && quiz.prizePending))

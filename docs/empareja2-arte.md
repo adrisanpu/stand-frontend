@@ -6,7 +6,13 @@ Hay 42 parejas con arte configurado en `storyCards.ts`. Esta guía usa sus ident
 
 El servidor determina la pareja, los nombres, los códigos, la validación y los premios. El cliente aplica los retratos y escenarios cuando coinciden ambos nombres, en cualquier orden. Las parejas desconocidas conservan los recursos del evento. Si falla un retrato local se intenta recuperar la imagen del servidor.
 
-La primera vez se muestra la ruleta de cinco segundos con Estela. Al volver tras la revelación se recuperan las cartas. El encuentro se ofrece tras la validación de la pareja en los casos de Don Quijote y Sancho Panza, y de Romeo y Julieta. Se puede saltar o volver a reproducir sin perder el premio. Al recuperar una sesión ya validada o con movimiento reducido, la reproducción es manual.
+La primera vez se muestra la ruleta de cinco segundos con Estela. Al volver tras la revelación se recuperan las cartas. El encuentro se ofrece tras la validación de la pareja en los casos de Don Quijote y Sancho Panza, y de Romeo y Julieta. Los dos móviles muestran el encuentro al recibir la confirmación. Durante la búsqueda, el segundo móvil consulta el estado cada dos segundos mientras la página está visible. Al volver del segundo plano se actualiza la sesión. Las parejas sin vídeo usan una animación de cartas. Se puede saltar o volver a reproducir el vídeo sin perder el premio. Al recuperar una sesión ya validada o con movimiento reducido, la reproducción es manual.
+
+El rasca oculta el premio de validación hasta descubrir el 46 % de la superficie o pulsar **Ver resultado sin rascar**. El servidor conserva la decisión sobre la adjudicación y el canje. Si hay un cuestionario obligatorio tras jugar, se completa antes del rasca. El sorteo sigue su propio flujo.
+
+## Creación de partidas
+
+Se mantienen los seis pasos de STAND. **Home** muestra el logo y las cartas de demostración. **Registro** conserva la imagen de marca del evento. En **Juego** se puede seleccionar una pareja del borrador y probar la ruleta, introducir el código local o pulsar **Simular encuentro**. **Cuestionario** respeta el momento configurado. En **Premios** se puede rascar el premio seleccionado y revisar su canal de entrega. **Sorteo** mantiene la inscripción separada del premio de pareja. Las pruebas del editor no registran jugadores ni consumen premios.
 
 ## Criterios de aceptación
 

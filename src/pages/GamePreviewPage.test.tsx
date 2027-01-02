@@ -94,6 +94,42 @@ it('uses only active pairs even on the previous example link', async () => {
   expect(screen.queryByText(/Copa|Hielo/)).toBeNull()
 })
 
+it('limits a trial to verified pairs in link order without duplicates or substitutions', async () => {
+  vi.mocked(loadPreviewPairs).mockImplementationOnce(async (_, __, ___, update) => {
+    update([
+      { characters: [{ name: 'Romeo' }, { name: 'Julieta' }] },
+      { characters: [{ name: 'A' }, { name: 'B' }] },
+      { characters: [{ name: 'Sancho Panza' }, { name: 'Don Quijote' }] },
+    ])
+    return 3
+  })
+  showPairs('?gameId=ABC123&parejas=34,999,34,25')
+  expect(await screen.findByTestId('game-preview')).toHaveAttribute('data-pair', 'Sancho Panza')
+  expect(screen.getAllByRole('option')).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Pareja siguiente' }))
+  expect(screen.getByTestId('game-preview')).toHaveAttribute('data-pair', 'Romeo')
+})
+
+it('can preview the other phone without changing the catalog order', async () => {
+  vi.mocked(loadPreviewPairs).mockImplementationOnce(async (_, __, ___, update) => {
+    update([{ characters: [{ name: 'Naruto' }, { name: 'Sasuke' }] }])
+    return 1
+  })
+  showPairs('?gameId=ABC123&demo=aldea&lado=2')
+  expect(await screen.findByTestId('game-preview')).toHaveAttribute('data-pair', 'Sasuke')
+  expect(screen.getByRole('option')).toHaveTextContent('Naruto · Sasuke')
+})
+
+it('never opens the full catalog for an unavailable shortlist', async () => {
+  vi.mocked(loadPreviewPairs).mockImplementationOnce(async (_, __, ___, update) => {
+    update([{ characters: [{ name: 'Romeo' }, { name: 'Julieta' }] }])
+    return 1
+  })
+  showPairs('?gameId=ABC123&parejas=34')
+  expect(await screen.findByRole('alert')).toHaveTextContent('No hay parejas')
+  expect(screen.queryByTestId('game-preview')).toBeNull()
+})
+
 it('opens a specific character from a link by name instead of relying on event order', async () => {
   vi.mocked(loadPreviewPairs).mockImplementationOnce(async (_, __, ___, update) => {
     update([

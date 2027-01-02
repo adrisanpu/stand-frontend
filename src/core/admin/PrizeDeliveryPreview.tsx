@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { fetchUserMedia, resolveUserSelectedLogoUrl } from '../../api/userMedia'
+import ScratchCard from '../../games/empareja2/ScratchCard'
 import { prizePreviewUrl } from '../prizes'
 import ParticipantPhonePreview, { type ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
 import PrizeEmailNotice from '../participant/PrizeEmailNotice'
@@ -53,12 +54,14 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
   phonePreview?: ConfigurationPhoneTargets
 }) {
   const { t } = useOperatorLanguage()
+  const [revealedId, setRevealedId] = useState<string | null>(null)
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState<'phone' | 'email'>('phone')
   const [emailLogo, setEmailLogo] = useState<{ status: 'loading' | 'ready' | 'error'; url: string | null }>({ status: 'loading', url: null })
   const [logoAttempt, setLogoAttempt] = useState(0)
   const tabId = useId()
   const prize = state.prizes.find(item => item.id === selected) ?? state.prizes[0]
+  const scratch = gameType === 'EMPAREJA2' && prize
   const raffle = state.status === 'ready' ? state.raffle : undefined
   useEffect(() => {
     if (!channels?.email) setTab('phone')
@@ -84,7 +87,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
       <label className="space-y-1 text-sm">
         <span className="block">{t('Premio', 'Prize')}</span>
         <select className="w-full rounded-lg border border-current/20 bg-surface p-2 text-textMain"
-          value={prize.id} onChange={event => setSelected(event.target.value)}>
+          value={prize.id} onChange={event => { setSelected(event.target.value); setRevealedId(null) }}>
           {state.prizes.map(item => <option key={item.id} value={item.id}>{item.name}{item.source === 'kivly' ? ' (Kivly)' : ''}</option>)}
         </select>
       </label>
@@ -127,6 +130,16 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
             {frameStatus === 'ready' && <ParticipantPhonePreview gameType={gameType} screen="play" language={language} {...frame}
                 label={t('Vista previa del premio en móvil', 'Phone prize preview')}>
                 <section className="space-y-3">
+                  {scratch && prize ? <>
+                    <ScratchCard key={prize.id} english={language === 'en'} prizeName={prize.name} preview
+                      message={channels.play ? undefined : channels.email
+                        ? t('Revisa tu correo para ver tu premio.', 'Check your email for your prize.')
+                        : t('Sigue la cuenta y abre el chat para recibir tu premio.', 'Follow the account and open the chat to receive your prize.')}
+                      revealed={revealedId === prize.id} onReveal={() => setRevealedId(prize.id)} />
+                    {revealedId === prize.id && <button type="button" className="underline" onClick={() => setRevealedId(null)}>
+                      {t('Repetir rasca', 'Try scratching again')}
+                    </button>}
+                  </> : <>
                   <h2 className="text-lg font-bold">{language === 'es' ? 'Tus premios' : 'Your prizes'}</h2>
                   {prize && <article className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center ${
                     ['STACK', 'BASKET', 'DRIVE', 'CROSS'].includes(gameType) ? 'border-white/10 bg-black/20' : 'border-current/20'
@@ -136,6 +149,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
                     {channels.play ? <ExampleQr compact={!!raffle} /> : channels.email ? <PrizeEmailNotice />
                       : <p>{t('Sigue la cuenta y abre el chat para recibir tu premio.', 'Follow the account and open the chat to receive your prize.')}</p>}
                   </article>}
+                  </>}
                   {raffle && <RafflePreview prize={raffle} instagram={channels.instagram === true} language={language} />}
                 </section>
               </ParticipantPhonePreview>}

@@ -52,14 +52,18 @@ vi.mock('./GamePlayPreview', () => ({ default: () => <p>Local trial</p> }))
 
 let progress: SetupReviewProgress | undefined
 let failWrite: boolean
+let setupGame: 'T1MER' | 'EMPAREJA2'
 beforeEach(() => {
   vi.clearAllMocks()
   user.plan = 'event'
   panelState.initiallyReady = true
   failWrite = false
+  setupGame = 'T1MER'
   progress = { version: 2, revision: 'r1', confirmedSections: [], completed: false }
-  vi.mocked(api.get).mockImplementation(async () => ({
-    ok: true, game: { gameId: 'NEW', gameName: 'Event', gameType: 'T1MER', isActive: true,
+  vi.mocked(api.get).mockImplementation(async (path) => path.includes('/catalog') ? {
+    ok: true, pairs: [{ id: 'one', characters: [{ name: 'Romeo' }, { name: 'Julieta' }] }],
+  } : ({
+    ok: true, game: { gameId: 'NEW', gameName: 'Event', gameType: setupGame, isActive: true,
       lifecycleState: 'active', ...(progress ? { setupReview: progress } : {}) }, configuration: {}, configRevision: 1, rewardConditionsRevision: 'prizes-1',
   }))
   vi.mocked(api.put).mockImplementation(async (_path, raw) => {
@@ -86,7 +90,7 @@ function Destination() {
 function mount(create = false, requireSetup = false, embedded = false) {
   const close = vi.fn()
   const result = render(<MemoryRouter initialEntries={['/setup']}><Routes>
-    <Route path="/setup" element={<GameConfigurationDialog gameId={create ? undefined : 'NEW'} gameType="T1MER" requireSetup={requireSetup} embedded={embedded} onClose={close} />} />
+    <Route path="/setup" element={<GameConfigurationDialog gameId={create ? undefined : 'NEW'} gameType={setupGame} requireSetup={requireSetup} embedded={embedded} onClose={close} />} />
     <Route path="/home" element={<Destination />} />
     <Route path="/admin/games" element={<Destination />} />
   </Routes></MemoryRouter>)
@@ -108,7 +112,8 @@ it('confirms deletion before leaving an incomplete embedded setup', async () => 
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 })
 
-it('unlocks valid panels in order without changing tabs and only then allows playing', async () => {
+it.each(['T1MER', 'EMPAREJA2'] as const)('unlocks all six panels in order before playing %s', async gameType => {
+  setupGame = gameType
   const { close } = mount(true)
   fireEvent.click(screen.getByRole('button', { name: 'Create test event' }))
   await screen.findByRole('tab', { name: 'Home' })

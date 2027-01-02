@@ -16,7 +16,7 @@ export const empareja2Definition: GameDefinition = {
     textSub: '#9AA0A6',
   },
   assets: {
-    logo: '/images/empareja2-logo.png',
+    logo: '/images/empareja2-logo.svg',
     standLogo: '/images/stand-logo-dot.png',
   },
   showRanking: false,

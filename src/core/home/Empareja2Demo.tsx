@@ -5,6 +5,7 @@ import type { PrizeNotification } from '../../api/publicApi'
 import { getGameById } from '../../games'
 import type { Empareja2SceneController, Empareja2SceneState } from '../../games/empareja2/empareja2Scene'
 import type { Empareja2CatalogPair } from '../../games/empareja2/empareja2Types'
+import { participantPair } from '../../games/empareja2/storyCards'
 import Empareja2ValidationDock from '../../games/empareja2/Empareja2ValidationDock'
 import Empareja2ParticipantResult from '../../games/empareja2/Empareja2ParticipantResult'
 import '../../games/empareja2/empareja2Stage.css'
@@ -170,7 +171,10 @@ export default function Empareja2Demo({ gameId, assets, prize, raffle, notificat
           ...character,
           imageUrl: character.imageUrl?.trim() || null,
         }))
-        await Promise.all(pairCharacters.map(async ({ name, imageUrl }) => {
+        const pair = participantPair({ characters: [pairCharacters[0], pairCharacters[1]] })
+        const resources = pair.characters.flatMap(card => card.sceneUrl
+          ? [card, { name: card.name, imageUrl: card.sceneUrl }] : [card])
+        await Promise.all(resources.map(async ({ name, imageUrl }) => {
           if (!imageUrl) {
             console.warn(`EMPAREJA2 home demo thumbnail missing for ${name}`)
             return
@@ -185,7 +189,7 @@ export default function Empareja2Demo({ gameId, assets, prize, raffle, notificat
             console.warn(`EMPAREJA2 home demo thumbnail unavailable for ${name}`)
           }
         }))
-        return { characters: [pairCharacters[0], pairCharacters[1]] }
+        return pair
       }))
       if (stopped) return
       const key = (pair: Empareja2CatalogPair) => JSON.stringify(pair.characters.map(character => character.name))

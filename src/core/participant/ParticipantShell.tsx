@@ -19,6 +19,10 @@ import ParticipantRaffleNotice from './ParticipantRaffleNotice'
 import AssignmentView from './AssignmentView'
 import ValidateView from './ValidateView'
 import ResultView from './ResultView'
+import PairEncounter from '../../games/empareja2/PairEncounter'
+import { encounterClip } from '../../games/empareja2/storyCards'
+import ScratchCard from '../../games/empareja2/ScratchCard'
+import { pairTicketReward } from '../../games/empareja2/pairTicketReward'
 import NativePrizeClaims from './NativePrizeClaims'
 import T1merParticipantPlay from '../../games/t1mer/ParticipantPlay'
 import T1merParticipantResult from '../../games/t1mer/ParticipantResult'
@@ -50,7 +54,7 @@ import Empareja2ParticipantResult from '../../games/empareja2/Empareja2Participa
 import { isEmpareja2Assignment } from '../../games/empareja2/empareja2Adapter'
 import { useEmpareja2Controller } from '../../games/empareja2/useEmpareja2Controller'
 import { hasStartedEmpareja2Intro, markEmpareja2IntroStarted } from '../../games/empareja2/empareja2IntroStorage'
-import type { Empareja2GraphicsStatus } from '../../games/empareja2/empareja2Types'
+import type { Empareja2CatalogPair, Empareja2GraphicsStatus } from '../../games/empareja2/empareja2Types'
 import LetrasParticipantResult from '../../games/letras/LetrasParticipantResult'
 import { isLetrasAssignment } from '../../games/letras/letrasAdapter'
 import { useLetrasController } from '../../games/letras/useLetrasController'
@@ -141,7 +145,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const [ruletaSubmitError, setRuletaSubmitError] = useState<string | null>(null)
   const [ruletaStagePhase, setRuletaStagePhase] = useState<GameStagePhase>('overlay_locked')
   const [empareja2Assignment, setEmpareja2Assignment] = useState<Empareja2Assignment | null>(null)
-  const [autoPlayEncounter, setAutoPlayEncounter] = useState(false)
+  const [matchStep, setMatchStep] = useState<'encounter' | 'scratch' | 'result'>('result')
   const [empareja2SkipIntro, setEmpareja2SkipIntro] = useState(false)
   const [empareja2WebglStatus, setEmpareja2WebglStatus] = useState<Empareja2GraphicsStatus>('loading')
   const [empareja2WebglRetryKey, setEmpareja2WebglRetryKey] = useState(0)
@@ -482,6 +486,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     enabled: gameType === 'EMPAREJA2' && Boolean(currentGameMeta),
     gameId,
     playerToken: gameType === 'EMPAREJA2' ? playerToken : null,
+    searching: step === 'play' && empareja2SkipIntro,
     initialAssignment: gameType === 'EMPAREJA2' ? empareja2Assignment : null,
     initialPrizeCatalog: currentGameMeta?.prizeCatalog,
     language,
@@ -496,6 +501,14 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
     },
   })
 
+  const match = gameType === 'EMPAREJA2' && step === 'result' && empareja2Controller.result?.validated
+    ? empareja2Controller.assignment : null
+  const openingPair: Empareja2CatalogPair | null = match && matchStep === 'encounter' && !prefersReducedMotion
+    ? { characters: [match.yourCharacter, match.partnerCharacter] } : null
+  const ticket = match
+    ? pairTicketReward(empareja2Controller, prizeEmailOnly, language === 'en', currentGameMeta?.prizeCatalog?.validation?.name)
+    : null
+  const scratch = ticket && matchStep !== 'result'
   const handleEmpareja2WebglStatusChange = useCallback((status: Empareja2GraphicsStatus) => {
     setEmpareja2WebglStatus(status)
     if (status === 'unavailable' || status === 'lost') {
@@ -978,7 +991,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       const skipIntro = Boolean(assignment.validated) || hasStartedEmpareja2Intro(gameId, assignment.playerId)
       setEmpareja2Assignment(assignment)
       setEmpareja2SkipIntro(skipIntro)
-      setAutoPlayEncounter(!assignment.validated)
+      setMatchStep(assignment.validated ? 'result' : 'encounter')
       setOverlayDismissed(skipIntro)
       setOverlayExiting(false)
       setStep(assignment.validated ? 'result' : 'play')
@@ -1473,7 +1486,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               : <ParticipantPrizePromo catalog={currentGameMeta?.prizeCatalog} stickers />
           }
           overlayContent={
-            <>
+            openingPair && !ticket && empareja2Controller.prizesLoading
+              ? <div role="status">{language === 'en' ? 'Checking prize…' : 'Comprobando premio…'}</div>
+              : openingPair && (!ticket || encounterClip(openingPair))
+                ? <PairEncounter pair={openingPair} english={language === 'en'} onFinish={() => setMatchStep('scratch')} />
+                : <>
               {step !== 'join' && !quizActive && gameType !== 'IMPOSTOR' && currentGameMeta?.formBannerUrl && (
                 <img src={currentGameMeta.formBannerUrl} alt="" className="participant-form-banner max-h-36 w-full rounded-xl object-cover" />
               )}
@@ -1514,7 +1531,8 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               )}
               {gameMeta && (
                 <ParticipantQuiz
-                  key={`${gameId}:${playerToken}`}
+                  key={`${gameId}:${playerToken}:${match ? 'validated' : 'active'}`}
+                  waitForPostGameQuiz={Boolean(match)}
                   gameId={gameId}
                   playerToken={playerToken}
                   gameMeta={gameMeta}
@@ -1558,12 +1576,19 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   {step === 'result' && gameType === 'RULETA' && ruletaResult && (
                     <RuletaParticipantResult result={ruletaResult} prizeOutcome={prizeOutcome} />
                   )}
-                  {step === 'result' && gameType === 'EMPAREJA2' && empareja2Controller.result && (
+                  {ticket && <ScratchCard english={language === 'en'} {...ticket}
+                    opening={openingPair ? {
+                      pair: openingPair,
+                      onFinish: () => setMatchStep('scratch'),
+                    } : undefined}
+                    revealed={!scratch} onReveal={() => setMatchStep('result')} />}
+                  {!scratch && step === 'result' && gameType === 'EMPAREJA2' && empareja2Controller.result && (
                     <Empareja2ParticipantResult
                       result={empareja2Controller.result}
-                      autoPlayEncounter={autoPlayEncounter && !prefersReducedMotion}
                       prizeOutcome={empareja2Controller.prizeOutcome}
-                      prizes={empareja2Controller.prizes}
+                      prizes={ticket?.token
+                        ? empareja2Controller.prizes.filter(p => p.kind !== 'validation' || p.token !== ticket.token)
+                        : empareja2Controller.prizes}
                       prizeCatalog={empareja2Controller.prizeCatalog ?? currentGameMeta?.prizeCatalog}
                       loading={empareja2Controller.prizesLoading}
                       loadError={empareja2Controller.prizesError}
@@ -1669,20 +1694,22 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       />
                     </>
                   )}
-                  {playerToken && gameType !== 'CROSS' && (!sharedPrizeGame || (!(isDistanceGame ? driveStackPrizes : gameType === 'STACK' ? stackPlayerPrizes : currentGameMeta?.rewardRules) && (!currentGameMeta?.lifecycleState || nativeAwards.length > 0 || step === 'result'))) && (
+                  {!scratch && playerToken && gameType !== 'CROSS' && (!sharedPrizeGame || (!(isDistanceGame ? driveStackPrizes : gameType === 'STACK' ? stackPlayerPrizes : currentGameMeta?.rewardRules) && (!currentGameMeta?.lifecycleState || nativeAwards.length > 0 || step === 'result'))) && (
                     <NativePrizeClaims
                       key={`${gameId}:${playerToken}:${nativePrizeVersion}`}
                       gameId={gameId}
                       playerToken={playerToken}
-                      initialAwards={nativeAwards}
-                      initialUnavailable={prizeUnavailable}
-                      initialEmailOnly={prizeEmailOnly}
+                      ticketAwardId={ticket?.ticketAwardId}
+                      initialAwards={match ? empareja2Controller.nativePrizes : nativeAwards}
+                      initialUnavailable={match ? empareja2Controller.prizeUnavailable : prizeUnavailable}
+                      initialEmailOnly={match && empareja2Controller.prizeNotification
+                        ? !empareja2Controller.prizeNotification.play : prizeEmailOnly}
                       refreshOnMount={nativePrizeVersion > 0}
                       onOutcomeChange={setPrizeOutcome}
                       onDelivered={handlePrizeDelivered}
                     />
                   )}
-                  {(step === 'result' || hasCollectedPrize) && playerToken && currentGameMeta?.raffleEntry && (
+                  {!scratch && (step === 'result' || hasCollectedPrize) && playerToken && currentGameMeta?.raffleEntry && (
                     <ParticipantRaffleNotice gameId={gameId} playerToken={playerToken} entry={currentGameMeta.raffleEntry} prize={currentGameMeta.prizeCatalog?.raffle} username={currentGameMeta.instagram?.username} />
                   )}
                 </ParticipantQuiz>
