@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import PairEncounter from './PairEncounter'
-import { encounterForNames } from './storyCards'
+import { encounterForNames, participantPair } from './storyCards'
 import type { PlayerPrize } from '../../api/publicApi'
 import type { PrizeOutcome } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
@@ -56,7 +56,7 @@ export default function Empareja2ParticipantResult({
         <div className="space-y-1">
           {video === 'open' && (
             <PairEncounter
-              pair={{ characters: [{ name: yourCharacterName }, { name: partnerCharacterName }] }}
+              pair={participantPair({ characters: [{ name: yourCharacterName }, { name: partnerCharacterName }] })}
               english={english}
               onReplayError={() => setVideo('failed')}
               onFinish={() => setVideo('closed')}

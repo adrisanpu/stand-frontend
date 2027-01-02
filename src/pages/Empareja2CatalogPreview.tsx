@@ -8,7 +8,7 @@ import type { Empareja2CatalogPair } from '../games/empareja2/empareja2Types'
 import { loadPreviewPairs, previewEventCode } from '../games/empareja2/previewCatalog'
 import StandBackdrop from '../games/empareja2/StandBackdrop'
 import CardPortrait from '../games/empareja2/CardPortrait'
-import { illustratedPair, encounterClip } from '../games/empareja2/storyCards'
+import { previewSelection, encounterClip } from '../games/empareja2/storyCards'
 import '../games/empareja2/story.css'
 
 const field = 'min-w-0 flex-1 rounded-xl border border-white/20 bg-[#202027] px-3 py-2.5 text-sm text-white'
@@ -41,6 +41,7 @@ export default function Empareja2CatalogPreview() {
   function changeCode(next: string) {
     const query = new URLSearchParams(params)
     query.delete('demo')
+    query.delete('parejas')
     if (next) query.set('gameId', next)
     else query.delete('gameId')
     setParams(query)
@@ -95,6 +96,7 @@ function CatalogTrial({ gameId, operator, children }: { gameId: string; operator
   const { t } = useOperatorLanguage()
   const [params] = useSearchParams()
   const preferred = params.get('demo') === 'copa' ? 'mancha' : params.get('demo')
+  const shortlist = params.get('parejas')
   const character = params.get('personaje')?.trim().toLowerCase()
   const [pairs, setPairs] = useState<Empareja2CatalogPair[]>([])
   const gallery = useRef<HTMLDialogElement>(null)
@@ -112,13 +114,14 @@ function CatalogTrial({ gameId, operator, children }: { gameId: string; operator
     setStatus('loading')
     setPairs([])
     setIndex(null)
-    loadPreviewPairs(gameId, operator, signal, setPairs).then(() => {
+    loadPreviewPairs(gameId, operator, signal, ready => {
+      setPairs(previewSelection(ready, shortlist))
+    }).then(() => {
       if (signal.aborted) return
-      setPairs(ready => ready.map(illustratedPair))
       setStatus('ready')
     }).catch(() => { if (!signal.aborted) setStatus('error') })
     return () => controller.abort()
-  }, [gameId, operator, retry])
+  }, [gameId, operator, retry, shortlist])
 
   const selected = pairs[index]
   const step = (direction: number) => setIndex((index + direction + pairs.length) % pairs.length)

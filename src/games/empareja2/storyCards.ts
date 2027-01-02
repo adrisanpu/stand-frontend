@@ -72,12 +72,33 @@ export function illustratedPair(pair: Empareja2CatalogPair): Empareja2CatalogPai
   return participantPair({ characters: [previewCard(a, b), previewCard(b, a)] })
 }
 
-export function participantPair(pair: Empareja2CatalogPair): Empareja2CatalogPair {
+function findArtwork(pair: Empareja2CatalogPair) {
   const names = pair.characters.map(c => normalize(c.name))
-  // The two Spider-Man pairings share a backdrop, but have different portraits.
+  // Both variants use the same artwork ID, but have different portraits.
   const maryJane = names.indexOf('mary jane watson')
   if (maryJane !== -1) names[maryJane] = 'peter parker'
   const row = artwork.find(([, a, b]) => names.includes(normalize(a)) && names.includes(normalize(b)))
+  return { row, maryJane }
+}
+
+// A preview link can narrow an event's verified catalog, never add missing pairs.
+// Use stable artwork IDs, since the server can return a different order each time.
+export function previewSelection(verified: Empareja2CatalogPair[], selection: string | null) {
+  if (selection === null) return verified.map(illustratedPair)
+  const available = new Map<number, Empareja2CatalogPair>()
+  for (const pair of verified) {
+    const { row } = findArtwork(pair)
+    if (row && !available.has(row[0])) available.set(row[0], pair)
+  }
+  const ids = new Set(selection.split(',').filter(id => /^\d+$/.test(id)).map(Number))
+  return [...ids].flatMap(id => {
+    const pair = available.get(id)
+    return pair ? [illustratedPair(pair)] : []
+  })
+}
+
+export function participantPair(pair: Empareja2CatalogPair): Empareja2CatalogPair {
+  const { row, maryJane } = findArtwork(pair)
   if (!row) return pair
   const [id, a, , firstFrame, secondFrame] = row
   const portrait = (card: Empareja2CharacterCard) => {

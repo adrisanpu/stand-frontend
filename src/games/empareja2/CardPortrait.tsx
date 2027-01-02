@@ -1,20 +1,26 @@
 import { useEffect, useRef } from 'react'
 import type { Empareja2CharacterCard } from './empareja2Types'
-import { paintPortrait } from './storyCards'
+import { paintPortrait, paintStoryCard } from './storyCards'
 
-export default function CardPortrait({ card, size = 512, foregroundOnly = false }: {
-  card: Empareja2CharacterCard; size?: number; foregroundOnly?: boolean
+export default function CardPortrait({ card, size = 512, foregroundOnly = false, storyRole }: {
+  card: Empareja2CharacterCard; size?: number; foregroundOnly?: boolean; storyRole?: string
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const ctx = ref.current?.getContext('2d')
-    if (!ctx) return
+    const canvas = ref.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
     const image = new Image()
     const scene = new Image()
     const draw = () => {
-      ctx.setTransform(size / 512, 0, 0, size / 512, 0, 0)
       const loaded = image.naturalWidth && image.complete
-      paintPortrait(ctx, card, loaded ? image : null, scene.naturalWidth && scene.complete ? scene : null, foregroundOnly)
+      const background = scene.naturalWidth && scene.complete ? scene : null
+      if (storyRole) {
+        paintStoryCard(canvas, card, storyRole, loaded ? image : null, true, '', background)
+        return
+      }
+      ctx.setTransform(size / 512, 0, 0, size / 512, 0, 0)
+      paintPortrait(ctx, card, loaded ? image : null, background, foregroundOnly)
       if (!loaded) {
         ctx.fillStyle = '#fff'
         ctx.font = 'bold 180px "Space Grotesk",sans-serif'
@@ -32,6 +38,6 @@ export default function CardPortrait({ card, size = 512, foregroundOnly = false 
     if (card.sceneUrl) scene.src = card.sceneUrl
     draw()
     return () => { image.onerror = image.onload = scene.onload = null }
-  }, [card, size, foregroundOnly])
-  return <canvas ref={ref} width={size} height={size} aria-hidden="true" />
+  }, [card, size, foregroundOnly, storyRole])
+  return <canvas ref={ref} width={storyRole ? 512 : size} height={storyRole ? 706 : size} aria-hidden="true" />
 }

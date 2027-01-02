@@ -14,6 +14,8 @@ type EncounterProps = {
 
 export default function PairEncounter({ pair, english, onFinish, onReplayError, contained }: EncounterProps) {
   const clip = encounterClip(pair)
+  const [intro, setIntro] = useState(() => Boolean(clip && pair.characters[0].imageUrl
+    && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
   const [failed, setFailed] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -45,6 +47,17 @@ export default function PairEncounter({ pair, english, onFinish, onReplayError, 
     return () => window.clearTimeout(id)
   }, [fallback, playing, leaving, onReplayError])
 
+  // Preload behind the assigned card, then start from frame zero. Leave the card
+  // in view until the player has a frame to show, even on a slow connection.
+  useEffect(() => {
+    if (!intro || fallback || leaving) return
+    const id = window.setTimeout(() => {
+      setIntro(false)
+      video.current?.play()?.catch(() => setFailed(true))
+    }, 650)
+    return () => window.clearTimeout(id)
+  }, [intro, fallback, leaving])
+
   // Extend the current frame to the edges using one small, blurred sample,
   // so both characters stay in focus without a second video decoder.
   useEffect(() => {
@@ -60,13 +73,14 @@ export default function PairEncounter({ pair, english, onFinish, onReplayError, 
   }, [playing, fallback])
 
   const scene = <>
-    <div className="match-scene" data-leaving={leaving} data-playing={playing || fallback}>
+    <div className="match-scene" data-leaving={leaving} data-playing={playing || fallback}
+      data-opening={!fallback && !playing && !!a.imageUrl}>
       {fallback ? <div className="pair-match-still">
         <CardPortrait card={a}/><CardPortrait card={b}/>
       </div> : <>
         <canvas className="match-light" ref={light} width={64} height={48} aria-hidden="true" />
         <video ref={video} className="encounter-video" key={clip} aria-label={label}
-          src={'/games/empareja2/' + clip + '.mp4'} muted playsInline autoPlay preload="auto"
+          src={'/games/empareja2/' + clip + '.mp4'} muted playsInline autoPlay={!intro} preload="auto"
           disablePictureInPicture onPlaying={() => setPlaying(true)}
           onError={onReplayError ?? (() => setFailed(true))} onEnded={() => setLeaving(true)} />
       </>}
@@ -81,6 +95,9 @@ export default function PairEncounter({ pair, english, onFinish, onReplayError, 
       <div className="match-credit">
         <span>{a.name}</span><b>&amp;</b><span>{b.name}</span>
       </div>
+      {!fallback && a.imageUrl && <div className="match-opening" aria-hidden="true" data-card={a.name}>
+        <CardPortrait card={a} storyRole={english ? 'You are' : 'Tú eres'} />
+      </div>}
       <div className="match-flare" aria-hidden="true" />
     </div>
     {failed && <small role="status">{english ? 'Video unavailable' : 'No se pudo cargar el vídeo'}</small>}

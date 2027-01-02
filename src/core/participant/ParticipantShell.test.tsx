@@ -1503,7 +1503,8 @@ describe('ParticipantShell STACK integration', () => {
     if (!reduced) {
       const video = await screen.findByLabelText('Encuentro de Julieta y Romeo')
       expect(video).toHaveAttribute('src', '/games/empareja2/verona.mp4')
-      expect(video).toHaveAttribute('autoplay')
+      expect(document.querySelector('.match-opening')).toHaveAttribute('data-card', 'Julieta')
+      await waitFor(() => expect(video).toHaveAttribute('autoplay'))
       expect(screen.queryByRole('img', { name: 'QR Premio por pareja' })).toBeNull()
       fireEvent.ended(video)
     }
@@ -1531,7 +1532,9 @@ describe('ParticipantShell STACK integration', () => {
       nativePrizes: [{ id: 'native', name: 'Gorra', state: 'available', token: 'native-test' }],
     })
     // The second participant never submits a code or changes tabs.
-    expect(await screen.findByLabelText('Encuentro de Romeo y Julieta', {}, { timeout: 3500 })).toHaveAttribute('autoplay')
+    const encounter = await screen.findByLabelText('Encuentro de Romeo y Julieta', {}, { timeout: 3500 })
+    expect(document.querySelector('.match-opening')).toHaveAttribute('data-card', 'Romeo')
+    await waitFor(() => expect(encounter).toHaveAttribute('autoplay'))
     expect(publicApi.validate).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Saltar vídeo' }))
     expect(screen.queryByRole('img', { name: 'QR Gorra' })).toBeNull()
