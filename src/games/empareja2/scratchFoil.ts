@@ -17,13 +17,25 @@ export function scratchStroke(cells: Set<number>, from: Point, to: Point, height
   return cells.size * step * step / (width * height)
 }
 
-export function erase(canvas: HTMLCanvasElement, cells: Set<number>, from: Point, to: Point) {
+// The bounding box is axis-aligned. Undo the ticket rotation about the field's
+// centre and use its projected width to account for the preview's scale.
+export function foilCoordinates(rect: DOMRect, height: number, angle: number) {
+  const cos = Math.cos(angle), sin = Math.sin(angle)
+  const scale = (width * Math.abs(cos) + height * Math.abs(sin)) / rect.width
+  return (point: Point) => {
+    const dx = point.x - rect.left - rect.width / 2
+    const dy = point.y - rect.top - rect.height / 2
+    return {
+      x: width / 2 + (dx * cos + dy * sin) * scale,
+      y: height / 2 + (dy * cos - dx * sin) * scale,
+    }
+  }
+}
+
+export function erase(canvas: HTMLCanvasElement, cells: Set<number>, from: Point, to: Point, angle: number) {
   const rect = canvas.getBoundingClientRect()
   if (!rect.width || !rect.height) return 0
-  const map = (p: Point) => ({
-    x: (p.x - rect.left) * width / rect.width,
-    y: (p.y - rect.top) * canvas.height / rect.height,
-  })
+  const map = foilCoordinates(rect, canvas.height, angle)
   const a = map(from), b = map(to)
   const radius = canvas.height === prizeHeight ? 52 : 78
   const ctx = canvas.getContext('2d')
@@ -32,9 +44,16 @@ export function erase(canvas: HTMLCanvasElement, cells: Set<number>, from: Point
     ctx.lineWidth = radius * 2
     ctx.lineCap = 'round'
     ctx.beginPath()
-    ctx.moveTo(a.x, a.y)
-    ctx.lineTo(b.x, b.y)
-    ctx.stroke()
+    if (a.x === b.x && a.y === b.y) {
+      // A zero-length stroke can leave the first contact invisible on mobile.
+      ctx.fillStyle = '#000'
+      ctx.arc(a.x, a.y, radius, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.moveTo(a.x, a.y)
+      ctx.lineTo(b.x, b.y)
+      ctx.stroke()
+    }
     // Break up the perfect edge of the brush with short chips of foil.
     const samples = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 10) + 1
     for (let i = 1; i <= samples; i++) {

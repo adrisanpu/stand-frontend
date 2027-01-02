@@ -1,8 +1,21 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import ScratchCard from './ScratchCard'
-import { prizeHeight, scratchStroke, width } from './scratchFoil'
+import { foilCoordinates, prizeHeight, scratchStroke, width } from './scratchFoil'
 import { pairTicketReward } from './pairTicketReward'
+
+it.each([-1.3, 0, .7, 1.3])('follows the finger on both fields when frozen at %s degrees', degrees => {
+  const angle = degrees * Math.PI / 180
+  const c = Math.cos(angle), s = Math.sin(angle)
+  for (const height of [prizeHeight, width]) {
+    const w = (width * c + height * Math.abs(s)) / 2
+    const h = (height * c + width * Math.abs(s)) / 2
+    const map = foilCoordinates(new DOMRect(200 - w / 2, 400 - h / 2, w, h), height, angle)
+    const point = map({ x: 200 + 90 * c - 24 * s, y: 400 + 90 * s + 24 * c })
+    expect(point.x).toBeCloseTo(width / 2 + 180)
+    expect(point.y).toBeCloseTo(height / 2 + 48)
+  }
+})
 
 it('counts distinct areas, not repeated strokes over the same spot', () => {
   const cells = new Set<number>()

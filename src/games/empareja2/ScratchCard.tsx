@@ -26,9 +26,10 @@ function TicketCode({ value, label }: { value: string; label: string }) {
 }
 
 export default function ScratchCard({ english, revealed, onReveal, prizeName, token, qrLabel, message, preview }: TicketProps) {
+  const stock = useRef<HTMLDivElement>(null)
   const prize = useRef<HTMLCanvasElement>(null)
   const code = useRef<HTMLCanvasElement>(null)
-  const stroke = useRef<{ id: number; point: { x: number; y: number } } | null>(null)
+  const stroke = useRef<{ id: number; angle: number; point: { x: number; y: number } } | null>(null)
   const cells = useRef({ prize: new Set<number>(), code: new Set<number>() })
   const [started, setStarted] = useState(false)
   const [readable, setReadable] = useState(false)
@@ -38,6 +39,7 @@ export default function ScratchCard({ english, revealed, onReveal, prizeName, to
   useLayoutEffect(() => {
     if (revealed) return
     stroke.current = null
+    stock.current?.style.removeProperty('transform')
     cells.current.prize.clear()
     cells.current.code.clear()
     setStarted(false)
@@ -47,19 +49,25 @@ export default function ScratchCard({ english, revealed, onReveal, prizeName, to
   }, [revealed])
 
   const scratch = (event: PointerEvent<HTMLDivElement>) => {
-    if (uncovered || !prize.current || !code.current) return
+    if (uncovered || !stock.current || !prize.current || !code.current) return
     const point = { x: event.clientX, y: event.clientY }
     if (event.type === 'pointerdown') {
       if (stroke.current || event.button !== 0 || (event.target !== prize.current && event.target !== code.current)) return
       event.currentTarget.setPointerCapture?.(event.pointerId)
-      stroke.current = { id: event.pointerId, point }
-      setStarted(true)
+      // Keep the frame under the finger when data-idle removes the CSS animation.
+      const transform = getComputedStyle(stock.current).transform
+      const matrix = transform && transform !== 'none' ? new DOMMatrixReadOnly(transform) : null
+      stroke.current = { id: event.pointerId, point, angle: matrix ? Math.atan2(matrix.b, matrix.a) : 0 }
+      if (!started) {
+        stock.current.style.transform = transform
+        setStarted(true)
+      }
     }
     const current = stroke.current
     if (!current || current.id !== event.pointerId) return
-    const top = erase(prize.current, cells.current.prize, current.point, point)
+    const top = erase(prize.current, cells.current.prize, current.point, point, current.angle)
     if (!readable && top >= .5) setReadable(true)
-    const fraction = erase(code.current, cells.current.code, current.point, point)
+    const fraction = erase(code.current, cells.current.code, current.point, point, current.angle)
     current.point = point
     // Enable redemption and post-game actions without altering the remaining foil.
     if (!revealed && fraction >= .85) onReveal()
@@ -74,7 +82,7 @@ export default function ScratchCard({ english, revealed, onReveal, prizeName, to
     : qr ? (english ? 'Show this QR to claim your prize' : 'Muestra este QR para canjear tu premio')
     : (english ? 'Pair validated!' : '¡Pareja válida!')
   return <section className="pair-ticket" aria-label={english ? 'Scratch card' : 'Rasca de premios'}>
-    <div className="ticket-stock" data-idle={!started && !revealed}>
+    <div ref={stock} className="ticket-stock" data-idle={!started && !revealed}>
       <div className="ticket-print">
         <img className="ticket-art" alt={english ? 'Scratch to win' : 'Rasca tu premio'}
           src={english ? '/games/empareja2/rasca-en.webp' : '/games/empareja2/rasca-es.webp'} draggable={false} />
