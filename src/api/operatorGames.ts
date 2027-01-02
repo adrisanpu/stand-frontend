@@ -156,7 +156,7 @@ export type OperatorGameConfiguration = {
   empareja2ScenarioPackId?: string | null
   empareja2ElementsPackId?: string | null
   configRevision: number
-  game: OperatorGame & { type?: Record<string, unknown>; maxPlayers?: number }
+  game: OperatorGame & { type?: Record<string, unknown>; maxPlayers?: number; prizeNotification?: import('./publicApi').PrizeNotification }
   configuration: Record<string, unknown>
   prizeCatalog?: PrizeCatalog
   rewardConditionsRevision: string

@@ -57,7 +57,7 @@ function RegistrationFieldCard({ name, type, enabled, enableLabel, onEnabledChan
   </div>
 }
 
-export default function GameFormSettings({ gameId, gameName, readOnly = false, section, prizeCatalog, stageSettings, gameStyle, visualScenario, visualAssets, onDirtyChange, onBusyChange, onReadyChange, onSectionDirtyChange, onFrameChange, onFrameStatusChange, onSaved, phonePreview }: {
+export default function GameFormSettings({ gameId, gameName, readOnly = false, section, prizeCatalog, prizeNotification, stageSettings, gameStyle, visualScenario, visualAssets, onDirtyChange, onBusyChange, onReadyChange, onSectionDirtyChange, onFrameChange, onFrameStatusChange, onSaved, phonePreview }: {
   gameStyle?: ParticipantPhoneFrame['gameStyle']
   visualScenario?: ParticipantPhoneFrame['visualScenario']
   visualAssets?: ParticipantPhoneFrame['visualAssets']
@@ -68,6 +68,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
   readOnly?: boolean
   section?: 'appearance' | FormSection
   prizeCatalog?: PrizeCatalog
+  prizeNotification?: import('../../api/publicApi').PrizeNotification
   onDirtyChange?: (dirty: boolean) => void
   onBusyChange?: (busy: boolean) => void
   onReadyChange?: (section: 'appearance' | FormSection, ready: boolean) => void
@@ -323,7 +324,7 @@ export default function GameFormSettings({ gameId, gameName, readOnly = false, s
       {section === 'appearance' && error && <p role="alert">{error}</p>}
       {section === 'appearance' && status && <p role="status">{status}</p>}
       <HomeCanvasEditor gameId={gameId} gameName={gameName ?? gameId} appearance={config.appearance}
-        stageSettings={stageSettings} gameStyle={gameStyle} visualDraft={{ visualScenario, visualAssets }}
+        stageSettings={stageSettings} gameStyle={gameStyle} visualDraft={{ visualScenario, visualAssets }} prizeCatalog={prizeCatalog} prizeNotification={prizeNotification}
         onSaved={() => onSaved?.('appearance')}
         actionsActive={section === 'appearance'}
         logoSrc={imageUrl('logo')} advanced={features.advancedCustomization}

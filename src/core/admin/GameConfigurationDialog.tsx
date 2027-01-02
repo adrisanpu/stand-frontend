@@ -704,7 +704,7 @@ export default function GameConfigurationDialog({ gameId: existingId, gameType, 
             <ConfigurationActionsContext.Provider value={{ target: actionsTarget,
               active: section === 'appearance' || section === 'form' || section === 'questionnaire', disabled: busy || discard || deleteConfirm || deleteUncertain }}>
             <fieldset disabled={busy || discard || deleteConfirm || deleteUncertain} className="h-full min-h-0 w-full min-w-0">
-              <GameFormSettings gameId={gameId} gameName={data.game.gameName} readOnly={readOnly} section={formSection} prizeCatalog={data.prizeCatalog} onFrameChange={setPhoneFrame} onFrameStatusChange={setPhoneFrameStatus}
+              <GameFormSettings gameId={gameId} gameName={data.game.gameName} readOnly={readOnly} section={formSection} prizeCatalog={data.prizeCatalog} prizeNotification={data.game.prizeNotification} onFrameChange={setPhoneFrame} onFrameStatusChange={setPhoneFrameStatus}
                 phonePreview={{ ...phoneTargets, active: section === 'form' || section === 'questionnaire' }}
                 stageSettings={mechanicsDraft ?? settings} gameStyle={data.gameStyle}
                 visualScenario={data.visualScenario} visualAssets={data.visualAssets}

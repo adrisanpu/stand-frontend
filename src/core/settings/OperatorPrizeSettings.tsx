@@ -269,16 +269,21 @@ export function LegacyPrizeSettings({
     if (!previewCallback.current) return
     const seen = new Set<string>()
     const prizes: PreviewPrize[] = []
+    let raffle: PreviewPrize | undefined
     for (const slot of activeRules) {
       const draft = drafts[slot]
       if (!draft.name.trim()) continue
       const id = draft.sharedPrizeId || `legacy:${slot}`
+      if (gameDefinition.id === 'EMPAREJA2' && slot === 'raffle') {
+        raffle = { id, source: 'stand', name: draft.name, ...prizeVisual(draft), imageUrl: draft.imageUrl }
+        continue
+      }
       if (seen.has(id)) continue
       seen.add(id)
       prizes.push({ id, source: 'stand', name: draft.name, ...prizeVisual(draft), imageUrl: draft.imageUrl })
     }
-    previewCallback.current({ status: loadError ? 'error' : loading ? 'loading' : 'ready', prizes })
-  }, [loading, loadError, activeRules, drafts])
+    previewCallback.current(loadError ? { status: 'error', prizes } : loading ? { status: 'loading', prizes } : { status: 'ready', prizes, raffle })
+  }, [loading, loadError, activeRules, drafts, gameDefinition.id])
   const saveRef = useRef(handleSave)
   saveRef.current = handleSave
   const canSave = !readOnly && !loading && !loadError && !saving && !refreshWarning && !saveError

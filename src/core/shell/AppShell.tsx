@@ -27,13 +27,13 @@ import type { HomeDemoData } from '../home/HomeDemo'
 import { homePreviewTheme } from '../home/previewTheme'
 import HomeAdminButton from '../home/HomeAdminButton'
 import { validateHomeCanvas, type HomeCanvasConfig, type HomeBackgroundUrls } from '../home/canvasModel'
-import type { ParticipantFieldsConfig } from '../../api/publicApi'
+import type { ParticipantFieldsConfig, PrizeNotification } from '../../api/publicApi'
 import { profilePhotoEnabled } from '../lib/participantFields'
 
 type AppShellProps = { initialGame?: OperatorGame; onReturnToAdmin?: () => void }
 type Metadata = {
   ok: boolean
-  game?: { gameType: string; showRaffleOnHome?: boolean; participantFields?: ParticipantFieldsConfig }
+  game?: { gameType: string; showRaffleOnHome?: boolean; participantFields?: ParticipantFieldsConfig; prizeNotification?: PrizeNotification }
   formConfig?: GameFormConfig
   formLogoUrl?: string | null
   prizeCatalog?: PrizeCatalog
@@ -178,7 +178,8 @@ function AppContent({ initialGame, onReturnToAdmin }: AppShellProps) {
         ? homePreviewTheme(gameDefinition, current.formConfig?.appearance ?? userMedia?.appearance ?? null) : undefined}>
         {ready && gameId && gameName ? <HomeCanvas composition={current.homeCanvas[orientation]} orientation={orientation}
           gameId={gameId} gameName={gameName} gameType={gameDefinition?.id} logoSrc={logo} backgroundUrl={current.homeBackgroundUrls[orientation]}
-          defaultBackgroundUrl={gameDefinition?.assets?.backgroundImage} homeDemo={current.homeDemo} fit stretch
+          defaultBackgroundUrl={gameDefinition?.assets?.backgroundImage} homeDemo={{ ...current.homeDemo,
+            prizeCatalog: current.prizeCatalog, prizeNotification: current.game?.prizeNotification, clientLogoUrl: current.formLogoUrl }} fit stretch
           players={<Players gameName={gameName} gameId={gameId} gameType={gameType ?? undefined}
             compact countersOnly={gameDefinition?.id === 'EMPAREJA2'} />}
           ranking={showRanking ? <Ranking gameId={gameId} gameType={gameType ?? undefined} compact

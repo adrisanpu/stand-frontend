@@ -9,7 +9,7 @@ export type PreviewPrize = PrizeVisual & {
 
 export type PrizePreviewState =
   | { status: 'loading' | 'error'; prizes: PreviewPrize[] }
-  | { status: 'ready'; prizes: PreviewPrize[] }
+  | { status: 'ready'; prizes: PreviewPrize[]; raffle?: PreviewPrize }
 
 export type ConditionsSaveController = {
   dirty: boolean

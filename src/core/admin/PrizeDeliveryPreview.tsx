@@ -3,15 +3,16 @@ import { fetchUserMedia, resolveUserSelectedLogoUrl } from '../../api/userMedia'
 import { prizePreviewUrl } from '../prizes'
 import ParticipantPhonePreview, { type ParticipantPhoneFrame } from '../participant/ParticipantPhonePreview'
 import PrizeEmailNotice from '../participant/PrizeEmailNotice'
+import RafflePreview from '../participant/RafflePreview'
 import { PrizeImage } from '../widgets/PrizePresentation'
 import { useOperatorLanguage } from '../shell/operatorLanguage'
 import type { PrizeNotification } from './PrizeNotificationSettings'
 import type { PrizePreviewState, PreviewPrize } from './prizePreviewTypes'
 import ConfigurationPhonePreview, { type ConfigurationPhoneTargets } from './ConfigurationPhonePreview'
 
-function ExampleQr() {
+function ExampleQr({ compact = false }: { compact?: boolean }) {
   const { t } = useOperatorLanguage()
-  return <div className="mx-auto flex h-36 w-36 items-center justify-center border border-dashed border-gray-400 bg-white p-3 text-center text-sm text-gray-700">
+  return <div className={`mx-auto flex ${compact ? 'h-24 w-24' : 'h-36 w-36'} max-w-full items-center justify-center border border-dashed border-gray-400 bg-white p-3 text-center text-sm text-gray-700`}>
     {t('Ejemplo de QR — no válido', 'Example QR — not valid')}
   </div>
 }
@@ -58,6 +59,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
   const [logoAttempt, setLogoAttempt] = useState(0)
   const tabId = useId()
   const prize = state.prizes.find(item => item.id === selected) ?? state.prizes[0]
+  const raffle = state.status === 'ready' ? state.raffle : undefined
   useEffect(() => {
     if (!channels?.email) setTab('phone')
   }, [channels?.email])
@@ -105,14 +107,14 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
   const content = <>
     {state.status === 'loading' && <p role="status">{t('Cargando premios…', 'Loading prizes…')}</p>}
     {state.status === 'error' && <p role="alert">{t('No se pudieron cargar los premios para la vista previa.', 'Could not load prizes for the preview.')}</p>}
-    {state.status === 'ready' && !state.prizes.length && <p>{t('Asigna un premio a una condición para previsualizarlo.', 'Assign a prize to a condition to preview it.')}</p>}
-    {state.status === 'ready' && prize && (prize.source === 'kivly'
+    {state.status === 'ready' && !prize && !raffle && <p>{t('Asigna un premio a una condición para previsualizarlo.', 'Assign a prize to a condition to preview it.')}</p>}
+    {state.status === 'ready' && (prize || raffle) && (prize?.source === 'kivly'
       ? <p role="status">{t('La vista previa de premios Kivly no está disponible.', 'Preview is not available for Kivly prizes.')}</p>
       : !channels ? <p role="status">{t('Esperando los canales de entrega…', 'Waiting for delivery channels…')}</p>
         : <>
           <div id={`${tabId}-panel`} className={phonePreview ? 'h-full' : undefined} role={channels.email ? 'tabpanel' : undefined}
             aria-labelledby={channels.email ? `${tabId}-${tab}` : undefined}>
-          {tab === 'email' && channels.email ? <>
+          {tab === 'email' && channels.email && prize ? <>
             {emailLogo.status === 'loading' && <p role="status">{t('Cargando logo del correo…', 'Loading email logo…')}</p>}
             {emailLogo.status === 'error' && <div role="alert">
               <p>{t('No se pudo cargar el logo seleccionado para el correo; debe estar disponible en PNG.', 'Could not load the selected email logo; it must be available as a PNG.')}</p>
@@ -126,21 +128,24 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
                 label={t('Vista previa del premio en móvil', 'Phone prize preview')}>
                 <section className="space-y-3">
                   <h2 className="text-lg font-bold">{language === 'es' ? 'Tus premios' : 'Your prizes'}</h2>
-                  <article className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center ${
+                  {prize && <article className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center ${
                     ['STACK', 'BASKET', 'DRIVE', 'CROSS'].includes(gameType) ? 'border-white/10 bg-black/20' : 'border-current/20'
                   }`}>
-                    <PrizeImage prize={prize} animated className="h-28 w-28" />
+                    <PrizeImage prize={prize} animated className={raffle ? 'h-20 w-20' : 'h-28 w-28'} />
                     <h3 className="w-full break-words font-semibold">{prize.name}</h3>
-                    {channels.play ? <ExampleQr /> : channels.email ? <PrizeEmailNotice />
+                    {channels.play ? <ExampleQr compact={!!raffle} /> : channels.email ? <PrizeEmailNotice />
                       : <p>{t('Sigue la cuenta y abre el chat para recibir tu premio.', 'Follow the account and open the chat to receive your prize.')}</p>}
-                  </article>
+                  </article>}
+                  {raffle && <RafflePreview prize={raffle} instagram={channels.instagram === true} language={language} />}
                 </section>
               </ParticipantPhonePreview>}
           </>}
           </div>
         </>)}
   </>
-  const footer = <p className="text-xs text-textSub">{t('Ejemplo de un premio adjudicado; no genera ni entrega premios reales.', 'Example of an awarded prize; no real prizes are generated or delivered.')}</p>
+  const footer = <p className="text-xs text-textSub">{raffle
+    ? t('Vista previa: no genera premios ni inscripciones reales.', 'Preview: no real prizes or entries are generated.')
+    : t('Ejemplo de un premio adjudicado; no genera ni entrega premios reales.', 'Example of an awarded prize; no real prizes are generated or delivered.')}</p>
   if (phonePreview) return <ConfigurationPhonePreview targets={phonePreview} controls={controls} footer={footer}>{content}</ConfigurationPhonePreview>
   return <aside aria-label={t('Vista previa de entrega', 'Delivery preview')}
     className="configuration-panel flex flex-col gap-3 lg:overflow-y-auto">

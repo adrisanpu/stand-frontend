@@ -9,9 +9,11 @@ import { useOperatorLanguage } from '../shell/operatorLanguage'
 import { homeDefaultImage } from './HomeDefaultBackground'
 import type { createDemoScene } from './homeDemoScenes'
 import Empareja2Demo from './Empareja2Demo'
+import type { PrizeCatalog } from '../prizes'
+import type { PrizeNotification } from '../../api/publicApi'
 
 export type HomeDemoPrize = { name: string; sharedPrizeId?: string }
-export type HomeDemoData = { settings?: unknown; gameStyle?: GameStyle; prizes?: HomeDemoPrize[]; visualAssets?: VisualAssets; visualScenario?: VisualScenario }
+export type HomeDemoData = { settings?: unknown; gameStyle?: GameStyle; prizes?: HomeDemoPrize[]; visualAssets?: VisualAssets; visualScenario?: VisualScenario; prizeCatalog?: PrizeCatalog; prizeNotification?: PrizeNotification; clientLogoUrl?: string | null }
 
 const animated = new Set(['T1MER', 'BASKET', 'RULETA', 'STACK', 'CROSS', 'DRIVE'])
 
@@ -128,7 +130,10 @@ export default function HomeDemo({ gameId, gameType, data = {}, active }: {
     style={visuals && !backdrop ? { background: visuals.backdrop } : undefined}>
     {backdrop && <img alt="" className="home-demo-backdrop" src={backdrop} />}
     {visuals && <img alt="" className="home-demo-art" src={visuals.thumbnail} />}
-    {playing && type === 'EMPAREJA2' && gameId && <Empareja2Demo gameId={gameId} assets={stable.current.data.visualAssets} />}
+    {playing && type === 'EMPAREJA2' && gameId && <Empareja2Demo gameId={gameId} assets={stable.current.data.visualAssets}
+      prize={stable.current.data.prizeCatalog?.validation} raffle={stable.current.data.prizeCatalog?.raffle}
+      notification={stable.current.data.prizeNotification}
+      clientLogoUrl={stable.current.data.clientLogoUrl} />}
     {playing && animated.has(type) && <Playback type={type} data={stable.current.data} />}
   </div>
 }

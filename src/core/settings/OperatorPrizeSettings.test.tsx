@@ -228,6 +228,23 @@ it('switches an unused native condition without duplicating a prize rule', async
   }))
 })
 
+it('preserves raffle and validation previews when they share the same prize, including zero stock', async () => {
+  serverResponse.prizeCatalog = {
+    validation: initialCatalog.validation,
+    raffle: { ...initialCatalog.validation!, limit: 0 },
+  }
+  const onPreviewChange = vi.fn()
+  render(<OperatorLanguageProvider><OperatorPrizeSettings gameId="GAME 1" gameDefinition={definition}
+    settings={{}} plan="event" onPersist={vi.fn()} editConditions onPreviewChange={onPreviewChange} /></OperatorLanguageProvider>)
+  await waitFor(() => expect(onPreviewChange).toHaveBeenLastCalledWith(expect.objectContaining({
+    status: 'ready',
+    prizes: [expect.objectContaining({ name: 'Mi premio', id: 'welcome' })],
+    raffle: expect.objectContaining({ name: 'Mi premio', id: 'welcome' }),
+  })))
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar regla 2' }))
+  await waitFor(() => expect(onPreviewChange).toHaveBeenLastCalledWith(expect.objectContaining({ raffle: undefined })))
+})
+
 it('retains legacy prizes in the rule editor until explicitly replaced', async () => {
   serverResponse.prizeCatalog = { validation: { name: 'Legacy cup', limit: 8, imageKey: 'old.png' } }
   await mount({ editConditions: true })

@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import type { GameStageProps } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
 import { createEmpareja2Scene, type Empareja2SceneController } from './empareja2Scene'
+import Empareja2ValidationDock from './Empareja2ValidationDock'
 import type {
   Empareja2CardSide,
   Empareja2GraphicsStatus,
@@ -364,67 +365,15 @@ export default function Empareja2Stage({
           )}
 
           {showValidationDock && (
-            <form onSubmit={handleSubmit} className="empareja2-stage__dock" noValidate>
-              <div className="empareja2-stage__dock-grid">
-                <div className="empareja2-stage__code-box">
-                  <span className="empareja2-stage__code-label">{copy.yourCode}</span>
-                  <output
-                    className="empareja2-stage__own-code"
-                    aria-label={copy.yourCode}
-                  >
-                    {ownCode || copy.unavailable}
-                  </output>
-                </div>
-                <div className="empareja2-stage__code-box">
-                  <label htmlFor="empareja2-partner-code" className="empareja2-stage__code-label">
-                    {copy.partnerCode}
-                  </label>
-                  <input
-                    id="empareja2-partner-code"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={4}
-                    value={partnerCode}
-                    disabled={Boolean(config?.submittingValidation)}
-                    onChange={(event) => {
-                      setPartnerCode(event.target.value.replace(/\D/g, '').slice(0, 4))
-                      if (localInputError) setLocalInputError(null)
-                    }}
-                    placeholder="0000"
-                    className="empareja2-stage__code-input"
-                  />
-                </div>
-              </div>
-
-              {displayFeedbackMessage && (
-                <p
-                  role="alert"
-                  className={`empareja2-stage__feedback ${isFeedbackInfo ? 'empareja2-stage__feedback--info' : 'empareja2-stage__feedback--error'}`}
-                >
-                  {displayFeedbackMessage}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={Boolean(config?.submittingValidation)}
-                className="empareja2-stage__submit"
-              >
-                {config?.submittingValidation ? copy.validating : copy.validateAction}
-              </button>
-
-              {showRecoverButton && (
-                <button
-                  type="button"
-                  disabled={Boolean(config?.recoveringStatus)}
-                  onClick={() => config?.onRecoverStatus?.()}
-                  className="empareja2-stage__secondary-btn"
-                >
-                  {config?.recoveringStatus ? copy.checkingStatus : copy.recoverStatus}
-                </button>
-              )}
-            </form>
+            <Empareja2ValidationDock ownCode={ownCode} partnerCode={partnerCode} labels={copy}
+              onSubmit={handleSubmit} submitting={Boolean(config?.submittingValidation)}
+              onPartnerCodeChange={value => {
+                setPartnerCode(value)
+                if (localInputError) setLocalInputError(null)
+              }}
+              feedback={displayFeedbackMessage} feedbackInfo={isFeedbackInfo}
+              recovering={Boolean(config?.recoveringStatus)}
+              onRecover={showRecoverButton ? config?.onRecoverStatus : undefined} />
           )}
         </div>
       )}

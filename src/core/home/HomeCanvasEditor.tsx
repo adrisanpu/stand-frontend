@@ -24,6 +24,8 @@ type Props = {
   stageSettings?: HomeDemoData['settings']
   gameStyle?: HomeDemoData['gameStyle']
   visualDraft?: Pick<HomeDemoData, 'visualScenario' | 'visualAssets'>
+  prizeCatalog?: HomeDemoData['prizeCatalog']
+  prizeNotification?: HomeDemoData['prizeNotification']
   readOnly?: boolean
   advanced: boolean
   actionsActive?: boolean
@@ -107,7 +109,7 @@ function StyleControls<T extends HomeStyle>({ value, inherited, onChange, advanc
   </div>
 }
 
-export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc, stageSettings, gameStyle, visualDraft, readOnly = false, advanced, actionsActive = true, onDirtyChange, onBusyChange, onPreviewChange, onReadyChange, onSaved }: Props) {
+export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc, stageSettings, gameStyle, visualDraft, prizeCatalog, prizeNotification, readOnly = false, advanced, actionsActive = true, onDirtyChange, onBusyChange, onPreviewChange, onReadyChange, onSaved }: Props) {
   const { t } = useOperatorLanguage()
   const samples = useHomeSamples()
   const [confirmed, setConfirmed] = useState<HomeCanvasResponse | null>(null)
@@ -383,7 +385,7 @@ export default function HomeCanvasEditor({ gameId, gameName, appearance, logoSrc
           <div ref={previewRef} className="h-full" style={homePreviewTheme(definition, appearance)}>
             <HomeCanvas composition={composition} orientation={orientation} gameId={gameId} gameName={gameName} gameType={confirmed?.gameType}
               demoActive={actionsActive} homeDemo={{ ...confirmed?.homeDemo, ...visualDraft, settings: stageSettings ?? confirmed?.homeDemo?.settings,
-                gameStyle: gameStyle ?? confirmed?.homeDemo?.gameStyle }}
+                gameStyle: gameStyle ?? confirmed?.homeDemo?.gameStyle, prizeCatalog, prizeNotification, clientLogoUrl: logoSrc }}
               logoSrc={logoSrc || definition?.assets?.logo} backgroundUrl={backgroundUrl}
               defaultBackgroundUrl={definition?.assets?.backgroundImage} preview fit viewportTransform={viewport} {...samples}
               overlay={item => <>
