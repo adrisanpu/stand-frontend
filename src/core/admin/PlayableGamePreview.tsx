@@ -637,14 +637,8 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
         {interactive && validated ? (
           rewardStep === 'intro' && !still
             ? <PairEncounter key={replay} pair={samplePairs[0]} english={language === 'en'} onFinish={() => setRewardStep('scratch')} />
-            : rewardStep !== 'revealed'
-              ? <ScratchCard english={language === 'en'} prizeName={trialPrize} onReveal={() => setRewardStep('revealed')} />
-              : <section className="pair-demo-reward">
-                <img alt="EMPAREJA2" src="/images/empareja2-logo.svg" />
-                <h2>{t('¡Has ganado!', 'You won!')}</h2>
-                <strong>{trialPrize}</strong>
-                <p>{t('Simulación sin premio real', 'Preview only. No prize is awarded.')}</p>
-              </section>
+            : <ScratchCard english={language === 'en'} prizeName={trialPrize} preview
+                revealed={rewardStep === 'revealed'} onReveal={() => setRewardStep('revealed')} />
         ) : <Empareja2Stage
           key={replay}
           contractVersion={GAME_MODULE_CONTRACT_VERSION}

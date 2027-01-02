@@ -1,11 +1,67 @@
-import { expect, it } from 'vitest'
-import { scratchStroke } from './ScratchCard'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import ScratchCard from './ScratchCard'
+import { prizeHeight, scratchStroke, width } from './scratchFoil'
+import { pairTicketReward } from './pairTicketReward'
 
-it('measures distinct scratched area across long sweeps, without counting duplicate strokes', () => {
+it('counts distinct areas, not repeated strokes over the same spot', () => {
   const cells = new Set<number>()
-  const stroke = (y: number) => scratchStroke(cells, { x: 10, y }, { x: 630, y })
-  const first = stroke(55)
-  expect(first).toBeLessThan(0.46)
-  expect(stroke(55)).toBe(first)
-  expect(stroke(170)).toBeGreaterThan(0.46)
+  const stroke = (y: number) => scratchStroke(cells, { x: 10, y }, { x: 630, y }, prizeHeight, 52)
+  const first = stroke(0)
+  expect(first).toBeLessThan(.5)
+  expect(stroke(0)).toBe(first)
+  expect(stroke(110)).toBeGreaterThan(.5)
+})
+
+it('keeps the ticket and its local QR in place across partial strokes, reveal and replay', () => {
+  const onReveal = vi.fn()
+  const card = (revealed: boolean) => <ScratchCard english={false} prizeName="Gorra" preview
+    revealed={revealed} onReveal={onReveal} />
+  const view = render(card(false))
+  const ticket = screen.getByLabelText('Rasca de premios')
+  const [prize, code] = ticket.querySelectorAll('canvas')
+  const image = ticket.querySelector('img[alt="QR Gorra"]')
+  expect(image?.getAttribute('src')).toMatch(/^data:image\//)
+  vi.spyOn(prize, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, prizeHeight))
+  vi.spyOn(code, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 200, width, width))
+  const swipe = (canvas: HTMLCanvasElement, y: number) => {
+    const dispatch = (type: string, x: number) => fireEvent(canvas, new MouseEvent(type, {
+      bubbles: true, clientX: x, clientY: y, button: 0,
+    }))
+    dispatch('pointerdown', 5)
+    dispatch('pointermove', 635)
+    dispatch('pointerup', 635)
+  }
+  swipe(prize, 80)
+  expect(prize).toHaveAttribute('data-cleared', 'true')
+  swipe(code, 290)
+  swipe(code, 290)
+  expect(onReveal).not.toHaveBeenCalled()
+  expect(screen.queryByRole('img', { name: 'QR Gorra' })).toBeNull()
+  swipe(code, 460)
+  swipe(code, 630)
+  expect(onReveal).toHaveBeenCalledTimes(1)
+  view.rerender(card(true))
+  expect(screen.getByRole('img', { name: 'QR Gorra' })).toBe(image)
+  expect(code).toHaveAttribute('data-cleared', 'true')
+  expect(screen.getByLabelText('Rasca de premios')).toBe(ticket)
+  view.rerender(card(false))
+  expect(code).toHaveAttribute('data-cleared', 'false')
+  expect(prize).toHaveAttribute('data-cleared', 'false')
+  expect(screen.queryByRole('img', { name: 'QR Gorra' })).toBeNull()
+})
+
+const base = {
+  prizes: [], nativePrizes: [], prizesError: false, prizeUnavailable: [], prizeOutcome: 'won' as const,
+}
+it('only reveals the assigned validation QR, never a raffle, collected prize or email-only token', () => {
+  const prize = { id: 'a', name: 'Gorra', state: 'available' as const, token: 'native' }
+  const state = { ...base, nativePrizes: [prize] }
+  expect(pairTicketReward(state, false, false)?.token).toBe('native')
+  expect(pairTicketReward(state, true, false)?.token).toBeNull()
+  expect(pairTicketReward({ ...base, nativePrizes: [{ ...prize, condition: 'raffle' }] }, false, false)).toBeNull()
+  expect(pairTicketReward({ ...base, nativePrizes: [{ ...prize, state: 'delivered' }] }, false, false)).toBeNull()
+  expect(pairTicketReward({ ...base, prizeOutcome: 'lost' }, false, false)?.token).toBeUndefined()
+  expect(pairTicketReward({ ...base, prizes: [{ kind: 'validation', token: 'legacy', delivered: false }] }, false, false))
+    .toMatchObject({ token: 'legacy', prizeName: 'Premio por pareja' })
 })

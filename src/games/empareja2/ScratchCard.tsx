@@ -1,100 +1,105 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import './match.css'
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import qrcode from 'qrcode-generator'
+import { erase, paintFoil, prizeHeight, width } from './scratchFoil'
+import './scratch.css'
 
-const width = 640
-const height = 288
-const radius = 47
-const step = 16
-const threshold = 0.46
-type Point = { x: number; y: number }
-
-// Count unique cells along the whole stroke, including gaps between touch events.
-// This avoids synchronous canvas readbacks on every frame on mobile.
-export function scratchStroke(cells: Set<number>, from: Point, to: Point) {
-  const dx = to.x - from.x, dy = to.y - from.y
-  const lengthSquared = dx * dx + dy * dy
-  for (let y = step / 2; y < height; y += step) {
-    for (let x = step / 2; x < width; x += step) {
-      const t = lengthSquared ? Math.max(0, Math.min(1, ((x - from.x) * dx + (y - from.y) * dy) / lengthSquared)) : 0
-      if ((x - from.x - t * dx) ** 2 + (y - from.y - t * dy) ** 2 <= radius ** 2) cells.add(y * width + x)
-    }
-  }
-  return cells.size * step * step / (width * height)
+type TicketProps = {
+  english: boolean
+  revealed: boolean
+  onReveal: () => void
+  prizeName: string
+  token?: string | null
+  qrLabel?: string
+  message?: string
+  preview?: boolean
 }
 
-export default function ScratchCard({ english, onReveal, prizeName }: {
-  english: boolean
-  onReveal: () => void
-  prizeName?: string
-}) {
-  const foil = useRef<HTMLCanvasElement>(null)
-  const stroke = useRef<{ id: number; point: Point } | null>(null)
-  const cells = useRef(new Set<number>())
-  const [started, setStarted] = useState(false)
-  const [progress, setProgress] = useState(0)
-  useLayoutEffect(() => {
-    const ctx = foil.current?.getContext('2d')
-    if (!ctx) return
-    const metal = ctx.createLinearGradient(0, 0, width, height)
-    const stops = ['#747c90', '#d2d7e5', '#fcfcff', '#939fb1', '#e8eaf2', '#a8afc0']
-    stops.forEach((color, i) => metal.addColorStop(i / (stops.length - 1), color))
-    ctx.fillStyle = metal
-    ctx.fillRect(0, 0, width, height)
-    ctx.fillStyle = '#30354e24'
-    for (let y = 0; y < height; y += 14) {
-      for (let x = y % 28 / 2; x < width; x += 14) ctx.fillRect(x, y, 3, 3)
-    }
-  }, [])
+function TicketCode({ value, label }: { value: string; label: string }) {
+  // Render on device, including a four-module quiet zone. Never send the claim token to an image service.
+  const source = useMemo(() => {
+    const code = qrcode(0, 'M')
+    code.addData(value)
+    code.make()
+    return code.createDataURL(6, 24)
+  }, [value])
+  return <img alt={label} src={source} draggable={false} />
+}
 
-  const scratch = (event: PointerEvent<HTMLCanvasElement>) => {
-    const canvas = event.currentTarget
-    const box = canvas.getBoundingClientRect()
-    if (!box.width || !box.height) return
-    const point = { x: (event.clientX - box.left) * width / box.width, y: (event.clientY - box.top) * height / box.height }
+export default function ScratchCard({ english, revealed, onReveal, prizeName, token, qrLabel, message, preview }: TicketProps) {
+  const prize = useRef<HTMLCanvasElement>(null)
+  const code = useRef<HTMLCanvasElement>(null)
+  const stroke = useRef<{ id: number; point: { x: number; y: number } } | null>(null)
+  const cells = useRef({ prize: new Set<number>(), code: new Set<number>() })
+  const [started, setStarted] = useState(false)
+  const [readable, setReadable] = useState(false)
+  useLayoutEffect(() => {
+    if (revealed) return
+    stroke.current = null
+    cells.current.prize.clear()
+    cells.current.code.clear()
+    setStarted(false)
+    setReadable(false)
+    if (prize.current) paintFoil(prize.current)
+    if (code.current) paintFoil(code.current)
+  }, [revealed])
+
+  const scratch = (event: PointerEvent<HTMLDivElement>) => {
+    if (revealed || !prize.current || !code.current) return
+    const point = { x: event.clientX, y: event.clientY }
     if (event.type === 'pointerdown') {
-      if (stroke.current || event.button !== 0) return
-      canvas.setPointerCapture?.(event.pointerId)
+      if (stroke.current || event.button !== 0 || (event.target !== prize.current && event.target !== code.current)) return
+      event.currentTarget.setPointerCapture?.(event.pointerId)
       stroke.current = { id: event.pointerId, point }
       setStarted(true)
     }
     const current = stroke.current
     if (!current || current.id !== event.pointerId) return
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      ctx.globalCompositeOperation = 'destination-out'
-      ctx.lineWidth = radius * 2
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.moveTo(current.point.x, current.point.y)
-      ctx.lineTo(point.x, point.y)
-      ctx.stroke()
-    }
-    const fraction = scratchStroke(cells.current, current.point, point)
+    if (!readable && erase(prize.current, cells.current.prize, current.point, point) >= .5) setReadable(true)
+    const fraction = erase(code.current, cells.current.code, current.point, point)
     current.point = point
-    setProgress(Math.round(fraction / threshold * 100))
-    if (fraction >= threshold) {
+    if (fraction >= .56) {
       stroke.current = null
       onReveal()
     }
   }
-  const end = (event: PointerEvent<HTMLCanvasElement>) => {
+  const end = (event: PointerEvent<HTMLDivElement>) => {
     if (stroke.current?.id === event.pointerId) stroke.current = null
   }
+
+  const qr = preview ? (message ? null : 'EMPAREJA2-DEMO-NOT-VALID') : token
+  const hint = english ? 'Swipe to scratch' : 'Desliza para rascar'
+  const done = preview ? (english ? 'Preview only. No prize is awarded.' : 'Simulación sin premio real')
+    : qr ? (english ? 'Show this QR to claim your prize' : 'Muestra este QR para canjear tu premio')
+    : (english ? 'Pair validated!' : '¡Pareja válida!')
   return <section className="pair-ticket" aria-label={english ? 'Scratch card' : 'Rasca de premios'}>
-    <img alt="EMPAREJA2" src="/images/empareja2-logo.svg" />
-    <h2>{english ? 'Scratch to reveal' : 'Rasca y descubre'}</h2>
-    <div className="pair-foil" aria-hidden="true">
-      <strong>{prizeName || '✦'}</strong>
-      <canvas ref={foil} width={width} height={height} onPointerDown={scratch} onPointerMove={scratch}
-        onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} />
-      {!started && <span>
-        <svg width="37" height="31" viewBox="0 0 42 32" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round">
-          <path d="M3 19 24 4 9 26 37 7 22 28 39 18" />
-        </svg>
-        {english ? 'Scratch here' : 'Rasca aquí'}
-      </span>}
+    <div className="ticket-print">
+      <img className="ticket-art" alt={english ? 'Scratch to win' : 'Rasca tu premio'}
+        src={english ? '/games/empareja2/rasca-en.webp' : '/games/empareja2/rasca-es.webp'} draggable={false} />
+      <div className="ticket-fields" onPointerDown={scratch} onPointerMove={scratch} onPointerUp={end}
+        onPointerCancel={end} onLostPointerCapture={end}>
+        <div className="ticket-prize">
+          <strong aria-live="polite" aria-hidden={!readable && !revealed} data-long={prizeName.length > 22}>{prizeName}</strong>
+          <canvas ref={prize} width={width} height={prizeHeight} aria-hidden="true" data-cleared={readable || revealed} />
+        </div>
+        <div className="ticket-code">
+          <div className="ticket-paper" aria-hidden={!revealed}>
+            {qr ? <TicketCode value={qr} label={qrLabel || 'QR ' + prizeName} /> : <span>{message}</span>}
+          </div>
+          <canvas ref={code} width={width} height={width} aria-hidden="true" data-cleared={revealed} />
+          {!started && !revealed && <svg className="ticket-gesture" viewBox="0 0 64 72" aria-hidden="true">
+            <circle cx="23" cy="15" r="13" fill="#ffdf4a" stroke="#fff" strokeWidth="3" />
+            <path fill="white" stroke="#160b04" strokeWidth="3.5" strokeLinejoin="round"
+              d="M17 39V14a6 6 0 0 1 12 0v15a6 6 0 0 1 11 2q8-3 10 5 10-1 10 9c0 12-4 14-7 22H24L6 46q-5-10 5-10z" />
+          </svg>}
+        </div>
+      </div>
+      <div className="ticket-hint" aria-live="polite">
+        {revealed ? done : readable ? (english ? 'Scratch the square below' : 'Rasca el cuadrado de abajo') : hint}
+      </div>
     </div>
-    <div className="pair-ticket-meter"><i style={{ width: progress + '%' }} /></div>
-    <button type="button" onClick={onReveal}>{english ? 'Reveal without scratching' : 'Ver resultado sin rascar'}</button>
+    <div className="ticket-action">
+      {revealed ? (prizeName.length > 40 && <span>{prizeName}</span>)
+        : <button type="button" onClick={onReveal}>{english ? 'Reveal without scratching' : 'Ver resultado sin rascar'}</button>}
+    </div>
   </section>
 }

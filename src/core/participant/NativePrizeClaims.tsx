@@ -7,8 +7,10 @@ import { useParticipantLanguage } from './participantLanguage'
 import PrizeEmailNotice from './PrizeEmailNotice'
 import ParticipantInstagramFollow from './ParticipantInstagramFollow'
 
-export default function NativePrizeClaims({ gameId, playerToken, initialAwards, initialUnavailable = [], initialEmailOnly = false, initialInstagram = null, refreshOnMount = false, onOutcomeChange, onDelivered }: {
+export default function NativePrizeClaims({ gameId, playerToken, ticketAwardId, initialAwards, initialUnavailable = [], initialEmailOnly = false, initialInstagram = null, refreshOnMount = false, onOutcomeChange, onDelivered }: {
   gameId: string; playerToken: string; initialAwards: NativePrizeAward[]
+  /** Already displayed on the active scratch ticket. Keep other awards and delivery updates. */
+  ticketAwardId?: string
   initialUnavailable?: NonNullable<PlayerResponse['prizeUnavailable']>
   initialEmailOnly?: boolean
   initialInstagram?: PlayerResponse['instagram'] | null
@@ -69,7 +71,8 @@ export default function NativePrizeClaims({ gameId, playerToken, initialAwards, 
       document.removeEventListener('visibilitychange', refreshIfVisible)
     }
   }, [gameId, playerToken, onOutcomeChange, refreshVersion, refreshOnMount])
-  return <NativeAwardList awards={awards} unavailable={unavailable} emailOnly={emailOnly} error={error}
+  const remaining = ticketAwardId ? awards.filter(award => award.id !== ticketAwardId) : awards
+  return <NativeAwardList awards={remaining} unavailable={unavailable} emailOnly={emailOnly} error={error}
     gameId={gameId} playerToken={playerToken} instagram={instagram} instagramDm={instagramDm}
     onInstagramChange={setInstagram} onRefresh={() => setRefreshVersion(version => version + 1)} />
 }

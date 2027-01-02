@@ -21,6 +21,7 @@ import ValidateView from './ValidateView'
 import ResultView from './ResultView'
 import PairEncounter from '../../games/empareja2/PairEncounter'
 import ScratchCard from '../../games/empareja2/ScratchCard'
+import { pairTicketReward } from '../../games/empareja2/pairTicketReward'
 import NativePrizeClaims from './NativePrizeClaims'
 import T1merParticipantPlay from '../../games/t1mer/ParticipantPlay'
 import T1merParticipantResult from '../../games/t1mer/ParticipantResult'
@@ -502,14 +503,10 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const match = gameType === 'EMPAREJA2' && step === 'result' && empareja2Controller.result?.validated
     ? empareja2Controller.assignment : null
   const showEncounter = match && matchStep === 'encounter' && !prefersReducedMotion
-  const validationPrize = empareja2Controller.prizes.find(p => p.kind === 'validation' && !p.delivered)
-  const nativePrize = empareja2Controller.nativePrizes.find(p => p.state !== 'delivered' && p.condition !== 'raffle')
-  const scratch = match && matchStep !== 'result' && !showEncounter && Boolean(
-    validationPrize || nativePrize || empareja2Controller.prizeUnavailable.some(p => p.condition === 'validation')
-    || (empareja2Controller.prizeOutcome === 'lost' && !empareja2Controller.prizeUnavailable.length)
-    || (empareja2Controller.prizeOutcome === 'pending' && !empareja2Controller.prizesError
-      && Boolean(empareja2Controller.prizeCatalog?.validation))
-  )
+  const ticket = match && !showEncounter
+    ? pairTicketReward(empareja2Controller, prizeEmailOnly, language === 'en', currentGameMeta?.prizeCatalog?.validation?.name)
+    : null
+  const scratch = ticket && matchStep !== 'result'
   const handleEmpareja2WebglStatusChange = useCallback((status: Empareja2GraphicsStatus) => {
     setEmpareja2WebglStatus(status)
     if (status === 'unavailable' || status === 'lost') {
@@ -1575,14 +1572,15 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   {step === 'result' && gameType === 'RULETA' && ruletaResult && (
                     <RuletaParticipantResult result={ruletaResult} prizeOutcome={prizeOutcome} />
                   )}
-                  {scratch && <ScratchCard english={language === 'en'}
-                    prizeName={nativePrize?.name ?? (validationPrize ? empareja2Controller.prizeCatalog?.validation?.name : undefined)}
-                    onReveal={() => setMatchStep('result')} />}
+                  {ticket && <ScratchCard english={language === 'en'} {...ticket}
+                    revealed={!scratch} onReveal={() => setMatchStep('result')} />}
                   {!scratch && step === 'result' && gameType === 'EMPAREJA2' && empareja2Controller.result && (
                     <Empareja2ParticipantResult
                       result={empareja2Controller.result}
                       prizeOutcome={empareja2Controller.prizeOutcome}
-                      prizes={empareja2Controller.prizes}
+                      prizes={ticket?.token
+                        ? empareja2Controller.prizes.filter(p => p.kind !== 'validation' || p.token !== ticket.token)
+                        : empareja2Controller.prizes}
                       prizeCatalog={empareja2Controller.prizeCatalog ?? currentGameMeta?.prizeCatalog}
                       loading={empareja2Controller.prizesLoading}
                       loadError={empareja2Controller.prizesError}
@@ -1693,6 +1691,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                       key={`${gameId}:${playerToken}:${nativePrizeVersion}`}
                       gameId={gameId}
                       playerToken={playerToken}
+                      ticketAwardId={ticket?.ticketAwardId}
                       initialAwards={match ? empareja2Controller.nativePrizes : nativeAwards}
                       initialUnavailable={match ? empareja2Controller.prizeUnavailable : prizeUnavailable}
                       initialEmailOnly={match && empareja2Controller.prizeNotification

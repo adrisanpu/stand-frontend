@@ -234,7 +234,8 @@
 .pair-picker i { font-style:normal; margin-left:5px; }
 .pair-picker select { position:absolute; inset:0; opacity:0; width:100%; height:100%; }
 .pair-picker option { background:#171719; color:white; }
-.story-scene > :is(.pair-match,.pair-ticket,.pair-demo-reward) { width:min(calc(100% - 32px),490px); }
+.story-scene > .pair-match { width:min(calc(100% - 32px),490px); }
+.story-scene > .pair-ticket { width:min(calc(100% - 32px), 424px, max(260px, (100dvh - 260px) / 1.5)); }
 .story-replay { gap:8px; width:100%; }
 .story-replay button:first-child { background:#ff981f; color:#101011; font-weight:700; }
 .story-play:has(.pair-match) .story-tools { gap:10px; padding:0 12px; }

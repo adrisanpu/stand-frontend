@@ -99,6 +99,7 @@ export function useEmpareja2Controller({
   const syncedRef = useRef(false)
   const pendingQrRef = useRef(false)
   pendingQrRef.current = prizes.some((prize) => !prize.delivered) || prizeOutcome === 'pending'
+    || nativePrizes.some(prize => prize.state === 'available' && prize.token)
   const notifyValidated = useCallback(() => {
     if (validatedNotifiedRef.current) return
     validatedNotifiedRef.current = true

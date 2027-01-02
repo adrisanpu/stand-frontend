@@ -61,7 +61,7 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
   const [logoAttempt, setLogoAttempt] = useState(0)
   const tabId = useId()
   const prize = state.prizes.find(item => item.id === selected) ?? state.prizes[0]
-  const scratch = gameType === 'EMPAREJA2' && prize && revealedId !== prize.id
+  const scratch = gameType === 'EMPAREJA2' && prize
   const raffle = state.status === 'ready' ? state.raffle : undefined
   useEffect(() => {
     if (!channels?.email) setTab('phone')
@@ -130,8 +130,16 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
             {frameStatus === 'ready' && <ParticipantPhonePreview gameType={gameType} screen="play" language={language} {...frame}
                 label={t('Vista previa del premio en móvil', 'Phone prize preview')}>
                 <section className="space-y-3">
-                  {scratch && prize ? <ScratchCard key={prize.id} english={language === 'en'} prizeName={prize.name}
-                    onReveal={() => setRevealedId(prize.id)} /> : <>
+                  {scratch && prize ? <>
+                    <ScratchCard key={prize.id} english={language === 'en'} prizeName={prize.name} preview
+                      message={channels.play ? undefined : channels.email
+                        ? t('Revisa tu correo para ver tu premio.', 'Check your email for your prize.')
+                        : t('Sigue la cuenta y abre el chat para recibir tu premio.', 'Follow the account and open the chat to receive your prize.')}
+                      revealed={revealedId === prize.id} onReveal={() => setRevealedId(prize.id)} />
+                    {revealedId === prize.id && <button type="button" className="underline" onClick={() => setRevealedId(null)}>
+                      {t('Repetir rasca', 'Try scratching again')}
+                    </button>}
+                  </> : <>
                   <h2 className="text-lg font-bold">{language === 'es' ? 'Tus premios' : 'Your prizes'}</h2>
                   {prize && <article className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center ${
                     ['STACK', 'BASKET', 'DRIVE', 'CROSS'].includes(gameType) ? 'border-white/10 bg-black/20' : 'border-current/20'
@@ -141,9 +149,6 @@ export default function PrizeDeliveryPreview({ state, channels, gameType, frame,
                     {channels.play ? <ExampleQr compact={!!raffle} /> : channels.email ? <PrizeEmailNotice />
                       : <p>{t('Sigue la cuenta y abre el chat para recibir tu premio.', 'Follow the account and open the chat to receive your prize.')}</p>}
                   </article>}
-                  {gameType === 'EMPAREJA2' && prize && <button type="button" className="underline" onClick={() => setRevealedId(null)}>
-                    {t('Repetir rasca', 'Try scratching again')}
-                  </button>}
                   </>}
                   {raffle && <RafflePreview prize={raffle} instagram={channels.instagram === true} language={language} />}
                 </section>

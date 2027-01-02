@@ -1126,9 +1126,11 @@ describe('ParticipantShell STACK integration', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Validate pair' }))
       expect(await screen.findByText('It’s a match!')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+      const ticket = await screen.findByLabelText('Scratch card')
       fireEvent.click(await screen.findByRole('button', { name: 'Reveal without scratching' }))
+      expect(screen.getByLabelText('Scratch card')).toBe(ticket)
       expect(await screen.findByText('Pair validated!')).toBeInTheDocument()
-      expect(await screen.findByRole('img', { name: 'QR Pair prize' })).toHaveAttribute('src', expect.stringContaining('data=prize-token'))
+      expect(await screen.findByRole('img', { name: 'QR Pair prize' })).toHaveAttribute('src', expect.stringMatching(/^data:image\//))
       expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name: /Wallet/ })).not.toBeInTheDocument()
@@ -1537,7 +1539,23 @@ describe('ParticipantShell STACK integration', () => {
     expect(await screen.findByRole('img', { name: 'QR Gorra' })).toBeInTheDocument()
     fireEvent(document, new Event('visibilitychange'))
     await act(async () => {})
-    expect(screen.queryByText('Rasca y descubre')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Rasca de premios')).toContainElement(screen.getByRole('img', { name: 'QR Gorra' }))
+    expect(screen.queryByRole('button', { name: 'Ver resultado sin rascar' })).toBeNull()
+    expect(document.querySelector('video')).toBeNull()
+  })
+
+  it('restores a confirmed validation QR on the same revealed ticket without replaying the encounter', async () => {
+    mockGame('EMPAREJA2', 'mobile', 'web')
+    const pair = { ...pairAssignment, validated: true }
+    savePlayerSession('GAME1234', 'token', pair)
+    vi.mocked(publicApi.getPlayer).mockResolvedValue({
+      ...playerResponse('EMPAREJA2', pair),
+      nativePrizes: [{ id: 'native', name: 'Gorra', state: 'available', token: 'native-restore' }],
+    })
+    renderParticipant()
+    const ticket = await screen.findByLabelText('Rasca de premios')
+    expect(ticket).toContainElement(screen.getByRole('img', { name: 'QR Gorra' }))
+    expect(screen.queryByRole('button', { name: 'Ver resultado sin rascar' })).toBeNull()
     expect(document.querySelector('video')).toBeNull()
   })
 
