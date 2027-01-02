@@ -5,6 +5,7 @@ import type { Empareja2SceneController, Empareja2SceneOptions } from './empareja
 
 const { createEmpareja2SceneMock, sceneHandle } = vi.hoisted(() => {
   const handle: Empareja2SceneController = {
+    landingPoint: () => ({ x: 90, y: 180, width: 140, angle: 0, face: document.createElement('canvas') }),
     updateState: vi.fn(),
     dispose: vi.fn(),
   }
@@ -88,10 +89,25 @@ describe('Empareja2Stage', () => {
     expect(sceneHandle.dispose).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps large catalogs selectable without filling the texture cache during preload', () => {
+    const catalogPairs = Array.from({ length: 34 }, (_, i) => ({
+      characters: [
+        { name: 'A', imageUrl: 'blob:left-' + i },
+        { name: 'B', imageUrl: 'blob:right-' + i },
+      ] as typeof samplePairs[number]['characters'],
+    }))
+    render(<Empareja2Stage {...baseProps} phase="overlay_locked" paused={false} reducedMotion={false}
+      config={{ catalogPairs, assignment: sampleAssignment }} />)
+    const { initialState } = createEmpareja2SceneMock.mock.calls[0][0]
+    expect(initialState.catalogPairs).toHaveLength(34)
+    expect(initialState.preloadUrls).toHaveLength(14)
+    expect(initialState.preloadUrls).toContain(sampleAssignment.partnerCharacter.imageUrl)
+  })
+
   it('preloads assigned artwork during the reveal and forwards scene readiness', () => {
     const onAssetsReady = vi.fn()
     render(<Empareja2Stage {...baseProps} phase="overlay_locked" paused={false} reducedMotion={false}
-      config={{ catalogPairs: samplePairs, catalogStatus: 'ready', assignment: sampleAssignment, revealDelayMs: 1000, onAssetsReady }} />)
+      config={{ catalogPairs: samplePairs, catalogStatus: 'ready', assignment: sampleAssignment, onRevealComplete: vi.fn(), onAssetsReady }} />)
     const options = createEmpareja2SceneMock.mock.calls[0][0]
     expect(options.initialState).toEqual(expect.objectContaining({
       catalogSettled: true,
@@ -147,44 +163,70 @@ describe('Empareja2Stage', () => {
     expect(onSubmitPartnerCode).toHaveBeenCalledWith('1234')
   })
 
-  it('keeps cycling until five seconds after play even when the assignment arrived before play', () => {
-    vi.useFakeTimers()
-    const config = { catalogPairs: samplePairs, assignment: sampleAssignment, revealDelayMs: 5000 }
+  it('lands on the assigned pair in five seconds without restarting on a refresh', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+    const config = { catalogPairs: samplePairs, assignment: sampleAssignment, onRevealComplete: vi.fn() }
     const { rerender } = render(
       <Empareja2Stage {...baseProps} phase="overlay_locked" paused={false} reducedMotion={false} config={config} />,
     )
-    expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({
-      assignment: null, catalogPairs: samplePairs, interactive: false,
-    }))
-    act(() => { vi.advanceTimersByTime(6000) })
-    expect(screen.queryByRole('button', { name: 'Ampliar Mortadelo' })).not.toBeInTheDocument()
-
+    expect(screen.queryByRole('button', { name: 'Girar ruleta' })).not.toBeInTheDocument()
     rerender(<Empareja2Stage {...baseProps} phase="playing" paused={false} reducedMotion={false} config={config} />)
-    act(() => { vi.advanceTimersByTime(4999) })
-    expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({ assignment: null }))
-    expect(screen.queryByRole('button', { name: 'Validar pareja' })).not.toBeInTheDocument()
-
-    // A server refresh must neither reveal early nor restart the animation.
+    fireEvent.click(screen.getByRole('button', { name: 'Girar ruleta' }))
+    const winningPortrait = document.querySelector('.reel-self canvas')
+    expect(winningPortrait).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(4999))
+    expect(screen.queryByText('¡Os ha tocado!')).not.toBeInTheDocument()
     rerender(<Empareja2Stage {...baseProps} phase="playing" paused={false} reducedMotion={false}
       config={{ ...config, assignment: { ...sampleAssignment } }} />)
-    act(() => { vi.advanceTimersByTime(1) })
+    act(() => vi.advanceTimersByTime(1))
+    expect(screen.getByText('Mortadelo y Filemón')).toBeInTheDocument()
+    expect(document.querySelector('.reel-self canvas')).toBe(winningPortrait)
+    act(() => vi.advanceTimersByTime(1550))
+    expect(screen.getByRole('heading', { name: 'Tú eres Mortadelo' })).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(850))
+    expect(screen.queryByRole('button', { name: 'Validar pareja' })).not.toBeInTheDocument()
+    const hero = document.querySelector<HTMLElement>('.reel-self')!
+    expect(hero.querySelector('canvas')).toBe(winningPortrait)
+    hero.getBoundingClientRect = () => new DOMRect(50, 180, 230, 230)
+    fireEvent.click(screen.getByRole('button', { name: /Empezar búsqueda/ }))
+    expect(config.onRevealComplete).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('.reel-flight')).toHaveAttribute('data-transition', 'trail')
+    rerender(<Empareja2Stage {...baseProps} phase="playing" paused={false} reducedMotion={false}
+      config={{ ...config, onRevealComplete: undefined }} />)
     expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({
-      assignment: sampleAssignment, interactive: true,
+      arriving: true, assignment: sampleAssignment,
     }))
-    expect(screen.getByRole('button', { name: 'Ampliar Mortadelo' })).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(1100))
+    expect(document.querySelector('.reel-flight')).toBeNull()
     expect(screen.getByRole('button', { name: 'Validar pareja' })).toBeInTheDocument()
     expect(createEmpareja2SceneMock).toHaveBeenCalledTimes(1)
   })
 
-  it.each([
-    { phase: 'playing' as const, reducedMotion: true },
-    { phase: 'finished' as const, reducedMotion: false },
-  ])('skips the reveal delay for $phase with reducedMotion=$reducedMotion', ({ phase, reducedMotion }) => {
-    render(<Empareja2Stage {...baseProps} phase={phase} paused={false} reducedMotion={reducedMotion}
-      config={{ catalogPairs: samplePairs, assignment: sampleAssignment, revealDelayMs: 5000 }} />)
-    expect(sceneHandle.updateState).toHaveBeenLastCalledWith(expect.objectContaining({
-      assignment: sampleAssignment,
-    }))
+  it('honors the selected time and smooth transition in the preview', () => {
+    vi.useFakeTimers()
+    const config = { storybook: true, assignment: sampleAssignment, onRevealComplete: vi.fn() }
+    render(<Empareja2Stage {...baseProps} phase="playing" paused={false} reducedMotion={false} config={config} />)
+    fireEvent.change(screen.getByLabelText('Duración de la ruleta'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Suave' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Toca o desliza' }))
+    act(() => vi.advanceTimersByTime(3000))
+    expect(screen.getByText('¡Os ha tocado!')).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(1550))
+    act(() => vi.advanceTimersByTime(850))
+    const hero = document.querySelector<HTMLElement>('.reel-self')!
+    hero.getBoundingClientRect = () => new DOMRect(50, 180, 230, 230)
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar con mi personaje' }))
+    expect(config.onRevealComplete).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('.reel-flight')).toHaveAttribute('data-transition', 'glide')
+  })
+
+  it('removes the spin with reduced motion and skips completed games', () => {
+    const config = { assignment: sampleAssignment, onRevealComplete: vi.fn() }
+    const { rerender } = render(<Empareja2Stage {...baseProps} phase="playing" paused={false}
+      reducedMotion config={config} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Girar ruleta' }))
+    expect(screen.getByRole('heading', { name: 'Tú eres Mortadelo' })).toBeInTheDocument()
+    rerender(<Empareja2Stage {...baseProps} phase="finished" paused={false} reducedMotion={false} config={config} />)
     expect(screen.getByRole('button', { name: 'Ampliar Mortadelo' })).toBeInTheDocument()
   })
 

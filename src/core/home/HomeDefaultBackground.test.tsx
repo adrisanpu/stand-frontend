@@ -6,7 +6,8 @@ import HomeDefaultBackground, { homeDefaultImage } from './HomeDefaultBackground
 import HomeCanvas from './HomeCanvas'
 
 const mocks = vi.hoisted(() => ({ stage: vi.fn(), dispose: vi.fn(), start: vi.fn(), createStack: vi.fn() }))
-vi.mock('../gameRuntime/registry', () => ({
+vi.mock('../gameRuntime/registry', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../gameRuntime/registry')>(),
   getGameModule: () => ({ StageComponent: FakeStage }),
 }))
 vi.mock('../../games/stack/stackScene', () => ({ createStackScene: mocks.createStack }))

@@ -5,6 +5,10 @@ export type Empareja2GraphicsStatus = 'loading' | 'ready' | 'lost' | 'unavailabl
 export interface Empareja2CharacterCard {
   name: string
   imageUrl?: string | null
+  illustrated?: boolean
+  fallbackUrl?: string | null
+  sceneUrl?: string
+  portraitFrame?: [scale: number, x?: number, y?: number]
 }
 
 export interface Empareja2CatalogPair {
@@ -37,10 +41,12 @@ export interface Empareja2ValidationFeedback {
 }
 
 export interface Empareja2StageConfig {
+  storybook?: boolean
   /** Confirmed server/preview character assignment. Null before assignment (triggers pre-assignment catalog rotation). */
   assignment: Empareja2AssignmentState | null
-  /** Presentation-only catalog rotation after leaving the preplay overlay. Defaults to no delay. */
-  revealDelayMs?: number
+  /** While present, the reel must land on this player's confirmed assignment. */
+  onRevealComplete?: () => void
+  onPreviewEncounter?: () => void
   /** Sanitized real event catalog pairs (or local sample pairs in admin preview) for pre-assignment animation. */
   catalogPairs?: readonly Empareja2CatalogPair[]
   catalogStatus?: 'idle' | 'loading' | 'ready' | 'error'

@@ -29,6 +29,8 @@ import CrossPreview from '../../games/cross/CrossPreview'
 import { isCrossConfig } from '../../games/cross/crossTypes'
 import { useLocalDrivePreviewController } from '../../games/drive/useDriveController'
 import Empareja2Stage from '../../games/empareja2/Empareja2Stage'
+import PairEncounter from '../../games/empareja2/PairEncounter'
+import { encounterClip } from '../../games/empareja2/storyCards'
 import { createLocalEmpareja2PreviewAdapter, type LocalEmpareja2PreviewSimulation } from '../../games/empareja2/empareja2Adapter'
 import { EMPAREJA2_PREVIEW_SAMPLE_PAIRS, type Empareja2CatalogPair, type Empareja2StageResult, type Empareja2ValidationFeedback } from '../../games/empareja2/empareja2Types'
 import { mobileActionClass } from '../participant/useMobilePlay'
@@ -524,6 +526,18 @@ function LetrasPreview({ settings, theme }: { settings: PreviewSettings; theme?:
 
 function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; theme?: GameStageTheme }) {
   const { language, t } = useOperatorLanguage()
+  const story = settings.storybook === true
+  const [sealed, setSealed] = useState(story && settings.showCards !== true)
+  const [replay, setReplay] = useState(0)
+  const [still, setStill] = useState(false)
+  useEffect(() => {
+    if (!story || !window.matchMedia) return
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setStill(preference.matches)
+    update()
+    preference.addEventListener('change', update)
+    return () => preference.removeEventListener('change', update)
+  }, [story])
   const count = Math.max(1, Number(settings.numPairs) || 1)
   const usesCatalog = Array.isArray(settings.catalogPairs) && settings.catalogPairs.length > 0
   const samplePairs = useMemo<readonly Empareja2CatalogPair[]>(() => {
@@ -533,6 +547,7 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
   }, [count, settings.catalogPairs])
 
   const adapter = useMemo(() => createLocalEmpareja2PreviewAdapter(samplePairs), [samplePairs])
+  const clip = story && encounterClip(samplePairs[0])
   const [viewMode, setViewMode] = useState<'assigned' | 'pre_assign'>('assigned')
   const [simMode, setSimMode] = useState<LocalEmpareja2PreviewSimulation>('ok')
   const [validated, setValidated] = useState(false)
@@ -571,14 +586,50 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
     setFeedback(null)
   }
 
+  const resetTrial = () => {
+    setSealed(story)
+    setValidated(false)
+    setSimulatedOutcome('not_applicable')
+    setViewMode('assigned')
+    setFeedback(null)
+    setSimMode('ok')
+    setReplay(value => value + 1)
+  }
+
+  const controls = (
+    <div className="pair-options">
+      <button type="button" onClick={resetTrial}>{t('Reiniciar prueba', 'Reset preview')}</button>
+      <button type="button" onClick={() => {
+        setViewMode(viewMode === 'assigned' ? 'pre_assign' : 'assigned')
+        setFeedback(null)
+      }}>{viewMode === 'assigned' ? t('Ver rotación', 'Show rotation') : t('Ver pareja', 'Show pair')}</button>
+      <select aria-label={t('Simular respuesta de validación', 'Simulate validation response')} value={simMode}
+        onChange={event => {
+          setSimMode(event.target.value as LocalEmpareja2PreviewSimulation)
+          setFeedback(null)
+        }}>
+        <option value="ok">{t('Validación normal (1001)', 'Normal validation (1001)')}</option>
+        <option value="wrong_pair">{t('Pareja incorrecta', 'Wrong pair')}</option>
+        <option value="network">{t('Error de red', 'Network error')}</option>
+        <option value="ambiguous">{t('Error ambiguo', 'Ambiguous error')}</option>
+      </select>
+    </div>
+  )
+
   return (
-    <div className="relative flex h-full w-full flex-col">
-      <div className="relative flex-1 min-h-0 w-full">
-        <Empareja2Stage
+    <div className={story ? 'story-play' : 'relative flex h-full w-full flex-col'}>
+      {story && !sealed && <div key={replay} className="story-title">
+        <div><i/> EMPAREJA2 <i/></div>
+        <h1>{validated ? t('¡Pareja encontrada!', 'It’s a match!') : t('Encuentra a tu pareja', 'Find your match')}</h1>
+      </div>}
+      <div className={story ? 'story-scene' : 'relative flex-1 min-h-0 w-full'}>
+        {clip && validated ? <PairEncounter key={replay} clip={clip} pair={samplePairs[0]}
+          still={still} english={language === 'en'} /> : <Empareja2Stage
+          key={replay}
           contractVersion={GAME_MODULE_CONTRACT_VERSION}
           phase={validated ? 'finished' : viewMode === 'pre_assign' ? 'overlay_locked' : 'playing'}
           paused={false}
-          reducedMotion={false}
+          reducedMotion={still}
           theme={theme ?? {
             primary: '#1f1b16',
             accent: '#8a7e6d',
@@ -591,6 +642,9 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
           }}
           player={{ displayName: 'Alex', validationCode: adapter.ownCode }}
           config={{
+            storybook: story,
+            onRevealComplete: sealed ? () => setSealed(false) : undefined,
+            onPreviewEncounter: clip ? () => { setSealed(false); setValidated(true) } : undefined,
             assignment,
             catalogPairs: adapter.getCatalogPairs(),
             catalogStatus: 'ready',
@@ -602,10 +656,42 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
           result={stageResult}
           prizeOutcome={simulatedOutcome}
           onComplete={() => {}}
-        />
+        />}
       </div>
 
-      <div data-simulation-controls className="relative z-10 space-y-2 border-t border-[#e2d9c8] bg-[#faf7f0]/95 px-3 py-2.5 text-center text-[#1f1b16]">
+      {story ? !sealed && <div data-simulation-controls className="story-tools">
+        {validated ? <>
+          <p role="status">{t('Pareja validada en modo prueba. No se entrega ningún premio.', 'Match confirmed in preview mode. No prize is awarded.')}</p>
+          <div className="story-replay">
+            {clip && <button type="button" onClick={() => setReplay(n => n + 1)}>{t('↻  Repetir encuentro', '↻  Replay encounter')}</button>}
+            <button type="button" onClick={resetTrial}>{t('Volver a jugar', 'Play again')}</button>
+            {!clip && <select aria-label={t('Simular desenlace de premio', 'Simulate prize outcome')} value={simulatedOutcome}
+              onChange={e => setSimulatedOutcome(e.target.value as PrizeOutcome)}>
+              <option value="not_applicable">{t('Neutral', 'Neutral')}</option>
+              <option value="pending">{t('Pendiente', 'Pending')}</option>
+              <option value="won">{t('Premio', 'Won')}</option>
+              <option value="lost">{t('Sin premio', 'Lost')}</option>
+            </select>}
+          </div>
+        </> : <>
+          {viewMode === 'assigned' ? <>
+            <span>{t('Código de prueba', 'Test code')} <b>1001</b></span>
+            <button type="button" className="story-watch" onClick={resetTrial}>{t('Repetir ruleta', 'Replay reel')}</button>
+            {clip && <button className="story-watch" type="button" onClick={() => setValidated(true)}>
+              <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M1 1L11 7 1 13Z"/></svg>
+              {t('Ver encuentro', 'Watch encounter')}
+            </button>}
+          </> : <button type="button" onClick={() => setViewMode('assigned')}>{t('Volver a mi pareja', 'Back to my pair')}</button>}
+          <details>
+            <summary aria-label={t('Opciones de prueba', 'Preview options')}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path d="M2 7H6M11 7H22M2 17H13M18 17H22"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+              </svg>
+            </summary>
+            {controls}
+          </details>
+        </>}
+      </div> : <div data-simulation-controls className="relative z-10 space-y-2 border-t border-[#e2d9c8] bg-[#faf7f0]/95 px-3 py-2.5 text-center text-[#1f1b16]">
         <p className="text-[11px] text-[#6b5f4f]">
           {count} {t('parejas simuladas. Pareja local: código', 'simulated pairs. Local partner: code')} {adapter.expectedPartnerCode}.{' '}
           {usesCatalog
@@ -669,7 +755,7 @@ function Empareja2Preview({ settings, theme }: { settings: PreviewSettings; them
             </div>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

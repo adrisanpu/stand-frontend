@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { EncounterVideo } from './PairEncounter'
+import { encounterForNames } from './storyCards'
 import type { PlayerPrize } from '../../api/publicApi'
 import type { PrizeOutcome } from '../../core/gameRuntime/contract'
 import { useParticipantLanguage } from '../../core/participant/participantLanguage'
@@ -13,6 +16,7 @@ const PRIZE_LABEL: Record<string, string> = {
 
 export interface Empareja2ParticipantResultProps {
   result: Empareja2StageResult
+  autoPlayEncounter?: boolean
   prizeOutcome: PrizeOutcome
   prizes?: PlayerPrize[]
   prizeCatalog?: PrizeCatalog
@@ -26,6 +30,8 @@ export interface Empareja2ParticipantResultProps {
  * Displays only server-confirmed pair validation and verifiable backend prizes (no ranking or scores).
  */
 export default function Empareja2ParticipantResult({
+  result,
+  autoPlayEncounter = false,
   prizeOutcome,
   prizes = [],
   prizeCatalog,
@@ -33,7 +39,11 @@ export default function Empareja2ParticipantResult({
   loadError = false,
   onRetryRefresh,
 }: Empareja2ParticipantResultProps) {
-  const { t } = useParticipantLanguage()
+  const { t, language } = useParticipantLanguage()
+  const { yourCharacterName, partnerCharacterName } = result
+  const clip = result.validated && encounterForNames(yourCharacterName, partnerCharacterName)
+  const [video, setVideo] = useState<'open' | 'closed' | 'failed'>(autoPlayEncounter ? 'open' : 'closed')
+  const english = language === 'en'
   const pending = prizes.filter((p) => !p.delivered)
   const delivered = prizes.filter((p) => p.delivered)
 
@@ -43,6 +53,34 @@ export default function Empareja2ParticipantResult({
         <span className="text-emerald-500" aria-hidden="true">✓</span>
         {t('¡Pareja válida!')}
       </h2>
+
+      {clip && (
+        <div className="space-y-1">
+          {video === 'open' && (
+            <EncounterVideo
+              clip={clip}
+              label={english
+                ? `${yourCharacterName} meets ${partnerCharacterName}`
+                : `Encuentro de ${yourCharacterName} y ${partnerCharacterName}`}
+              className="mx-auto max-h-[28dvh] w-full rounded-xl bg-black object-contain"
+              autoPlay
+              onError={() => setVideo('failed')}
+              onEnded={() => setVideo('closed')}
+            />
+          )}
+          {video === 'failed' && (
+            <p role="status" className="text-sm text-textSub">
+              {english ? 'Video unavailable' : 'No se pudo cargar el vídeo'}
+            </p>
+          )}
+          <button type="button" className="min-h-11 px-4 text-sm text-primary underline"
+            onClick={() => setVideo(video === 'open' ? 'closed' : 'open')}>
+            {video === 'open'
+              ? (english ? 'Skip video' : 'Saltar vídeo')
+              : (english ? 'Watch encounter' : 'Ver encuentro')}
+          </button>
+        </div>
+      )}
 
       {pending.length === 0 && delivered.length > 0 && (
         <p className="text-sm text-textSub">

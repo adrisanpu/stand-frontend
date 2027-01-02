@@ -18,10 +18,12 @@ import {
   Shape,
   SRGBColorSpace,
   Vector2,
+  Vector3,
   WebGLRenderer,
 } from 'three'
 import type { BufferGeometry, Material } from 'three'
 import { createSceneAssets } from '../sceneAssets'
+import { paintStoryCard } from './storyCards'
 import type { DefaultAssetSource } from '../defaultAssetSource'
 import type { VisualAssets } from '../visualScenario'
 import type {
@@ -47,6 +49,7 @@ export interface Empareja2SceneState {
   focusedCard: Empareja2CardSide | null
   reducedMotion: boolean
   tabHidden: boolean
+  arriving?: boolean
   interactive: boolean
   labels: Empareja2SceneLabels
   /** Images to download ahead of being shown. */
@@ -56,6 +59,7 @@ export interface Empareja2SceneState {
 }
 
 export interface Empareja2SceneOptions {
+  storybook?: boolean
   /** Called once, when the card surface and every known character image have loaded or failed. */
   onAssetsReady?: () => void
   demoImages?: ReadonlyMap<string, HTMLImageElement>
@@ -70,6 +74,7 @@ export interface Empareja2SceneOptions {
 }
 
 export interface Empareja2SceneController {
+  landingPoint?: () => { x: number; y: number; width: number; angle: number; face: HTMLCanvasElement }
   updateState(next: Empareja2SceneState): void
   dispose(): void
 }
@@ -417,7 +422,7 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
   geometries.push(bodyGeo)
 
   const bodyMat = new MeshStandardMaterial({
-    color: 0xffffff,
+    color: options.storybook ? 0x343436 : 0xffffff,
     roughness: 0.82,
     metalness: 0.02,
   })
@@ -582,16 +587,19 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
     ]
 
     for (const item of configs) {
-      const img = requestImage(item.card?.imageUrl)
+      const status = imageStatus(item.card?.imageUrl)
+      const img = requestImage(status === 'error' ? item.card?.fallbackUrl : item.card?.imageUrl)
       const isFocused = state.focusedCard === item.rig.side
       const hint = isAssigned && state.interactive
         ? (isFocused ? state.labels.zoomedHint : state.labels.tapToZoom)
         : ''
-      const status = imageStatus(item.card?.imageUrl)
       const sig = `${item.card?.name || ''}|${item.card?.imageUrl ? imageKey(item.card.imageUrl) : ''}|${img ? 'img' : status}|${item.role}|${hint}|${isFocused ? '1' : '0'}|${isAssigned ? '1' : '0'}`
       if (!force && item.rig.currentSignature === sig) continue
       item.rig.currentSignature = sig
-      drawCardFace(
+      if (options.storybook || (item.card?.illustrated && img)) {
+        paintStoryCard(item.rig.canvas, item.card, item.role, img, item.rig === selfRig,
+          state.labels.loadingCharacter, requestImage(item.card?.sceneUrl))
+      } else drawCardFace(
         item.rig.canvas,
         item.card,
         item.role,
@@ -649,6 +657,10 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
     }
     camera.position.y = isPortrait && state.assignment && state.interactive && !state.focusedCard ? -0.45 : 0.04
     if (isPortrait && !state.focusedCard && !options.demoImages) camera.position.y += 0.5
+    if (options.storybook) {
+      camera.position.y = 0
+      camera.position.z = Math.max(1.27, 1.91 / aspect) / Math.tan(vFovRad / 2)
+    }
     camera.updateProjectionMatrix()
   }
 
@@ -660,6 +672,20 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
     const baseY = isPortrait && state.assignment && state.interactive ? 0.42 : 0.06
     const idleFloat = state.reducedMotion ? 0 : Math.sin(elapsedSec * 1.45 + (isLeft ? 0 : Math.PI * 0.7)) * 0.04
     const idleYaw = state.reducedMotion ? 0 : Math.sin(elapsedSec * 0.85 + (isLeft ? 0 : 1.2)) * 0.035
+
+    if (options.storybook) {
+      const zoom = state.focusedCard === side
+      const other = !!state.focusedCard && !zoom
+      const enter = state.reducedMotion ? 0 : Math.max(0, 1 - elapsedSec / 0.72) ** 3
+      return {
+        x: zoom ? 0 : sign * (other ? 1.54 : 0.91 + enter * 0.55),
+        y: zoom ? 0 : idleFloat - enter * 0.45,
+        z: zoom ? 0.24 : other ? -0.75 : 0,
+        rotX: enter * 0.38, rotY: zoom ? 0 : sign * (enter * 1.55 + swapPulse * 0.42) + idleYaw,
+        rotZ: zoom ? 0 : -sign * (0.075 + enter * 0.2),
+        scale: zoom ? 1.12 : other ? 0.74 : 1,
+      }
+    }
 
     if (state.focusedCard === side) {
       return {
@@ -825,6 +851,20 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
   rafId = window.requestAnimationFrame(stepAnimation)
 
   return {
+    landingPoint() {
+      // Project the assigned card into screen coordinates for both camera layouts.
+      const bounds = canvas.getBoundingClientRect()
+      const pose = selfRig.pose
+      const center = new Vector3(pose.x, pose.y, pose.z).project(camera)
+      const edge = new Vector3(pose.x + CARD_WIDTH * pose.scale / 2, pose.y, pose.z).project(camera)
+      return {
+        x: bounds.left + (center.x + 1) * bounds.width / 2,
+        y: bounds.top + (1 - center.y) * bounds.height / 2,
+        width: Math.abs(edge.x - center.x) * bounds.width,
+        angle: -pose.rotZ,
+        face: selfRig.canvas,
+      }
+    },
     updateState(next: Empareja2SceneState) {
       if (disposed) return
       const assignmentChanged =
@@ -837,6 +877,11 @@ export function createEmpareja2Scene(options: Empareja2SceneOptions): Empareja2S
         swapPulse = 1
       }
 
+      if (next.arriving && !state.arriving) {
+        // The reveal already brings the cards into view. Avoid a competing entrance rotation.
+        elapsedSec = Math.max(elapsedSec, .72)
+        swapPulse = 0
+      }
       state = next
       if (pairsChanged && cycleIndex >= Math.max(1, state.catalogPairs.length)) {
         cycleIndex = 0

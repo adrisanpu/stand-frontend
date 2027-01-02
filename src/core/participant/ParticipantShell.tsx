@@ -141,6 +141,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
   const [ruletaSubmitError, setRuletaSubmitError] = useState<string | null>(null)
   const [ruletaStagePhase, setRuletaStagePhase] = useState<GameStagePhase>('overlay_locked')
   const [empareja2Assignment, setEmpareja2Assignment] = useState<Empareja2Assignment | null>(null)
+  const [autoPlayEncounter, setAutoPlayEncounter] = useState(false)
   const [empareja2SkipIntro, setEmpareja2SkipIntro] = useState(false)
   const [empareja2WebglStatus, setEmpareja2WebglStatus] = useState<Empareja2GraphicsStatus>('loading')
   const [empareja2WebglRetryKey, setEmpareja2WebglRetryKey] = useState(0)
@@ -202,9 +203,6 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
 
   const handleDismissOverlay = useCallback(() => {
     if (overlayDismissed || overlayExiting) return
-    if (gameType === 'EMPAREJA2' && empareja2Assignment) {
-      markEmpareja2IntroStarted(gameId, empareja2Assignment.playerId)
-    }
     if (prefersReducedMotion) {
       setOverlayDismissed(true)
       setT1merStagePhase('ready')
@@ -218,7 +216,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       setT1merStagePhase('ready')
       setRuletaStagePhase('ready')
     }, 260)
-  }, [overlayDismissed, overlayExiting, prefersReducedMotion, gameType, gameId, empareja2Assignment])
+  }, [overlayDismissed, overlayExiting, prefersReducedMotion])
 
   const handleRuletaSpin = useCallback(async () => {
     if (!playerToken || ruletaSpinInFlight.current) return
@@ -980,6 +978,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
       const skipIntro = Boolean(assignment.validated) || hasStartedEmpareja2Intro(gameId, assignment.playerId)
       setEmpareja2Assignment(assignment)
       setEmpareja2SkipIntro(skipIntro)
+      setAutoPlayEncounter(!assignment.validated)
       setOverlayDismissed(skipIntro)
       setOverlayExiting(false)
       setStep(assignment.validated ? 'result' : 'play')
@@ -1256,7 +1255,11 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
               : gameType === 'EMPAREJA2'
               ? {
                   assignment: empareja2Controller.assignment,
-                  revealDelayMs: empareja2SkipIntro ? 0 : 5000,
+                  onRevealComplete: empareja2SkipIntro ? undefined : () => {
+                    if (!empareja2Assignment) return
+                    markEmpareja2IntroStarted(gameId, empareja2Assignment.playerId)
+                    setEmpareja2SkipIntro(true)
+                  },
                   catalogPairs: empareja2Controller.catalogPairs,
                   catalogStatus: empareja2Controller.catalogStatus,
                   validationFeedback: empareja2Controller.validationFeedback,
@@ -1558,6 +1561,7 @@ function ParticipantContent({ gameId, onDefaultLanguage }: {
                   {step === 'result' && gameType === 'EMPAREJA2' && empareja2Controller.result && (
                     <Empareja2ParticipantResult
                       result={empareja2Controller.result}
+                      autoPlayEncounter={autoPlayEncounter && !prefersReducedMotion}
                       prizeOutcome={empareja2Controller.prizeOutcome}
                       prizes={empareja2Controller.prizes}
                       prizeCatalog={empareja2Controller.prizeCatalog ?? currentGameMeta?.prizeCatalog}
